@@ -5,6 +5,14 @@
 // progresso via callback e devolve o PDF como Blob. Centralizado aqui para que
 // a home e a tela de Repertórios Salvos compartilhem a mesma lógica.
 
+import type { CifraParaPdf } from "./cifra-pdf";
+
+/**
+ * Um item do PDF, na ordem: um PDF do Storage (cifra ou partitura) ou a cifra
+ * digitada, que o servidor desenha já no tom escolhido.
+ */
+export type ItemPdf = { url: string } | { cifra: CifraParaPdf };
+
 export type MergeProgresso = {
   fase: "download" | "merge";
   baixados: number;
@@ -27,13 +35,13 @@ type MergeEvento = {
 };
 
 export async function gerarPdfMesclado(
-  urls: string[],
+  itens: ItemPdf[],
   onProgress?: (p: MergeProgresso) => void
 ): Promise<ResultadoMerge> {
   const res = await fetch("/api/merge-pdfs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ urls }),
+    body: JSON.stringify({ itens }),
   });
 
   // Erros de validação (400/401) chegam como JSON normal, antes do stream.

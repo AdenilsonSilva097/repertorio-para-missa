@@ -78,18 +78,33 @@ src/
 │   ├── api/merge-pdfs/route.ts   # ÚNICA API: mescla PDFs com pdf-lib (POST)
 │   ├── cadastro/musica/page.tsx  # Cadastro de música (editor+)
 │   ├── musicas/page.tsx          # Listar/editar/excluir músicas (editor+)
+│   ├── cifra/[id]/page.tsx       # Cifra digitada com mudança de tom, capotraste, letra e impressão (leitor+)
 │   ├── repertorios/page.tsx      # Repertórios salvos + regerar PDF (leitor+)
 │   └── admin/usuarios/page.tsx   # Gestão de usuários/papéis (admin)
 ├── components/
 │   ├── auth-provider.tsx         # Context de auth: user, perfil, isAdmin, isEditor, signOut
 │   ├── navbar.tsx                # Navegação responsiva, filtrada por papel
 │   ├── sw-registrar.tsx          # Registra o service worker
-│   └── ui/                       # Componentes shadcn/Radix (button, input, select, checkbox, label)
+│   ├── cifra.tsx                 # Desenha a cifra digitada (acorde sobre a sílaba, refrão destacado)
+│   ├── seletor-tom.tsx           # "− G +" (sem chordsheetjs: a home usa)
+│   ├── editor-cifra.tsx          # Colar cifra → ChordPro, tom provável, prévia; prepararCifraParaSalvar()
+│   ├── fontes-musica.tsx         # "De onde vem": Gradual Simples, Gradual Romano, Hinário, Missal, outro
+│   ├── semanas-indicadas.tsx     # Semanas do tempo em que a música é mais indicada
+│   ├── itens-missas.tsx          # Itens de <Select> com as missas agrupadas (santos por mês)
+│   └── ui/                       # Componentes shadcn/Radix (button, input, textarea, select, checkbox, label)
 ├── lib/
 │   ├── supabase-browser.ts       # createSupabaseBrowser() — client p/ Client Components (SSR cookies)
 │   ├── supabase-server.ts        # createSupabaseServer() — client p/ Server Components/Route Handlers
 │   ├── supabase.ts               # client simples legado (evitar; ver Pontos de Atenção)
 │   ├── constants.ts              # MOMENTOS_MISSA/ORDEM_MOMENTOS/TEMPOS_LITURGICOS (fonte única)
+│   ├── liturgia/                 # MOTOR LITÚRGICO (portado do Cantate): dia litúrgico de qualquer data
+│   ├── catalogo.ts               # Catálogo das celebrações com chave estável (portado do Cantate)
+│   ├── calendario-missas.ts      # Ponte motor ↔ tabela missas: celebrações da data, contexto, encaixe()
+│   ├── fontes.ts                 # Livros, missas do Gradual Simples, semanas, aplicarIndicacao()
+│   ├── cifras.ts / tons.ts       # ChordPro, tom provável, transposição, capotraste (portado do Cantate)
+│   ├── cifra-linhas.ts           # Cifra em linhas p/ desenhar (tela e PDF); cifraNoTom()
+│   ├── cifra-pdf.ts              # Desenha a cifra digitada em A4 com pdf-lib (usado na API)
+│   ├── itens-pdf.ts              # Itens do PDF unificado (URL de PDF ou cifra digitada no tom)
 │   ├── storage.ts                # helpers de Storage (path da URL pública; remover arquivo)
 │   └── utils.ts                  # cn() = twMerge(clsx(...))
 └── middleware.ts                 # Gate de autenticação (redirect p/ /login)
@@ -101,7 +116,11 @@ supabase/migrations/              # Fonte da verdade do schema (SQL aplicado man
 ├── 004_rpc_salvar_repertorio.sql # RPC transacional p/ salvar repertório (atômico)
 ├── 005_storage_policies.sql      # buckets + policies de Storage (leitura pública; escrita editor/admin)
 ├── 006_rename_policies_missas.sql # renomeia policies de missas (cosmético)
-└── 007_sanitize_tempo_pascal.sql # saneamento de dados: 'Páscoa' → 'Tempo Pascal'
+├── 007_sanitize_tempo_pascal.sql # saneamento de dados: 'Páscoa' → 'Tempo Pascal'
+├── 008_repertorio_musica_tipo.sql # formato cifra/partitura por música no repertório
+├── 009_calendario_completo.sql   # missas.chave + calendário completo (312 celebrações) + repertorios.data
+├── 010_cifra_texto_e_fontes.sql  # cifra digitada, tom, fontes (JSONB), semanas; repertorio_musicas.tom
+└── 011_rpc_salvar_repertorio_data_tom.sql # salvar_repertorio com p_data e "tom" por música
 
 public/                           # Ícones PWA, sw.js, favicons, SVGs
 ```
@@ -116,10 +135,10 @@ Tabelas (ver `supabase/migrations/`):
 
 | Tabela | Descrição |
 |---|---|
-| `missas` (ex-`datas_liturgicas`) | Celebração/data litúrgica. Campos: `nome` (único), `tempo`, `ordem`. Seed: ano litúrgico **2026 (Ano C)**, 62 registros. |
-| `musicas` | `titulo`, `autor_letra`, `autor_melodia`, `momento` (enum), `youtube_url`, `cifra_pdf_url`, `partitura_pdf_url`, `abrangencia` (enum), `tempo_liturgico`, `missa_id` (FK opcional). |
-| `repertorios` | Repertório salvo p/ uma missa. Campos: `nome`, `missa_id`, `tipo_exportacao` ('cifra'\|'partitura'). |
-| `repertorio_musicas` | Junção N:N repertório↔música (`UNIQUE(repertorio_id, musica_id)`). |
+| `missas` (ex-`datas_liturgicas`) | Celebração. Campos: `nome` (único), `tempo` (o **grupo** do seletor: Advento, Tempo do Natal, Quaresma, Tríduo Pascal, Tempo Pascal, Tempo Comum, Nossa Senhora, Santos e festas, Comuns, Sacramentos, Dias de semana), `ordem` (ordem do ano litúrgico), `chave` (única; a chave do catálogo: `tempo:comum-15`, `santo:10-12`, `comum:martires`, `sacramento:casamento`, `semana:advento`). Desde a 009: o calendário completo (312 celebrações); as 62 do seed antigo mantêm o nome. |
+| `musicas` | `titulo`, `autor_letra`, `autor_melodia`, `momento` (enum), `youtube_url`, `cifra_pdf_url`, `partitura_pdf_url`, `abrangencia` (enum), `tempo_liturgico`, `missa_id` (FK opcional), `semana_de`/`semana_ate` (semanas mais indicadas, só em `tempo_liturgico`), `fontes` (JSONB `[{livro, parte, nome_livro, volume}]`), `cifra_chordpro` (cifra digitada em ChordPro), `tom_original`, `tem_cifra` (gerada). |
+| `repertorios` | Repertório salvo p/ uma missa. Campos: `nome`, `missa_id`, `tipo_exportacao` ('cifra'\|'partitura'), `data` (data da celebração, opcional). |
+| `repertorio_musicas` | Junção N:N repertório↔música (`UNIQUE(repertorio_id, musica_id)`), com `tipo_exportacao` e `tom` (tom escolhido p/ a cifra digitada; nulo = original). |
 | `perfis` | Vinculado a `auth.users`. Campos: `nome`, `email`, `role` ('admin'\|'editor'\|'leitor'), `ativo`. |
 
 **Enums:**
@@ -147,13 +166,15 @@ Tabelas (ver `supabase/migrations/`):
 **A. Autenticação** — `/login` → OAuth Google/Facebook → redireciona p/ `/auth/callback` (`route.ts`) que troca `code` por sessão → `middleware.ts` protege todas as rotas exceto `/login` e `/auth/callback`. `AuthProvider` carrega `perfil` e expõe `isAdmin`/`isEditor`.
 
 **B. Montar repertório + gerar PDF** (`src/app/page.tsx`, fluxo central):
-1. Usuário escolhe Tempo Litúrgico → Missa.
-2. `loadMusicas()` faz **3 queries paralelas**: músicas `data_especifica` da missa + `tempo_liturgico` do tempo + `todas`; resultado é deduplicado por `id` e ordenado por `ORDEM_MOMENTOS`.
-3. Accordion guiado por momento, com avanço automático ao selecionar (uma música por momento).
-4. "Gerar PDF" → se já existe repertório p/ a missa, abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica em `repertorios` + `repertorio_musicas`) e chama `POST /api/merge-pdfs` com as URLs de cifra **ou** partitura.
-5. `/api/merge-pdfs` baixa cada PDF, normaliza para A4 (pdf-lib) e devolve o arquivo para download no navegador.
+1. Usuário escolhe a **data da missa** (padrão: o próximo domingo). O motor litúrgico (`lib/liturgia`, o mesmo do Cantate, calculado no navegador) diz a celebração; `celebracoesDaData()` lista as possíveis — a do dia, as memórias à escolha e a missa da tarde (vespertina do domingo, vigílias, Ceia do Senhor) — e escolhe a padrão (no sábado e na Quinta-feira Santa, a da tarde). A missa é a linha de `missas` com a mesma `chave`; dias de semana sem celebração própria caem em "Dia de semana do …". Sem data, escolhe-se Tempo/grupo → Missa à mão, como antes.
+2. As músicas são carregadas **uma vez** (todas, sem o texto da cifra) e filtradas/ordenadas no cliente por `encaixe()` (`lib/calendario-missas.ts`): 1 própria (missa ou celebração da fonte), 2 do Comum que a celebração usa (`comunsDa`), 3 do tempo **indicada nesta semana** (`semana_de`/`semana_ate`), 4 do tempo, 5 todas. Com data, o tempo e a semana são os do dia (mesmo com a missa trocada à mão).
+3. Accordion guiado por momento, com avanço automático ao selecionar (uma música por momento). O painel "Formato e tom por música" escolhe cifra/partitura e, para a cifra digitada, o tom.
+4. "Gerar PDF" → se já existe repertório p/ a missa (na mesma data ou sem data), abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica, com `p_data` e o tom de cada música) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
+5. `/api/merge-pdfs` baixa cada PDF (allowlist do Storage), normaliza para A4, desenha as cifras digitadas já no tom (`lib/cifra-pdf.ts`, Helvetica do próprio PDF, cabe numa página de 12pt a 9pt) e devolve o arquivo. Ainda aceita o corpo antigo `{ urls }`.
 
-**C. Cadastro/edição de músicas** (`cadastro/musica`, `musicas`; editor+) — upload de PDFs para os buckets `cifras`/`partituras` via `supabase.storage`, captura da URL pública, e insert/update em `musicas`. Edição permite trocar/remover PDFs.
+**C. Cadastro/edição de músicas** (`cadastro/musica`, `musicas`; editor+) — upload de PDFs para os buckets `cifras`/`partituras` via `supabase.storage`, captura da URL pública, e insert/update em `musicas`. Edição permite trocar/remover PDFs. Também: **cifra digitada** (colar de qualquer site → `paraChordPro`, tom provável, prévia; grava `cifra_chordpro`/`tom_original`), **fontes** ("De onde vem"; escolher a missa do Gradual Simples ou a celebração preenche a abrangência e as semanas quando ainda não escolhidas — `aplicarIndicacao`) e **semanas mais indicadas**. Na edição, o texto da cifra só é lido ao abrir o formulário; até carregar, salvar não mexe nele.
+
+**C2. Cifra digitada** (`/cifra/[id]?tom=G`; leitor+) — mostra a cifra no tom escolhido (− / +, voltar ao original), sugestão de capotraste, modo letra e impressão (a navbar some no `print`).
 
 **D. Gestão de usuários** (`admin/usuarios`; admin) — alterar `role` e ativar/desativar usuários.
 
@@ -173,7 +194,9 @@ Tabelas (ver `supabase/migrations/`):
   - Suporte a **dark mode** via `next-themes` (classe `dark:`). Sempre fornecer variante dark em cores de feedback.
   - Mobile-first; largura típica de página `max-w-lg`/`max-w-3xl` centralizada.
 - **Padrão de mensagens de feedback:** estado `mensagem: { tipo: "sucesso" | "erro"; texto: string } | null`, renderizado com classes verde/vermelho (+ variantes dark). Reutilize esse padrão.
-- **Constantes de domínio centralizadas:** `MOMENTOS_MISSA`/`ORDEM_MOMENTOS` e `TEMPOS_LITURGICOS` vivem em `@/lib/constants` (fonte única, importada por `page.tsx`, `cadastro/musica` e `musicas`). Os valores **devem casar exatamente** com o banco (enum `momento_missa` e a coluna `missas.tempo` — atenção a `'Tempo Pascal'`, não `'Páscoa'`). Ao adicionar/alterar tempos ou momentos, mexa **só** nesse arquivo.
+- **Constantes de domínio centralizadas:** `MOMENTOS_MISSA`/`ORDEM_MOMENTOS` e `TEMPOS_LITURGICOS` vivem em `@/lib/constants` (fonte única, importada por `page.tsx`, `cadastro/musica` e `musicas`). Os valores **devem casar exatamente** com o banco (enum `momento_missa` e `musicas.tempo_liturgico` — atenção a `'Tempo Pascal'`, não `'Páscoa'`). `missas.tempo` agora é o **grupo** do seletor (inclui Nossa Senhora, Santos e festas, Comuns...); a ponte do tempo do motor para os nomes do app é `tempoDoDia()` em `lib/calendario-missas.ts`. Ao adicionar/alterar tempos ou momentos, mexa **só** nesses arquivos.
+- **Código portado do Cantate** (`pastoral_musica`): `lib/liturgia/`, `lib/catalogo.ts`, `lib/cifras.ts`/`lib/tons.ts` e a base de `lib/fontes.ts`. Ao corrigir uma regra litúrgica ou de cifra, corrija nos dois projetos. As chaves do catálogo são as de `missas.chave`: celebração nova no catálogo pede uma migração que a insira em `missas`.
+- **Tamanho do JS da home:** a `chordsheetjs` não tem `sideEffects: false`; telas que só mudam o tom importam de `lib/tons.ts` e `components/seletor-tom.tsx` (sem a biblioteca).
 - **Idioma:** nomes de domínio, comentários e textos de UI em **português**.
 - **Permissões na UI:** páginas restritas checam `isEditor`/`isAdmin` do `useAuth()` e renderizam um aviso ou `router.replace("/")`. Sempre acompanhe com a policy RLS correspondente.
 
@@ -202,7 +225,7 @@ yarn lint           # eslint (eslint-config-next, core-web-vitals + typescript)
 
 **Setup inicial do Supabase (manual, fora do `yarn`):**
 1. Criar projeto no Supabase; copiar URL e anon key para `.env.local` (ver `.env.local.example`).
-2. Aplicar **todas** as migrações de `supabase/migrations/` em ordem (001→007) no SQL Editor.
+2. Aplicar **todas** as migrações de `supabase/migrations/` em ordem (001→011) no SQL Editor. A 009–011 são idempotentes (podem rodar de novo). O app novo depende delas: aplique-as **antes** de publicar o código.
 3. Os buckets `cifras`/`partituras` e suas policies são criados pela migração `005` (não é mais necessário criar manualmente no dashboard).
 4. Configurar provedores OAuth Google e Facebook no dashboard.
 5. O primeiro usuário a logar recebe papel `admin` automaticamente.

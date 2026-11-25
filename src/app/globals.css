@@ -90,3 +90,21 @@
     user-select: text;
   }
 }
+
+/* Impressão (cifra em texto): folha A4 e sempre as cores claras, mesmo no tema escuro. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  :root,
+  .dark {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --muted-foreground: 0 0% 30%;
+    --primary: 0 0% 20%;
+    --border: 0 0% 80%;
+  }
+}

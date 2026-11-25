@@ -16,12 +16,14 @@ import {
 import { Music, Upload, Loader2 } from "lucide-react";
 import { MOMENTOS_MISSA, TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
+import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
+import { FontesDaMusica } from "@/components/fontes-musica";
+import { ItensDasMissas } from "@/components/itens-missas";
+import { SemanasIndicadas } from "@/components/semanas-indicadas";
+import type { MissaDoCadastro } from "@/lib/calendario-missas";
+import { aplicarIndicacao, indicacaoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 
-type Missa = {
-  id: string;
-  nome: string;
-  tempo: string;
-};
+type Missa = MissaDoCadastro;
 
 export default function CadastroMusicaPage() {
   const supabase = createSupabaseBrowser();
@@ -41,6 +43,12 @@ export default function CadastroMusicaPage() {
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [cifraFile, setCifraFile] = useState<File | null>(null);
   const [partituraFile, setPartituraFile] = useState<File | null>(null);
+  const [cifraTexto, setCifraTexto] = useState("");
+  const [tomOriginal, setTomOriginal] = useState("");
+  const [fontes, setFontes] = useState<Fonte[]>([]);
+  const [semanaDe, setSemanaDe] = useState<number | null>(null);
+  const [semanaAte, setSemanaAte] = useState<number | null>(null);
+  const [avisoFonte, setAvisoFonte] = useState<string | null>(null);
 
   const cifraInputRef = useRef<HTMLInputElement>(null);
   const partituraInputRef = useRef<HTMLInputElement>(null);
@@ -49,7 +57,7 @@ export default function CadastroMusicaPage() {
     async function fetchMissas() {
       const { data, error } = await supabase
         .from("missas")
-        .select("id, nome, tempo")
+        .select("id, nome, tempo, chave")
         .order("ordem", { ascending: true });
 
       if (error) {
@@ -74,8 +82,40 @@ export default function CadastroMusicaPage() {
     setYoutubeUrl("");
     setCifraFile(null);
     setPartituraFile(null);
+    setCifraTexto("");
+    setTomOriginal("");
+    setFontes([]);
+    setSemanaDe(null);
+    setSemanaAte(null);
+    setAvisoFonte(null);
     if (cifraInputRef.current) cifraInputRef.current.value = "";
     if (partituraInputRef.current) partituraInputRef.current.value = "";
+  }
+
+  /* Fonte nova: entra na lista e, se a abrangência ainda não foi escolhida, preenche pelo livro. */
+  function adicionarFonte(fonte: Fonte) {
+    setFontes((atuais) => [...atuais, fonte]);
+    const novo = aplicarIndicacao(
+      { abrangencia, tempo_liturgico: tempoLiturgico, missa_id: missaId, semana_de: semanaDe, semana_ate: semanaAte },
+      indicacaoDaFonte(fonte),
+      (chave) => missas.find((m) => m.chave === chave)?.id ?? null
+    );
+    if (!novo) {
+      setAvisoFonte(null);
+      return;
+    }
+    setAbrangencia(novo.abrangencia);
+    setTempoLiturgico(novo.tempo_liturgico);
+    setMissaId(novo.missa_id);
+    setSemanaDe(novo.semana_de);
+    setSemanaAte(novo.semana_ate);
+    const onde =
+      novo.abrangencia === "tempo_liturgico"
+        ? [novo.tempo_liturgico, textoIndicada(novo.tempo_liturgico, novo.semana_de, novo.semana_ate)]
+            .filter(Boolean)
+            .join(", ")
+        : missas.find((m) => m.id === novo.missa_id)?.nome;
+    setAvisoFonte(`Abrangência preenchida pela fonte: ${onde}.`);
   }
 
   async function uploadPdf(file: File, bucket: string, path: string): Promise<string | null> {
@@ -137,10 +177,13 @@ export default function CadastroMusicaPage() {
         }
       }
 
+      const comSemanas = abrangencia === "tempo_liturgico" && semanaDe != null && semanaAte != null;
       const { error } = await supabase.from("musicas").insert({
         abrangencia,
         missa_id: abrangencia === "data_especifica" ? missaId : null,
         tempo_liturgico: abrangencia === "tempo_liturgico" ? tempoLiturgico : null,
+        semana_de: comSemanas ? semanaDe : null,
+        semana_ate: comSemanas ? semanaAte : null,
         titulo: titulo.trim(),
         autor_letra: autorLetra.trim() || null,
         autor_melodia: autorMelodia.trim() || null,
@@ -148,6 +191,8 @@ export default function CadastroMusicaPage() {
         youtube_url: youtubeUrl.trim() || null,
         cifra_pdf_url: cifraUrl,
         partitura_pdf_url: partituraUrl,
+        ...prepararCifraParaSalvar(cifraTexto, tomOriginal),
+        fontes,
       });
 
       if (error) {
@@ -225,6 +270,9 @@ export default function CadastroMusicaPage() {
               setAbrangencia(v as "todas" | "tempo_liturgico" | "data_especifica");
               setMissaId("");
               setTempoLiturgico("");
+              setSemanaDe(null);
+              setSemanaAte(null);
+              setAvisoFonte(null);
             }}>
               <SelectTrigger id="abrangencia">
                 <SelectValue />
@@ -243,7 +291,14 @@ export default function CadastroMusicaPage() {
               <Label htmlFor="tempo-liturgico">
                 Tempo Litúrgico <span className="text-destructive">*</span>
               </Label>
-              <Select value={tempoLiturgico} onValueChange={setTempoLiturgico}>
+              <Select
+                value={tempoLiturgico}
+                onValueChange={(v) => {
+                  setTempoLiturgico(v);
+                  setSemanaDe(null);
+                  setSemanaAte(null);
+                }}
+              >
                 <SelectTrigger id="tempo-liturgico">
                   <SelectValue placeholder="Selecione o tempo..." />
                 </SelectTrigger>
@@ -258,6 +313,20 @@ export default function CadastroMusicaPage() {
             </div>
           )}
 
+          {/* Semanas mais indicadas (se o tempo tem semanas) */}
+          {abrangencia === "tempo_liturgico" && tempoLiturgico && (
+            <SemanasIndicadas
+              id="semanas"
+              tempoLiturgico={tempoLiturgico}
+              de={semanaDe}
+              ate={semanaAte}
+              aoMudar={(de, ate) => {
+                setSemanaDe(de);
+                setSemanaAte(ate);
+              }}
+            />
+          )}
+
           {/* Missa (se abrangência = data_especifica) */}
           {abrangencia === "data_especifica" && (
             <div className="space-y-2">
@@ -269,15 +338,27 @@ export default function CadastroMusicaPage() {
                   <SelectValue placeholder="Selecione a missa..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {missas.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.nome} — {m.tempo}
-                    </SelectItem>
-                  ))}
+                  <ItensDasMissas missas={missas} />
                 </SelectContent>
               </Select>
             </div>
           )}
+
+          {/* De onde vem (fontes) */}
+          <div className="space-y-2">
+            <FontesDaMusica
+              fontes={fontes}
+              missas={missas}
+              aoAdicionar={adicionarFonte}
+              aoRemover={(i) => {
+                setFontes((atuais) => atuais.filter((_, j) => j !== i));
+                setAvisoFonte(null);
+              }}
+            />
+            {avisoFonte && (
+              <p className="text-xs text-green-700 dark:text-green-400">{avisoFonte}</p>
+            )}
+          </div>
 
           {/* Título */}
           <div className="space-y-2">
@@ -364,6 +445,15 @@ export default function CadastroMusicaPage() {
               />
             </label>
           </div>
+
+          {/* Cifra em texto (muda de tom) */}
+          <EditorDeCifra
+            id="cifra-texto"
+            cifra={cifraTexto}
+            aoMudarCifra={setCifraTexto}
+            tomOriginal={tomOriginal}
+            aoMudarTom={setTomOriginal}
+          />
 
           {/* Upload Partitura */}
           <div className="space-y-2">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,13 +25,36 @@ import {
   ChevronDown,
   Circle,
   SlidersHorizontal,
+  Music2,
 } from "lucide-react";
+import { SeletorDeTom } from "@/components/seletor-tom";
+import { ItensDasMissas } from "@/components/itens-missas";
 import { ORDEM_MOMENTOS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { gerarPdfMesclado, type MergeProgresso } from "@/lib/merge-pdfs-client";
+import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
+import { CLASSE_COR, type DiaLiturgico } from "@/lib/liturgia";
+import {
+  celebracoesDaData,
+  contextoDaMissa,
+  dataPorExtenso,
+  encaixe,
+  proximoDomingo,
+  tempoDoDia,
+  type Encaixe,
+  type MissaDoCadastro,
+} from "@/lib/calendario-missas";
+import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
+import { transporTom } from "@/lib/tons";
+import {
+  buscarCifras,
+  itemDoPdf,
+  temFormato,
+  usaCifraDigitada,
+  type Formato,
+} from "@/lib/itens-pdf";
 
 /* ---------- tipos ---------- */
-type Missa = { id: string; nome: string; tempo: string };
+type Missa = MissaDoCadastro;
 
 type Musica = {
   id: string;
@@ -42,25 +66,59 @@ type Musica = {
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
   abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
+  tempo_liturgico: string | null;
+  missa_id: string | null;
+  semana_de: number | null;
+  semana_ate: number | null;
+  fontes: unknown;
+  tem_cifra: boolean;
+  tom_original: string | null;
 };
+
+/* Música que serve na celebração escolhida, com o porquê (própria, do Comum, da semana...). */
+type Sugerida = Musica & { encaixe: Encaixe };
+
+const COLUNAS_MUSICA =
+  "id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, missa_id, semana_de, semana_ate, fontes, tem_cifra, tom_original";
+
+/* "2026-11-30" → "30/11/2026" */
+const dataCurta = (data: string) => data.split("-").reverse().join("/");
+
+/* "domingo, 30/11/2026 · Tempo Comum · 33ª semana · Ano B" */
+function descricaoDoDia(dia: DiaLiturgico, data: string, tarde: boolean): string {
+  return [
+    `${dataPorExtenso(data)}${tarde ? " (à tarde)" : ""}`,
+    tempoDoDia(dia),
+    dia.semana ? `${dia.semana}ª semana` : null,
+    `Ano ${dia.ano}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /* ---------- componente ---------- */
 export default function Home() {
   const supabase = createSupabaseBrowser();
   const [missas, setMissas] = useState<Missa[]>([]);
+  // Todas as músicas, carregadas uma vez; as da celebração são escolhidas aqui (`encaixe`).
+  const [todasMusicas, setTodasMusicas] = useState<Musica[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  // Data da missa ("AAAA-MM-DD"): o motor litúrgico diz a celebração. Vazia = escolher a missa à mão.
+  const [data, setData] = useState("");
   const [tempoSelecionado, setTempoSelecionado] = useState("");
   const [missaId, setMissaId] = useState("");
-  const [musicas, setMusicas] = useState<Musica[]>([]);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
-  const [tipoExportacao, setTipoExportacao] = useState<"cifra" | "partitura">("cifra");
+  const [tipoExportacao, setTipoExportacao] = useState<Formato>("cifra");
   // Override de formato por música (apenas quando difere do padrão global acima).
-  const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, "cifra" | "partitura">>({});
+  const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, Formato>>({});
+  // Tom escolhido para a cifra digitada (apenas quando difere do tom original).
+  const [tomPorMusica, setTomPorMusica] = useState<Record<string, string>>({});
   const [personalizarAberto, setPersonalizarAberto] = useState(false);
-  const [loadingMusicas, setLoadingMusicas] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
-  const [momentoAberto, setMomentoAberto] = useState<string | null>(null);
+  // undefined = automático (o primeiro momento com músicas); null = todos fechados.
+  const [momentoAberto, setMomentoAberto] = useState<string | null | undefined>(undefined);
 
   /* estado do modal de duplicidade */
   const [showDupModal, setShowDupModal] = useState(false);
@@ -68,68 +126,95 @@ export default function Home() {
   const [dupRepertorioNome, setDupRepertorioNome] = useState("");
   const [novoNome, setNovoNome] = useState("");
 
-  /* carrega missas */
+  /* carrega missas e músicas; começa pelo próximo domingo */
   useEffect(() => {
-    supabase
-      .from("missas")
-      .select("id, nome, tempo")
-      .order("ordem", { ascending: true })
-      .then(({ data, error }) => {
-        if (error) {
-          setMensagem({ tipo: "erro", texto: `Erro ao carregar missas: ${error.message}` });
-          return;
-        }
-        if (data) setMissas(data);
-      });
+    Promise.all([
+      supabase.from("missas").select("id, nome, tempo, chave").order("ordem", { ascending: true }),
+      supabase.from("musicas").select(COLUNAS_MUSICA).order("titulo", { ascending: true }),
+    ]).then(([rMissas, rMusicas]) => {
+      setCarregando(false);
+      if (rMissas.error) {
+        setMensagem({ tipo: "erro", texto: `Erro ao carregar missas: ${rMissas.error.message}` });
+        return;
+      }
+      if (rMusicas.error) {
+        setMensagem({ tipo: "erro", texto: `Erro ao carregar músicas: ${rMusicas.error.message}` });
+        return;
+      }
+      const lista = (rMissas.data ?? []) as Missa[];
+      setMissas(lista);
+      setTodasMusicas((rMusicas.data ?? []) as Musica[]);
+      escolherData(proximoDomingo(), lista);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* carrega músicas de uma missa */
-  async function loadMusicas(id: string) {
-    setLoadingMusicas(true);
-    setMensagem(null);
-
-    const missaSelecionada = missas.find((m) => m.id === id);
-    const tempoLiturgico = missaSelecionada?.tempo ?? "";
-
-    const [r1, r2, r3] = await Promise.all([
-      supabase
-        .from("musicas")
-        .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia")
-        .eq("missa_id", id)
-        .eq("abrangencia", "data_especifica"),
-      supabase
-        .from("musicas")
-        .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia")
-        .eq("tempo_liturgico", tempoLiturgico)
-        .eq("abrangencia", "tempo_liturgico"),
-      supabase
-        .from("musicas")
-        .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia")
-        .eq("abrangencia", "todas"),
-    ]);
-
-    setLoadingMusicas(false);
-    if (r1.error || r2.error || r3.error) {
-      setMensagem({ tipo: "erro", texto: r1.error?.message || r2.error?.message || r3.error?.message || "Erro ao carregar músicas." });
-      return;
-    }
-    const todas = [...(r1.data ?? []), ...(r2.data ?? []), ...(r3.data ?? [])];
-    const unicas = Array.from(new Map(todas.map((m) => [m.id, m])).values());
-    const sorted = unicas.sort(
-      (a, b) => ORDEM_MOMENTOS.indexOf(a.momento) - ORDEM_MOMENTOS.indexOf(b.momento)
-    );
-    setMusicas(sorted);
+  /* ---------- escolha da celebração ---------- */
+  function limparSelecao() {
     setSelecionadas(new Set());
     setTipoPorMusica({});
+    setTomPorMusica({});
     setPersonalizarAberto(false);
-    const primeiroMomento = ORDEM_MOMENTOS.find((mom) =>
-      sorted.some((m) => m.momento === mom)
-    );
-    setMomentoAberto(primeiroMomento ?? null);
+    setMomentoAberto(undefined);
   }
 
-  /* tempos litúrgicos únicos */
+  function escolherMissa(id: string) {
+    if (id !== missaId) limparSelecao();
+    setMissaId(id);
+  }
+
+  function escolherMissaPorChave(chave: string, lista = missas) {
+    const missa = lista.find((m) => m.chave === chave);
+    setTempoSelecionado(missa?.tempo ?? "");
+    escolherMissa(missa?.id ?? "");
+  }
+
+  /* data nova: a celebração do dia (ou a da tarde, no sábado); sem data, fica a missa escolhida */
+  function escolherData(nova: string, lista = missas) {
+    setData(nova);
+    const info = nova ? celebracoesDaData(nova) : null;
+    if (info) escolherMissaPorChave(info.opcoes[info.padrao].chave, lista);
+  }
+
+  const missaSelecionada = useMemo(
+    () => missas.find((m) => m.id === missaId) ?? null,
+    [missas, missaId]
+  );
+  const infoDaData = useMemo(() => (data ? celebracoesDaData(data) : null), [data]);
+  const opcaoAtual =
+    infoDaData && missaSelecionada
+      ? (infoDaData.opcoes.find((o) => o.chave === missaSelecionada.chave) ?? null)
+      : null;
+  // A celebração da data que vale para o tempo e a semana (mesmo com a missa trocada à mão).
+  const opcaoDoDia = infoDaData ? (opcaoAtual ?? infoDaData.opcoes[infoDaData.padrao]) : null;
+  const escolhidaAMao = Boolean(infoDaData && missaSelecionada && !opcaoAtual);
+
+  const contexto = useMemo(
+    () => (missaSelecionada ? contextoDaMissa(missaSelecionada, opcaoDoDia?.dia ?? null) : null),
+    [missaSelecionada, opcaoDoDia]
+  );
+  const chaveDaMissa = useMemo(() => {
+    const porId = new Map(missas.map((m) => [m.id, m.chave]));
+    return (id: string) => porId.get(id) ?? null;
+  }, [missas]);
+
+  /* músicas que servem na celebração, por momento e da mais própria à mais geral */
+  const musicas = useMemo<Sugerida[]>(() => {
+    if (!contexto) return [];
+    const sugeridas: Sugerida[] = [];
+    for (const m of todasMusicas) {
+      const e = encaixe(m, contexto, chaveDaMissa);
+      if (e) sugeridas.push({ ...m, encaixe: e });
+    }
+    return sugeridas.sort(
+      (a, b) =>
+        ORDEM_MOMENTOS.indexOf(a.momento) - ORDEM_MOMENTOS.indexOf(b.momento) ||
+        a.encaixe.nivel - b.encaixe.nivel ||
+        a.titulo.localeCompare(b.titulo, "pt-BR")
+    );
+  }, [todasMusicas, contexto, chaveDaMissa]);
+
+  /* tempos litúrgicos (e grupos) únicos, na ordem do ano litúrgico */
   const tempos = Array.from(new Set(missas.map((m) => m.tempo)));
 
   /* missas filtradas pelo tempo selecionado */
@@ -138,7 +223,7 @@ export default function Home() {
     : missas;
 
   /* agrupa músicas por momento */
-  const musicasPorMomento = ORDEM_MOMENTOS.reduce<Record<string, Musica[]>>(
+  const musicasPorMomento = ORDEM_MOMENTOS.reduce<Record<string, Sugerida[]>>(
     (acc, momento) => {
       const items = musicas.filter((m) => m.momento === momento);
       if (items.length > 0) acc[momento] = items;
@@ -146,6 +231,8 @@ export default function Home() {
     },
     {}
   );
+  const momentosComMusicas = ORDEM_MOMENTOS.filter((mom) => musicasPorMomento[mom]);
+  const aberto = momentoAberto === undefined ? (momentosComMusicas[0] ?? null) : momentoAberto;
 
   /* toggle checkbox — com avanço automático */
   function toggleMusica(id: string, momento: string) {
@@ -168,7 +255,6 @@ export default function Home() {
 
   /* avança para o próximo momento com músicas */
   function avancarMomento(momentoAtual: string) {
-    const momentosComMusicas = ORDEM_MOMENTOS.filter((mom) => musicasPorMomento[mom]);
     const idx = momentosComMusicas.indexOf(momentoAtual);
     if (idx >= 0 && idx < momentosComMusicas.length - 1) {
       setMomentoAberto(momentosComMusicas[idx + 1]);
@@ -178,45 +264,58 @@ export default function Home() {
   }
 
   /* músicas selecionadas num momento */
-  function musicasSelecionadasNoMomento(momento: string): Musica[] {
+  function musicasSelecionadasNoMomento(momento: string): Sugerida[] {
     const items = musicasPorMomento[momento] ?? [];
     return items.filter((m) => selecionadas.has(m.id));
   }
 
-  /* URL do PDF de uma música para um formato (cifra/partitura) */
-  function urlDoFormato(m: Musica, tipo: "cifra" | "partitura"): string | null {
-    return tipo === "cifra" ? m.cifra_pdf_url : m.partitura_pdf_url;
-  }
-
   /* formato padrão de uma música (sem override): padrão global →
      fallback ao formato disponível (evita exclusão silenciosa) */
-  function tipoPadrao(m: Musica): "cifra" | "partitura" {
+  function tipoPadrao(m: Musica): Formato {
     if (tipoExportacao === "cifra") {
-      return m.cifra_pdf_url ? "cifra" : m.partitura_pdf_url ? "partitura" : "cifra";
+      return temFormato(m, "cifra") ? "cifra" : temFormato(m, "partitura") ? "partitura" : "cifra";
     }
-    return m.partitura_pdf_url ? "partitura" : m.cifra_pdf_url ? "cifra" : "partitura";
+    return temFormato(m, "partitura") ? "partitura" : temFormato(m, "cifra") ? "cifra" : "partitura";
   }
 
   /* formato efetivo: override explícito quando houver, senão o padrão */
-  function tipoEfetivo(m: Musica): "cifra" | "partitura" {
+  function tipoEfetivo(m: Musica): Formato {
     return tipoPorMusica[m.id] ?? tipoPadrao(m);
   }
 
-  /* coleta as URLs na ordem dos momentos; separa títulos sem PDF disponível */
-  function coletarUrls(): { urls: string[]; ignoradas: string[] } {
-    const urls: string[] = [];
+  /* tom da cifra digitada no repertório: o escolhido ou o original */
+  const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
+
+  function mudarTom(m: Musica, delta: number) {
+    const atual = tomDe(m);
+    if (!atual) return;
+    const novo = transporTom(atual, delta);
+    setTomPorMusica((prev) => {
+      const proximo = { ...prev };
+      if (novo === m.tom_original) delete proximo[m.id];
+      else proximo[m.id] = novo;
+      return proximo;
+    });
+  }
+
+  /* monta os itens do PDF na ordem dos momentos; separa títulos sem PDF disponível */
+  async function montarItens(): Promise<{ itens: ItemPdf[]; ignoradas: string[] }> {
+    const escolhidas = musicas.filter((m) => selecionadas.has(m.id));
+    const cifras = await buscarCifras(
+      supabase,
+      escolhidas.filter((m) => usaCifraDigitada(m, tipoEfetivo(m))).map((m) => m.id)
+    );
+    const itens: ItemPdf[] = [];
     const ignoradas: string[] = [];
-    for (const m of musicas) {
-      if (!selecionadas.has(m.id)) continue;
-      const url = urlDoFormato(m, tipoEfetivo(m));
-      if (url) urls.push(url);
+    for (const m of escolhidas) {
+      const item = itemDoPdf(m, tipoEfetivo(m), tomPorMusica[m.id] ?? null, cifras);
+      if (item) itens.push(item);
       else ignoradas.push(m.titulo);
     }
-    return { urls, ignoradas };
+    return { itens, ignoradas };
   }
 
   /* progresso */
-  const momentosComMusicas = ORDEM_MOMENTOS.filter((mom) => musicasPorMomento[mom]);
   const momentosPreenchidos = momentosComMusicas.filter(
     (mom) => musicasSelecionadasNoMomento(mom).length > 0
   );
@@ -225,9 +324,8 @@ export default function Home() {
   async function handleGerarPdf() {
     setMensagem(null);
 
-    const { urls } = coletarUrls();
-
-    if (urls.length === 0) {
+    const algumComPdf = musicas.some((m) => selecionadas.has(m.id) && temFormato(m, tipoEfetivo(m)));
+    if (!algumComPdf) {
       setMensagem({
         tipo: "erro",
         texto: "Nenhuma música selecionada possui PDF no formato escolhido.",
@@ -235,11 +333,10 @@ export default function Home() {
       return;
     }
 
-    // Verifica se já existe repertório para esta missa
-    const { data: existentes, error: errExistentes } = await supabase
-      .from("repertorios")
-      .select("id, nome")
-      .eq("missa_id", missaId);
+    // Verifica se já existe repertório para esta missa (na mesma data, ou sem data)
+    let consulta = supabase.from("repertorios").select("id, nome").eq("missa_id", missaId);
+    if (data) consulta = consulta.or(`data.eq.${data},data.is.null`);
+    const { data: existentes, error: errExistentes } = await consulta;
 
     if (errExistentes) {
       setMensagem({ tipo: "erro", texto: `Erro ao verificar repertórios: ${errExistentes.message}` });
@@ -256,8 +353,8 @@ export default function Home() {
     }
 
     // Não existe — salva automaticamente e gera PDF
-    const missaNome = missas.find((m) => m.id === missaId)?.nome ?? "Repertório";
-    const nomeAuto = `${missaNome} — ${new Date().toLocaleDateString("pt-BR")}`;
+    const missaNome = missaSelecionada?.nome ?? "Repertório";
+    const nomeAuto = `${missaNome} — ${data ? dataCurta(data) : new Date().toLocaleDateString("pt-BR")}`;
     await salvarRepertorioEGerarPdf(nomeAuto, null);
   }
 
@@ -285,11 +382,15 @@ export default function Home() {
     setMensagem(null);
 
     try {
-      // Músicas com o formato (cifra/partitura) efetivo de cada uma, em ordem
-      // de momento. supabase-js serializa o array de objetos como jsonb.
+      // Músicas com o formato (cifra/partitura) efetivo e o tom escolhido de
+      // cada uma, em ordem de momento. supabase-js serializa como jsonb.
       const p_musicas = musicas
         .filter((m) => selecionadas.has(m.id))
-        .map((m) => ({ id: m.id, tipo: tipoEfetivo(m) }));
+        .map((m) => ({
+          id: m.id,
+          tipo: tipoEfetivo(m),
+          tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
+        }));
 
       // Salva de forma atômica via RPC (transação no Postgres): criação ou
       // atualização + substituição das músicas em um único passo. Evita
@@ -300,6 +401,7 @@ export default function Home() {
         p_missa_id: missaId,
         p_tipo_exportacao: tipoExportacao,
         p_musicas,
+        p_data: data || null,
       });
 
       if (error) {
@@ -325,25 +427,26 @@ export default function Home() {
   }
 
   async function gerarEBaixarPdf(): Promise<{ ok: boolean; ignoradas: string[] }> {
-    const { urls, ignoradas } = coletarUrls();
-
-    if (urls.length === 0) {
-      setMensagem({ tipo: "erro", texto: "Nenhuma música selecionada possui PDF no formato escolhido." });
-      return { ok: false, ignoradas };
-    }
-
     setGerando(true);
     setProgresso(null);
+    let ignoradas: string[] = [];
     try {
-      const { blob } = await gerarPdfMesclado(urls, setProgresso);
+      const montados = await montarItens();
+      ignoradas = montados.ignoradas;
+      if (montados.itens.length === 0) {
+        setMensagem({ tipo: "erro", texto: "Nenhuma música selecionada possui PDF no formato escolhido." });
+        return { ok: false, ignoradas };
+      }
+
+      const { blob } = await gerarPdfMesclado(montados.itens, setProgresso);
 
       const downloadUrl = URL.createObjectURL(blob);
-      const missaNome = missas.find((m) => m.id === missaId)?.nome ?? "repertorio";
+      const missaNome = missaSelecionada?.nome ?? "repertorio";
       // Sufixo do arquivo: formato único quando todas as músicas incluídas têm o
       // mesmo formato efetivo; "repertorio" quando há mistura.
       const tiposIncluidos = new Set(
         musicas
-          .filter((m) => selecionadas.has(m.id) && urlDoFormato(m, tipoEfetivo(m)))
+          .filter((m) => selecionadas.has(m.id) && temFormato(m, tipoEfetivo(m)))
           .map((m) => tipoEfetivo(m))
       );
       const sufixo = tiposIncluidos.size === 1
@@ -372,10 +475,13 @@ export default function Home() {
 
   const musicasSelecionadasOrdenadas = musicas.filter((m) => selecionadas.has(m.id));
   const totalSelecionadas = musicasSelecionadasOrdenadas.length;
-  // Personalização ativa: algum override difere do formato padrão da música.
+  // Personalização ativa: algum formato difere do padrão ou algum tom foi mudado.
   const temPersonalizacao = musicasSelecionadasOrdenadas.some(
-    (m) => tipoPorMusica[m.id] && tipoPorMusica[m.id] !== tipoPadrao(m)
+    (m) =>
+      (tipoPorMusica[m.id] && tipoPorMusica[m.id] !== tipoPadrao(m)) ||
+      (tomPorMusica[m.id] && usaCifraDigitada(m, tipoEfetivo(m)))
   );
+  const semTempo = Boolean(!data && contexto && !contexto.tempo);
 
   return (
     <main className="min-h-screen bg-background">
@@ -387,18 +493,101 @@ export default function Home() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Selecione a missa e monte seu repertório
+            Escolha a data (ou a missa) e monte seu repertório
           </p>
         </div>
 
-        {/* Seletor de Tempo Litúrgico */}
+        {/* Data da missa: o motor litúrgico diz a celebração */}
         <div className="space-y-2">
+          <Label htmlFor="data-missa">Data da missa</Label>
+          <Input
+            id="data-missa"
+            type="date"
+            value={data}
+            onChange={(e) => escolherData(e.target.value)}
+          />
+          <div className="flex gap-3">
+            {data !== proximoDomingo() && (
+              <button
+                type="button"
+                className="text-xs text-muted-foreground hover:text-foreground underline"
+                onClick={() => escolherData(proximoDomingo())}
+              >
+                Próximo domingo
+              </button>
+            )}
+            {data && (
+              <button
+                type="button"
+                className="text-xs text-muted-foreground hover:text-foreground underline"
+                onClick={() => escolherData("")}
+              >
+                Sem data (escolher a missa)
+              </button>
+            )}
+          </div>
+
+          {infoDaData && opcaoDoDia && (
+            <div className="rounded-lg border p-3">
+              <div className="flex items-start gap-2.5">
+                <span
+                  className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-border", CLASSE_COR[opcaoDoDia.cor])}
+                  aria-hidden
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{opcaoDoDia.nome}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {descricaoDoDia(opcaoDoDia.dia, data, opcaoDoDia.quando === "tarde")}
+                  </p>
+                </div>
+              </div>
+
+              {infoDaData.opcoes.length > 1 && (
+                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Celebração nesta data">
+                  {infoDaData.opcoes.map((o) => {
+                    const ativa = o.chave === missaSelecionada?.chave;
+                    return (
+                      <button
+                        key={o.chave}
+                        type="button"
+                        aria-pressed={ativa}
+                        onClick={() => escolherMissaPorChave(o.chave)}
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs transition-colors",
+                          ativa
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                        )}
+                      >
+                        {o.rotulo}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {escolhidaAMao && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Missa escolhida à mão: as músicas do tempo continuam as desta data.
+                </p>
+              )}
+              {!carregando && !missaSelecionada && (
+                <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                  Esta celebração não está no cadastro de missas. Escolha a missa abaixo.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Seletor de Tempo Litúrgico (ou grupo) */}
+        <div className="mt-3 space-y-2">
           <Label>Tempo Litúrgico</Label>
           <Select
             value={tempoSelecionado}
             onValueChange={(v) => {
               setTempoSelecionado(v);
-              setMissaId(""); setMusicas([]); setSelecionadas(new Set()); setTipoPorMusica({}); setPersonalizarAberto(false);
+              escolherMissa("");
             }}
           >
             <SelectTrigger>
@@ -416,7 +605,7 @@ export default function Home() {
             <button
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground underline"
-              onClick={() => { setTempoSelecionado(""); setMissaId(""); setMusicas([]); setSelecionadas(new Set()); setTipoPorMusica({}); setPersonalizarAberto(false); }}
+              onClick={() => { setTempoSelecionado(""); escolherMissa(""); }}
             >
               Limpar filtro
             </button>
@@ -426,30 +615,39 @@ export default function Home() {
         {/* Seletor de Missa */}
         <div className="mt-3 space-y-2">
           <Label>Missa</Label>
-          <Select value={missaId} onValueChange={(v) => { setMissaId(v); setMusicas([]); setSelecionadas(new Set()); setTipoPorMusica({}); setPersonalizarAberto(false); if (v) loadMusicas(v); }}>
+          <Select value={missaId} onValueChange={escolherMissa}>
             <SelectTrigger>
               <SelectValue placeholder="Selecione a missa..." />
             </SelectTrigger>
             <SelectContent>
-              {missasFiltradas.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.nome}
-                </SelectItem>
-              ))}
+              <ItensDasMissas missas={missasFiltradas} comGrupo={!tempoSelecionado} />
             </SelectContent>
           </Select>
+          {semTempo && (
+            <p className="text-xs text-muted-foreground">
+              Sem data, aparecem as músicas desta celebração e as de todas as missas. Escolha a data
+              para ver também as do tempo litúrgico.
+            </p>
+          )}
         </div>
 
         {/* Loading */}
-        {loadingMusicas && (
+        {carregando && (
           <div className="mt-8 flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Carregando músicas...
           </div>
         )}
 
+        {/* Mensagem de erro do carregamento */}
+        {!carregando && mensagem && musicas.length === 0 && (
+          <div className="mt-6 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+            {mensagem.texto}
+          </div>
+        )}
+
         {/* Lista de músicas — Accordion guiado */}
-        {!loadingMusicas && musicas.length > 0 && (
+        {!carregando && musicas.length > 0 && (
           <div className="mt-6 space-y-4">
             {/* Barra de progresso */}
             <div className="space-y-1">
@@ -470,7 +668,7 @@ export default function Home() {
               {momentosComMusicas.map((momento) => {
                 const items = musicasPorMomento[momento];
                 const selecionadasMomento = musicasSelecionadasNoMomento(momento);
-                const isOpen = momentoAberto === momento;
+                const isOpen = aberto === momento;
                 const temSelecionadas = selecionadasMomento.length > 0;
 
                 return (
@@ -516,68 +714,92 @@ export default function Home() {
                     {/* Lista de músicas (expandida) */}
                     {isOpen && (
                       <div className="space-y-1 px-3 pb-3">
-                        {items.map((musica) => (
-                          <label
-                            key={musica.id}
-                            className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3 transition-colors hover:bg-accent/50 has-[button[data-state=checked]]:border-primary/30 has-[button[data-state=checked]]:bg-primary/5"
-                          >
-                            <Checkbox
-                              checked={selecionadas.has(musica.id)}
-                              onCheckedChange={() => toggleMusica(musica.id, momento)}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium">{musica.titulo}</p>
-                              {(musica.autor_letra || musica.autor_melodia) && (
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {musica.autor_letra && <>L: {musica.autor_letra}</>}
-                                  {musica.autor_letra && musica.autor_melodia && " · "}
-                                  {musica.autor_melodia && <>M: {musica.autor_melodia}</>}
-                                </p>
-                              )}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              {musica.cifra_pdf_url && (
-                                <a
-                                  href={musica.cifra_pdf_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-blue-600"
-                                  onClick={(e) => e.stopPropagation()}
-                                  aria-label="Abrir cifra"
-                                  title="Abrir cifra"
-                                >
-                                  <BookOpen className="h-4 w-4" />
-                                </a>
-                              )}
-                              {musica.partitura_pdf_url && (
-                                <a
-                                  href={musica.partitura_pdf_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-purple-600"
-                                  onClick={(e) => e.stopPropagation()}
-                                  aria-label="Abrir partitura"
-                                  title="Abrir partitura"
-                                >
-                                  <FileMusic className="h-4 w-4" />
-                                </a>
-                              )}
-                              {musica.youtube_url && (
-                                <a
-                                  href={musica.youtube_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-red-600"
-                                  onClick={(e) => e.stopPropagation()}
-                                  aria-label="Abrir no YouTube"
-                                  title="Abrir no YouTube"
-                                >
-                                  <CirclePlay className="h-4 w-4" />
-                                </a>
-                              )}
-                            </div>
-                          </label>
-                        ))}
+                        {items.map((musica) => {
+                          const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
+                          const tom = tomDe(musica);
+                          return (
+                            <label
+                              key={musica.id}
+                              className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3 transition-colors hover:bg-accent/50 has-[button[data-state=checked]]:border-primary/30 has-[button[data-state=checked]]:bg-primary/5"
+                            >
+                              <Checkbox
+                                checked={selecionadas.has(musica.id)}
+                                onCheckedChange={() => toggleMusica(musica.id, momento)}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">{musica.titulo}</p>
+                                {(musica.autor_letra || musica.autor_melodia) && (
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {musica.autor_letra && <>L: {musica.autor_letra}</>}
+                                    {musica.autor_letra && musica.autor_melodia && " · "}
+                                    {musica.autor_melodia && <>M: {musica.autor_melodia}</>}
+                                  </p>
+                                )}
+                                {fontes.length > 0 && (
+                                  <p className="truncate text-xs text-muted-foreground">{fontes.join(" · ")}</p>
+                                )}
+                                {musica.encaixe.motivo && (
+                                  <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                    {musica.encaixe.motivo}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                {musica.tem_cifra && (
+                                  <Link
+                                    href={`/cifra/${musica.id}${tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
+                                    target="_blank"
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-blue-600"
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label="Abrir cifra em texto"
+                                    title={tom ? `Cifra em texto (tom ${tom})` : "Cifra em texto"}
+                                  >
+                                    <Music2 className="h-4 w-4" />
+                                  </Link>
+                                )}
+                                {musica.cifra_pdf_url && (
+                                  <a
+                                    href={musica.cifra_pdf_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-blue-600"
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label="Abrir cifra"
+                                    title="Abrir cifra"
+                                  >
+                                    <BookOpen className="h-4 w-4" />
+                                  </a>
+                                )}
+                                {musica.partitura_pdf_url && (
+                                  <a
+                                    href={musica.partitura_pdf_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-purple-600"
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label="Abrir partitura"
+                                    title="Abrir partitura"
+                                  >
+                                    <FileMusic className="h-4 w-4" />
+                                  </a>
+                                )}
+                                {musica.youtube_url && (
+                                  <a
+                                    href={musica.youtube_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-red-600"
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label="Abrir no YouTube"
+                                    title="Abrir no YouTube"
+                                  >
+                                    <CirclePlay className="h-4 w-4" />
+                                  </a>
+                                )}
+                              </div>
+                            </label>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -592,7 +814,7 @@ export default function Home() {
                 <div className="flex items-center gap-2">
                   <Select
                     value={tipoExportacao}
-                    onValueChange={(v) => setTipoExportacao(v as "cifra" | "partitura")}
+                    onValueChange={(v) => setTipoExportacao(v as Formato)}
                   >
                     <SelectTrigger className="flex-1">
                       <SelectValue />
@@ -612,8 +834,8 @@ export default function Home() {
                       onClick={() => setPersonalizarAberto((v) => !v)}
                       aria-expanded={personalizarAberto}
                       aria-pressed={personalizarAberto}
-                      aria-label="Cifra ou partitura por música"
-                      title="Cifra ou partitura por música"
+                      aria-label="Formato e tom por música"
+                      title="Formato e tom por música"
                       className={cn(
                         "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md border transition-colors",
                         personalizarAberto
@@ -625,66 +847,93 @@ export default function Home() {
                       {temPersonalizacao && (
                         <span
                           className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
-                          aria-label="Há formatos personalizados"
+                          aria-label="Há formatos ou tons personalizados"
                         />
                       )}
                     </button>
                   )}
                 </div>
 
-                {/* Cifra ou partitura por música (opcional) */}
+                {/* Cifra ou partitura (e o tom da cifra digitada) por música (opcional) */}
                 {personalizarAberto && totalSelecionadas > 0 && (
-                    <div className="space-y-1.5 rounded-md border bg-muted/30 p-3">
+                    <div className="space-y-2 rounded-md border bg-muted/30 p-3">
                       {musicasSelecionadasOrdenadas.map((m) => {
                         const efetivo = tipoEfetivo(m);
-                        const temCifra = !!m.cifra_pdf_url;
-                        const temPartitura = !!m.partitura_pdf_url;
+                        const temCifra = temFormato(m, "cifra");
+                        const temPartitura = temFormato(m, "partitura");
                         const semPdf = !temCifra && !temPartitura;
+                        const tom = tomDe(m);
+                        const mostraTom = usaCifraDigitada(m, efetivo) && Boolean(tom);
                         return (
-                          <div key={m.id} className="flex items-center gap-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[11px] text-muted-foreground">
-                                {m.momento}
-                              </p>
-                              <p className="truncate text-sm">{m.titulo}</p>
+                          <div key={m.id} className="space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[11px] text-muted-foreground">
+                                  {m.momento}
+                                </p>
+                                <p className="truncate text-sm">{m.titulo}</p>
+                              </div>
+                              {semPdf ? (
+                                <span className="shrink-0 text-xs text-muted-foreground">Sem PDF</span>
+                              ) : (
+                                <div className="flex shrink-0 overflow-hidden rounded-md border">
+                                  {(["cifra", "partitura"] as const).map((tipo) => {
+                                    const disponivel = tipo === "cifra" ? temCifra : temPartitura;
+                                    const ativo = efetivo === tipo;
+                                    const Icone = tipo === "cifra" ? BookOpen : FileMusic;
+                                    return (
+                                      <button
+                                        key={tipo}
+                                        type="button"
+                                        disabled={!disponivel}
+                                        aria-pressed={ativo}
+                                        onClick={() =>
+                                          setTipoPorMusica((prev) => ({ ...prev, [m.id]: tipo }))
+                                        }
+                                        className={cn(
+                                          "flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors",
+                                          ativo
+                                            ? "bg-primary text-primary-foreground"
+                                            : "bg-background text-muted-foreground hover:bg-accent",
+                                          !disponivel && "cursor-not-allowed opacity-40 hover:bg-background"
+                                        )}
+                                        title={
+                                          disponivel
+                                            ? tipo === "cifra"
+                                              ? m.tem_cifra
+                                                ? "Cifra (digitada: muda de tom)"
+                                                : "Cifra"
+                                              : "Partitura"
+                                            : "Sem PDF deste formato"
+                                        }
+                                      >
+                                        <Icone className="h-3.5 w-3.5" />
+                                        {tipo === "cifra" ? "Cifra" : "Partitura"}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                            {semPdf ? (
-                              <span className="shrink-0 text-xs text-muted-foreground">Sem PDF</span>
-                            ) : (
-                              <div className="flex shrink-0 overflow-hidden rounded-md border">
-                                {(["cifra", "partitura"] as const).map((tipo) => {
-                                  const disponivel = tipo === "cifra" ? temCifra : temPartitura;
-                                  const ativo = efetivo === tipo;
-                                  const Icone = tipo === "cifra" ? BookOpen : FileMusic;
-                                  return (
-                                    <button
-                                      key={tipo}
-                                      type="button"
-                                      disabled={!disponivel}
-                                      aria-pressed={ativo}
-                                      onClick={() =>
-                                        setTipoPorMusica((prev) => ({ ...prev, [m.id]: tipo }))
-                                      }
-                                      className={cn(
-                                        "flex items-center gap-1 px-2.5 py-1.5 text-xs transition-colors",
-                                        ativo
-                                          ? "bg-primary text-primary-foreground"
-                                          : "bg-background text-muted-foreground hover:bg-accent",
-                                        !disponivel && "cursor-not-allowed opacity-40 hover:bg-background"
-                                      )}
-                                      title={
-                                        disponivel
-                                          ? tipo === "cifra"
-                                            ? "Cifra"
-                                            : "Partitura"
-                                          : "Sem PDF deste formato"
-                                      }
-                                    >
-                                      <Icone className="h-3.5 w-3.5" />
-                                      {tipo === "cifra" ? "Cifra" : "Partitura"}
-                                    </button>
-                                  );
-                                })}
+                            {mostraTom && tom && (
+                              <div className="flex items-center justify-end gap-2">
+                                {tomPorMusica[m.id] && (
+                                  <button
+                                    type="button"
+                                    className="text-xs text-muted-foreground hover:text-foreground underline"
+                                    onClick={() =>
+                                      setTomPorMusica((prev) => {
+                                        const proximo = { ...prev };
+                                        delete proximo[m.id];
+                                        return proximo;
+                                      })
+                                    }
+                                  >
+                                    original ({m.tom_original})
+                                  </button>
+                                )}
+                                <span className="text-xs text-muted-foreground">Tom</span>
+                                <SeletorDeTom compacto tom={tom} aoMudar={(d) => mudarTom(m, d)} />
                               </div>
                             )}
                           </div>
@@ -734,7 +983,7 @@ export default function Home() {
         )}
 
         {/* Estado vazio */}
-        {!loadingMusicas && missaId && musicas.length === 0 && (
+        {!carregando && missaId && musicas.length === 0 && (
           <div className="mt-12 text-center text-sm text-muted-foreground">
             Nenhuma música cadastrada para esta celebração.
           </div>

@@ -45,16 +45,19 @@ const MESES = [
   "Dezembro",
 ];
 
-type Tipo = "proprio" | "maria" | "santos" | "comuns" | "sacramentos" | "semana";
+type Tipo = "proprio" | "solenidade" | "maria" | "santos" | "comuns" | "sacramentos" | "semana";
 
 function tipoDaMissa(m: Pick<MissaDoCadastro, "chave">): Tipo {
   const chave = m.chave ?? "";
   if (chave.startsWith("semana:")) return "semana";
   if (chave.startsWith("comum:")) return "comuns";
   if (chave.startsWith("sacramento:")) return "sacramentos";
-  const categoria = celebracaoDoCatalogo(chave)?.categoria;
-  if (categoria === "maria") return "maria";
-  if (categoria === "santos") return "santos";
+  const celebracao = celebracaoDoCatalogo(chave);
+  // Solenidades de data fixa (São José, Assunção, Todos os Santos...): com os domingos do tempo.
+  if (celebracao?.grau === "solenidade" && (celebracao.categoria === "maria" || celebracao.categoria === "santos"))
+    return "solenidade";
+  if (celebracao?.categoria === "maria") return "maria";
+  if (celebracao?.categoria === "santos") return "santos";
   // Domingos, solenidades e festas do Senhor; e as missas criadas à mão (sem chave).
   return "proprio";
 }
@@ -81,10 +84,11 @@ export function rotuloDaMissa(m: Pick<MissaDoCadastro, "nome" | "tempos">): stri
 /**
  * As missas em grupos para os seletores, na ordem de `missas.ordem`.
  *
- * Com `tempo` (tela inicial), só as missas desse tempo: "Domingos e solenidades", "Nossa Senhora",
- * "Santos · Março" (pela data; no Tempo do Natal, dezembro antes de janeiro), "Sacramentos" e
- * "Dia de semana". Sem `tempo` (cadastro), todas: um grupo por tempo, depois Nossa Senhora, os santos
- * por mês, os Comuns e os sacramentos.
+ * Com `tempo` (tela inicial), só as missas desse tempo: "Domingos e solenidades" (as do tempo e, no
+ * fim, as solenidades de data fixa, pela data), "Nossa Senhora", "Santos · Março" (pela data; no Tempo
+ * do Natal, dezembro antes de janeiro), "Sacramentos" e "Dia de semana". Sem `tempo` (cadastro), todas:
+ * um grupo por tempo (com as solenidades de data fixa no tempo principal), depois Nossa Senhora, os
+ * santos por mês, os Comuns e os sacramentos.
  */
 export function gruposDasMissas<T extends MissaDoCadastro>(
   missas: T[],
@@ -100,6 +104,7 @@ export function gruposDasMissas<T extends MissaDoCadastro>(
   const grupoDe = (m: T): { ordem: number; nome: string } => {
     switch (tipoDaMissa(m)) {
       case "proprio":
+      case "solenidade":
       case "semana": {
         if (tempo)
           return tipoDaMissa(m) === "semana"
@@ -122,10 +127,15 @@ export function gruposDasMissas<T extends MissaDoCadastro>(
         return { ordem: 45, nome: "Sacramentos" };
     }
   };
-  const comChave = lista.map((m, i) => {
+  // Dentro do grupo: as do tempo na ordem do ano, as solenidades de data fixa pela data, o dia de
+  // semana por último; Nossa Senhora e santos pela data.
+  const dentroDoGrupo = (m: T) => {
     const t = tipoDaMissa(m);
-    return { m, i, g: grupoDe(m), k: t === "maria" || t === "santos" ? posicao(m) : 0 };
-  });
+    if (t === "solenidade") return 10000 + posicao(m);
+    if (t === "semana") return 20000;
+    return t === "maria" || t === "santos" ? posicao(m) : 0;
+  };
+  const comChave = lista.map((m, i) => ({ m, i, g: grupoDe(m), k: dentroDoGrupo(m) }));
   comChave.sort((a, b) => a.g.ordem - b.g.ordem || a.k - b.k || a.i - b.i);
 
   const grupos: { grupo: string; missas: T[] }[] = [];

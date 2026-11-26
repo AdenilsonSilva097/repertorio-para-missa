@@ -20,7 +20,7 @@ import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifr
 import { FontesDaMusica } from "@/components/fontes-musica";
 import { ItensDasMissas } from "@/components/itens-missas";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
-import type { MissaDoCadastro } from "@/lib/calendario-missas";
+import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
 import { aplicarIndicacao, indicacaoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 
 type Missa = MissaDoCadastro;
@@ -57,7 +57,7 @@ export default function CadastroMusicaPage() {
     async function fetchMissas() {
       const { data, error } = await supabase
         .from("missas")
-        .select("id, nome, tempo, chave")
+        .select(COLUNAS_MISSA)
         .order("ordem", { ascending: true });
 
       if (error) {

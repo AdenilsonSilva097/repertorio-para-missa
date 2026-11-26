@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { MissaDoCadastro } from "@/lib/calendario-missas";
+import type { MissaDoCadastro } from "@/lib/missas";
 import {
   LIVROS,
   missasPorGrupo,

@@ -96,10 +96,10 @@ src/
 │   ├── supabase-browser.ts       # createSupabaseBrowser() — client p/ Client Components (SSR cookies)
 │   ├── supabase-server.ts        # createSupabaseServer() — client p/ Server Components/Route Handlers
 │   ├── supabase.ts               # client simples legado (evitar; ver Pontos de Atenção)
-│   ├── constants.ts              # MOMENTOS_MISSA/ORDEM_MOMENTOS/TEMPOS_LITURGICOS (fonte única)
-│   ├── liturgia/                 # MOTOR LITÚRGICO (portado do Cantate): dia litúrgico de qualquer data
+│   ├── constants.ts              # MOMENTOS_MISSA/ORDEM_MOMENTOS/TEMPOS_LITURGICOS/TEMPOS_DAS_MISSAS (fonte única)
+│   ├── liturgia/                 # MOTOR LITÚRGICO (portado do Cantate): santoral e dia litúrgico de qualquer data
 │   ├── catalogo.ts               # Catálogo das celebrações com chave estável (portado do Cantate)
-│   ├── calendario-missas.ts      # Ponte motor ↔ tabela missas: celebrações da data, contexto, encaixe()
+│   ├── missas.ts                 # Missas: grupos dos seletores, contexto da missa, encaixe() das músicas
 │   ├── fontes.ts                 # Livros, missas do Gradual Simples, semanas, aplicarIndicacao()
 │   ├── cifras.ts / tons.ts       # ChordPro, tom provável, transposição, capotraste (portado do Cantate)
 │   ├── cifra-linhas.ts           # Cifra em linhas p/ desenhar (tela e PDF); cifraNoTom()
@@ -118,9 +118,9 @@ supabase/migrations/              # Fonte da verdade do schema (SQL aplicado man
 ├── 006_rename_policies_missas.sql # renomeia policies de missas (cosmético)
 ├── 007_sanitize_tempo_pascal.sql # saneamento de dados: 'Páscoa' → 'Tempo Pascal'
 ├── 008_repertorio_musica_tipo.sql # formato cifra/partitura por música no repertório
-├── 009_calendario_completo.sql   # missas.chave + calendário completo (312 celebrações) + repertorios.data
+├── 009_calendario_completo.sql   # missas.chave/tempos + todas as missas do ano (312), por tempo
 ├── 010_cifra_texto_e_fontes.sql  # cifra digitada, tom, fontes (JSONB), semanas; repertorio_musicas.tom
-└── 011_rpc_salvar_repertorio_data_tom.sql # salvar_repertorio com p_data e "tom" por música
+└── 011_rpc_salvar_repertorio_tom.sql # salvar_repertorio grava o "tom" de cada música
 
 public/                           # Ícones PWA, sw.js, favicons, SVGs
 ```
@@ -135,9 +135,9 @@ Tabelas (ver `supabase/migrations/`):
 
 | Tabela | Descrição |
 |---|---|
-| `missas` (ex-`datas_liturgicas`) | Celebração. Campos: `nome` (único), `tempo` (o **grupo** do seletor: Advento, Tempo do Natal, Quaresma, Tríduo Pascal, Tempo Pascal, Tempo Comum, Nossa Senhora, Santos e festas, Comuns, Sacramentos, Dias de semana), `ordem` (ordem do ano litúrgico), `chave` (única; a chave do catálogo: `tempo:comum-15`, `santo:10-12`, `comum:martires`, `sacramento:casamento`, `semana:advento`). Desde a 009: o calendário completo (312 celebrações); as 62 do seed antigo mantêm o nome. |
+| `missas` (ex-`datas_liturgicas`) | Celebração (o repertório é de uma missa, **não de uma data**). Campos: `nome` (único), `tempos` (TEXT[]: os tempos litúrgicos em que a missa aparece na tela inicial), `tempo` (o tempo principal; nulo nos Comuns e sacramentos), `ordem`, `chave` (única; a chave do catálogo: `tempo:comum-15`, `santo:10-12`, `comum:martires`, `sacramento:casamento`, `semana:advento`). Desde a 009: as 312 celebrações do ano; as 62 do seed antigo mantêm o nome. Domingos e solenidades ficam no seu tempo; Nossa Senhora e santos em **todos os tempos em que podem cair** (Santo André: Advento e Tempo Comum; calculado pelo motor de 2000 a 2099); sacramentos em todos menos o Tríduo; Comuns em nenhum (`tempos` vazio: só no cadastro de músicas); um "Dia de semana do …" por tempo. |
 | `musicas` | `titulo`, `autor_letra`, `autor_melodia`, `momento` (enum), `youtube_url`, `cifra_pdf_url`, `partitura_pdf_url`, `abrangencia` (enum), `tempo_liturgico`, `missa_id` (FK opcional), `semana_de`/`semana_ate` (semanas mais indicadas, só em `tempo_liturgico`), `fontes` (JSONB `[{livro, parte, nome_livro, volume}]`), `cifra_chordpro` (cifra digitada em ChordPro), `tom_original`, `tem_cifra` (gerada). |
-| `repertorios` | Repertório salvo p/ uma missa. Campos: `nome`, `missa_id`, `tipo_exportacao` ('cifra'\|'partitura'), `data` (data da celebração, opcional). |
+| `repertorios` | Repertório salvo p/ uma missa. Campos: `nome`, `missa_id`, `tipo_exportacao` ('cifra'\|'partitura'). |
 | `repertorio_musicas` | Junção N:N repertório↔música (`UNIQUE(repertorio_id, musica_id)`), com `tipo_exportacao` e `tom` (tom escolhido p/ a cifra digitada; nulo = original). |
 | `perfis` | Vinculado a `auth.users`. Campos: `nome`, `email`, `role` ('admin'\|'editor'\|'leitor'), `ativo`. |
 
@@ -166,10 +166,10 @@ Tabelas (ver `supabase/migrations/`):
 **A. Autenticação** — `/login` → OAuth Google/Facebook → redireciona p/ `/auth/callback` (`route.ts`) que troca `code` por sessão → `middleware.ts` protege todas as rotas exceto `/login` e `/auth/callback`. `AuthProvider` carrega `perfil` e expõe `isAdmin`/`isEditor`.
 
 **B. Montar repertório + gerar PDF** (`src/app/page.tsx`, fluxo central):
-1. Usuário escolhe a **data da missa** (padrão: o próximo domingo). O motor litúrgico (`lib/liturgia`, o mesmo do Cantate, calculado no navegador) diz a celebração; `celebracoesDaData()` lista as possíveis — a do dia, as memórias à escolha e a missa da tarde (vespertina do domingo, vigílias, Ceia do Senhor) — e escolhe a padrão (no sábado e na Quinta-feira Santa, a da tarde). A missa é a linha de `missas` com a mesma `chave`; dias de semana sem celebração própria caem em "Dia de semana do …". Sem data, escolhe-se Tempo/grupo → Missa à mão, como antes.
-2. As músicas são carregadas **uma vez** (todas, sem o texto da cifra) e filtradas/ordenadas no cliente por `encaixe()` (`lib/calendario-missas.ts`): 1 própria (missa ou celebração da fonte), 2 do Comum que a celebração usa (`comunsDa`), 3 do tempo **indicada nesta semana** (`semana_de`/`semana_ate`), 4 do tempo, 5 todas. Com data, o tempo e a semana são os do dia (mesmo com a missa trocada à mão).
+1. Usuário escolhe o **Tempo** (só os tempos litúrgicos: `TEMPOS_DAS_MISSAS`) e a **Missa** daquele tempo (`missas.tempos`), agrupada por `gruposDasMissas()` (`lib/missas.ts`): Domingos e solenidades, Nossa Senhora, Santos · Mês (com a data: "22/11 · Santa Cecília"), Sacramentos, Dia de semana. Sem tempo, aparecem todas as missas (menos os Comuns). Não há data: o repertório vale para a missa em qualquer ano.
+2. As músicas são carregadas **uma vez** (todas, sem o texto da cifra) e filtradas/ordenadas no cliente por `encaixe()` (`lib/missas.ts`): 1 própria (missa ou celebração da fonte), 2 do Comum que a celebração usa (`comunsDa`), 3 do tempo **indicada nesta semana** (`semana_de`/`semana_ate`; a semana vem do número do domingo: 15º Domingo → semana 15), 4 do tempo, 5 todas. O tempo das músicas é o **escolhido** na tela (Santo André no Advento traz as do Advento; no Tempo Comum, as do Tempo Comum); sem tempo escolhido, o tempo principal da missa.
 3. Accordion guiado por momento, com avanço automático ao selecionar (uma música por momento). O painel "Formato e tom por música" escolhe cifra/partitura e, para a cifra digitada, o tom.
-4. "Gerar PDF" → se já existe repertório p/ a missa (na mesma data ou sem data), abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica, com `p_data` e o tom de cada música) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
+4. "Gerar PDF" → se já existe repertório p/ a missa, abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica, com o tom de cada música) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
 5. `/api/merge-pdfs` baixa cada PDF (allowlist do Storage), normaliza para A4, desenha as cifras digitadas já no tom (`lib/cifra-pdf.ts`, Helvetica do próprio PDF, cabe numa página de 12pt a 9pt) e devolve o arquivo. Ainda aceita o corpo antigo `{ urls }`.
 
 **C. Cadastro/edição de músicas** (`cadastro/musica`, `musicas`; editor+) — upload de PDFs para os buckets `cifras`/`partituras` via `supabase.storage`, captura da URL pública, e insert/update em `musicas`. Edição permite trocar/remover PDFs. Também: **cifra digitada** (colar de qualquer site → `paraChordPro`, tom provável, prévia; grava `cifra_chordpro`/`tom_original`), **fontes** ("De onde vem"; escolher a missa do Gradual Simples ou a celebração preenche a abrangência e as semanas quando ainda não escolhidas — `aplicarIndicacao`) e **semanas mais indicadas**. Na edição, o texto da cifra só é lido ao abrir o formulário; até carregar, salvar não mexe nele.
@@ -194,8 +194,8 @@ Tabelas (ver `supabase/migrations/`):
   - Suporte a **dark mode** via `next-themes` (classe `dark:`). Sempre fornecer variante dark em cores de feedback.
   - Mobile-first; largura típica de página `max-w-lg`/`max-w-3xl` centralizada.
 - **Padrão de mensagens de feedback:** estado `mensagem: { tipo: "sucesso" | "erro"; texto: string } | null`, renderizado com classes verde/vermelho (+ variantes dark). Reutilize esse padrão.
-- **Constantes de domínio centralizadas:** `MOMENTOS_MISSA`/`ORDEM_MOMENTOS` e `TEMPOS_LITURGICOS` vivem em `@/lib/constants` (fonte única, importada por `page.tsx`, `cadastro/musica` e `musicas`). Os valores **devem casar exatamente** com o banco (enum `momento_missa` e `musicas.tempo_liturgico` — atenção a `'Tempo Pascal'`, não `'Páscoa'`). `missas.tempo` agora é o **grupo** do seletor (inclui Nossa Senhora, Santos e festas, Comuns...); a ponte do tempo do motor para os nomes do app é `tempoDoDia()` em `lib/calendario-missas.ts`. Ao adicionar/alterar tempos ou momentos, mexa **só** nesses arquivos.
-- **Código portado do Cantate** (`pastoral_musica`): `lib/liturgia/`, `lib/catalogo.ts`, `lib/cifras.ts`/`lib/tons.ts` e a base de `lib/fontes.ts`. Ao corrigir uma regra litúrgica ou de cifra, corrija nos dois projetos. As chaves do catálogo são as de `missas.chave`: celebração nova no catálogo pede uma migração que a insira em `missas`.
+- **Constantes de domínio centralizadas:** `MOMENTOS_MISSA`/`ORDEM_MOMENTOS`, `TEMPOS_LITURGICOS` (das músicas) e `TEMPOS_DAS_MISSAS` (do seletor da tela inicial: os mesmos e o Tríduo Pascal) vivem em `@/lib/constants` (fonte única). Os valores **devem casar exatamente** com o banco (enum `momento_missa`, `musicas.tempo_liturgico`, `missas.tempo`/`tempos` — atenção a `'Tempo Pascal'`, não `'Páscoa'`). Nossa Senhora, santos, Comuns e sacramentos **não são tempos**: são grupos dentro do seletor de missas (`gruposDasMissas`, pela chave e pelo catálogo). Ao adicionar/alterar tempos ou momentos, mexa **só** nesses arquivos.
+- **Código portado do Cantate** (`pastoral_musica`): `lib/liturgia/`, `lib/catalogo.ts`, `lib/cifras.ts`/`lib/tons.ts` e a base de `lib/fontes.ts`. Ao corrigir uma regra litúrgica ou de cifra, corrija nos dois projetos. No app, o motor não roda na tela (não há data): o catálogo usa o santoral dele, e a migração 009 foi gerada com ele (os tempos de cada santo). As chaves do catálogo são as de `missas.chave`: celebração nova no catálogo pede uma migração que a insira em `missas` com os seus `tempos`.
 - **Tamanho do JS da home:** a `chordsheetjs` não tem `sideEffects: false`; telas que só mudam o tom importam de `lib/tons.ts` e `components/seletor-tom.tsx` (sem a biblioteca).
 - **Idioma:** nomes de domínio, comentários e textos de UI em **português**.
 - **Permissões na UI:** páginas restritas checam `isEditor`/`isAdmin` do `useAuth()` e renderizam um aviso ou `router.replace("/")`. Sempre acompanhe com a policy RLS correspondente.

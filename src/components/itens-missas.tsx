@@ -1,32 +1,33 @@
 "use client";
 
 import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
-import { gruposDasMissas, type MissaDoCadastro } from "@/lib/calendario-missas";
+import { gruposDasMissas, rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
 
 /**
- * Os itens de um <SelectContent> com as missas agrupadas (Advento, Tempo Comum, Santos e festas · Março...).
- * Com `valor="chave"`, o valor de cada item é a chave da celebração (só as missas com chave aparecem).
+ * Os itens de um <SelectContent> com as missas agrupadas. Com `tempo` (tela inicial), só as missas
+ * desse tempo (Domingos e solenidades, Nossa Senhora, Santos · Março...); sem `tempo`, todas (Advento,
+ * Tempo Comum, Santos · Março, Comuns...). Com `valor="chave"`, o valor de cada item é a chave da
+ * celebração (só as missas com chave aparecem).
  */
 export function ItensDasMissas({
   missas,
   valor = "id",
-  comGrupo = true,
+  tempo = null,
 }: {
   missas: MissaDoCadastro[];
   valor?: "id" | "chave";
-  /** Mostrar o rótulo de cada grupo (com um grupo só, como na tela inicial, não precisa). */
-  comGrupo?: boolean;
+  tempo?: string | null;
 }) {
   const lista = valor === "chave" ? missas.filter((m) => m.chave) : missas;
-  const grupos = gruposDasMissas(lista);
+  const grupos = gruposDasMissas(lista, tempo);
   return (
     <>
       {grupos.map((g) => (
         <SelectGroup key={g.grupo}>
-          {(comGrupo || grupos.length > 1) && <SelectLabel>{g.grupo}</SelectLabel>}
+          {grupos.length > 1 && <SelectLabel>{g.grupo}</SelectLabel>}
           {g.missas.map((m) => (
             <SelectItem key={m.id} value={valor === "chave" ? m.chave! : m.id}>
-              {m.nome}
+              {rotuloNoSeletor(m)}
             </SelectItem>
           ))}
         </SelectGroup>

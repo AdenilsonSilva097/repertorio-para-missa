@@ -22,11 +22,24 @@ export const MOMENTOS_MISSA = [
 // Alias semântico: a ordem dos momentos é a própria ordem do array acima.
 export const ORDEM_MOMENTOS = MOMENTOS_MISSA;
 
-// Tempos litúrgicos — valores idênticos aos da coluna `missas.tempo`.
+// Tempos litúrgicos das músicas (`musicas.tempo_liturgico`) — valores idênticos
+// aos de `missas.tempo` e `missas.tempos`.
 export const TEMPOS_LITURGICOS = [
   "Advento",
   "Tempo do Natal",
   "Tempo Comum",
   "Quaresma",
   "Tempo Pascal",
+];
+
+// Tempos do seletor da tela inicial, na ordem do ano litúrgico: os das músicas e
+// o Tríduo Pascal (só as três celebrações do Tríduo; nenhuma música é "do Tríduo").
+// Cada missa aparece nos tempos de `missas.tempos` (migração 009).
+export const TEMPOS_DAS_MISSAS = [
+  "Advento",
+  "Tempo do Natal",
+  "Quaresma",
+  "Tríduo Pascal",
+  "Tempo Pascal",
+  "Tempo Comum",
 ];

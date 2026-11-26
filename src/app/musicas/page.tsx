@@ -21,7 +21,7 @@ import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifr
 import { FontesDaMusica } from "@/components/fontes-musica";
 import { ItensDasMissas } from "@/components/itens-missas";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
-import type { MissaDoCadastro } from "@/lib/calendario-missas";
+import { COLUNAS_MISSA, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
 import {
   aplicarIndicacao,
   indicacaoDaFonte,
@@ -51,7 +51,7 @@ type Musica = {
   fontes: unknown;
   tem_cifra: boolean;
   tom_original: string | null;
-  missas: { nome: string; tempo: string } | null;
+  missas: { nome: string; tempos: string[] } | null;
 };
 
 export default function EditarMusicasPage() {
@@ -103,7 +103,7 @@ export default function EditarMusicasPage() {
   useEffect(() => {
     supabase
       .from("missas")
-      .select("id, nome, tempo, chave")
+      .select(COLUNAS_MISSA)
       .order("ordem", { ascending: true })
       .then(({ data, error }) => {
         if (error) {
@@ -119,7 +119,7 @@ export default function EditarMusicasPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from("musicas")
-      .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, tom_original, missas(nome, tempo)")
+      .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, tom_original, missas(nome, tempos)")
       .order("titulo", { ascending: true });
     if (error) {
       setMensagem({ tipo: "erro", texto: `Erro ao carregar músicas: ${error.message}` });
@@ -353,7 +353,11 @@ export default function EditarMusicasPage() {
     if (filtroData) {
       const missaSel = missas.find((ms) => ms.id === filtroData);
       if (m.abrangencia === "data_especifica" && m.missa_id !== filtroData) return false;
-      if (m.abrangencia === "tempo_liturgico" && (!missaSel || m.tempo_liturgico !== missaSel.tempo)) return false;
+      if (
+        m.abrangencia === "tempo_liturgico" &&
+        (!missaSel || !m.tempo_liturgico || !missaSel.tempos.includes(m.tempo_liturgico))
+      )
+        return false;
     }
     return true;
   });
@@ -791,7 +795,7 @@ export default function EditarMusicasPage() {
                               .filter(Boolean)
                               .join(", ")
                           : musica.missas
-                          ? `${musica.missas.nome} — ${musica.missas.tempo}`
+                          ? rotuloDaMissa(musica.missas)
                           : "—"}
                       </span>
                       <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">

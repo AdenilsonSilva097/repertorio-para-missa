@@ -29,20 +29,16 @@ import {
 } from "lucide-react";
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { ItensDasMissas } from "@/components/itens-missas";
-import { ORDEM_MOMENTOS } from "@/lib/constants";
+import { ORDEM_MOMENTOS, TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
-import { CLASSE_COR, type DiaLiturgico } from "@/lib/liturgia";
 import {
-  celebracoesDaData,
+  COLUNAS_MISSA,
   contextoDaMissa,
-  dataPorExtenso,
   encaixe,
-  proximoDomingo,
-  tempoDoDia,
   type Encaixe,
   type MissaDoCadastro,
-} from "@/lib/calendario-missas";
+} from "@/lib/missas";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { transporTom } from "@/lib/tons";
 import {
@@ -81,30 +77,13 @@ type Sugerida = Musica & { encaixe: Encaixe };
 const COLUNAS_MUSICA =
   "id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, missa_id, semana_de, semana_ate, fontes, tem_cifra, tom_original";
 
-/* "2026-11-30" → "30/11/2026" */
-const dataCurta = (data: string) => data.split("-").reverse().join("/");
-
-/* "domingo, 30/11/2026 · Tempo Comum · 33ª semana · Ano B" */
-function descricaoDoDia(dia: DiaLiturgico, data: string, tarde: boolean): string {
-  return [
-    `${dataPorExtenso(data)}${tarde ? " (à tarde)" : ""}`,
-    tempoDoDia(dia),
-    dia.semana ? `${dia.semana}ª semana` : null,
-    `Ano ${dia.ano}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 /* ---------- componente ---------- */
 export default function Home() {
   const supabase = createSupabaseBrowser();
   const [missas, setMissas] = useState<Missa[]>([]);
-  // Todas as músicas, carregadas uma vez; as da celebração são escolhidas aqui (`encaixe`).
+  // Todas as músicas, carregadas uma vez; as da missa são escolhidas aqui (`encaixe`).
   const [todasMusicas, setTodasMusicas] = useState<Musica[]>([]);
   const [carregando, setCarregando] = useState(true);
-  // Data da missa ("AAAA-MM-DD"): o motor litúrgico diz a celebração. Vazia = escolher a missa à mão.
-  const [data, setData] = useState("");
   const [tempoSelecionado, setTempoSelecionado] = useState("");
   const [missaId, setMissaId] = useState("");
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -126,10 +105,10 @@ export default function Home() {
   const [dupRepertorioNome, setDupRepertorioNome] = useState("");
   const [novoNome, setNovoNome] = useState("");
 
-  /* carrega missas e músicas; começa pelo próximo domingo */
+  /* carrega missas e músicas */
   useEffect(() => {
     Promise.all([
-      supabase.from("missas").select("id, nome, tempo, chave").order("ordem", { ascending: true }),
+      supabase.from("missas").select(COLUNAS_MISSA).order("ordem", { ascending: true }),
       supabase.from("musicas").select(COLUNAS_MUSICA).order("titulo", { ascending: true }),
     ]).then(([rMissas, rMusicas]) => {
       setCarregando(false);
@@ -141,15 +120,13 @@ export default function Home() {
         setMensagem({ tipo: "erro", texto: `Erro ao carregar músicas: ${rMusicas.error.message}` });
         return;
       }
-      const lista = (rMissas.data ?? []) as Missa[];
-      setMissas(lista);
+      setMissas((rMissas.data ?? []) as Missa[]);
       setTodasMusicas((rMusicas.data ?? []) as Musica[]);
-      escolherData(proximoDomingo(), lista);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ---------- escolha da celebração ---------- */
+  /* ---------- escolha da missa ---------- */
   function limparSelecao() {
     setSelecionadas(new Set());
     setTipoPorMusica({});
@@ -163,35 +140,20 @@ export default function Home() {
     setMissaId(id);
   }
 
-  function escolherMissaPorChave(chave: string, lista = missas) {
-    const missa = lista.find((m) => m.chave === chave);
-    setTempoSelecionado(missa?.tempo ?? "");
-    escolherMissa(missa?.id ?? "");
-  }
-
-  /* data nova: a celebração do dia (ou a da tarde, no sábado); sem data, fica a missa escolhida */
-  function escolherData(nova: string, lista = missas) {
-    setData(nova);
-    const info = nova ? celebracoesDaData(nova) : null;
-    if (info) escolherMissaPorChave(info.opcoes[info.padrao].chave, lista);
+  function escolherTempo(tempo: string) {
+    setTempoSelecionado(tempo);
+    escolherMissa("");
   }
 
   const missaSelecionada = useMemo(
     () => missas.find((m) => m.id === missaId) ?? null,
     [missas, missaId]
   );
-  const infoDaData = useMemo(() => (data ? celebracoesDaData(data) : null), [data]);
-  const opcaoAtual =
-    infoDaData && missaSelecionada
-      ? (infoDaData.opcoes.find((o) => o.chave === missaSelecionada.chave) ?? null)
-      : null;
-  // A celebração da data que vale para o tempo e a semana (mesmo com a missa trocada à mão).
-  const opcaoDoDia = infoDaData ? (opcaoAtual ?? infoDaData.opcoes[infoDaData.padrao]) : null;
-  const escolhidaAMao = Boolean(infoDaData && missaSelecionada && !opcaoAtual);
 
+  // O tempo escolhido vale para as músicas do tempo (Santo André no Advento traz as do Advento).
   const contexto = useMemo(
-    () => (missaSelecionada ? contextoDaMissa(missaSelecionada, opcaoDoDia?.dia ?? null) : null),
-    [missaSelecionada, opcaoDoDia]
+    () => (missaSelecionada ? contextoDaMissa(missaSelecionada, tempoSelecionado || null) : null),
+    [missaSelecionada, tempoSelecionado]
   );
   const chaveDaMissa = useMemo(() => {
     const porId = new Map(missas.map((m) => [m.id, m.chave]));
@@ -214,13 +176,9 @@ export default function Home() {
     );
   }, [todasMusicas, contexto, chaveDaMissa]);
 
-  /* tempos litúrgicos (e grupos) únicos, na ordem do ano litúrgico */
-  const tempos = Array.from(new Set(missas.map((m) => m.tempo)));
-
-  /* missas filtradas pelo tempo selecionado */
-  const missasFiltradas = tempoSelecionado
-    ? missas.filter((m) => m.tempo === tempoSelecionado)
-    : missas;
+  /* missas que aparecem aqui (os Comuns, sem tempo, ficam só no cadastro de músicas);
+     com um tempo escolhido, `ItensDasMissas` mostra só as dele */
+  const missasDaTela = useMemo(() => missas.filter((m) => m.tempos.length > 0), [missas]);
 
   /* agrupa músicas por momento */
   const musicasPorMomento = ORDEM_MOMENTOS.reduce<Record<string, Sugerida[]>>(
@@ -333,10 +291,11 @@ export default function Home() {
       return;
     }
 
-    // Verifica se já existe repertório para esta missa (na mesma data, ou sem data)
-    let consulta = supabase.from("repertorios").select("id, nome").eq("missa_id", missaId);
-    if (data) consulta = consulta.or(`data.eq.${data},data.is.null`);
-    const { data: existentes, error: errExistentes } = await consulta;
+    // Verifica se já existe repertório para esta missa
+    const { data: existentes, error: errExistentes } = await supabase
+      .from("repertorios")
+      .select("id, nome")
+      .eq("missa_id", missaId);
 
     if (errExistentes) {
       setMensagem({ tipo: "erro", texto: `Erro ao verificar repertórios: ${errExistentes.message}` });
@@ -354,7 +313,7 @@ export default function Home() {
 
     // Não existe — salva automaticamente e gera PDF
     const missaNome = missaSelecionada?.nome ?? "Repertório";
-    const nomeAuto = `${missaNome} — ${data ? dataCurta(data) : new Date().toLocaleDateString("pt-BR")}`;
+    const nomeAuto = `${missaNome} — ${new Date().toLocaleDateString("pt-BR")}`;
     await salvarRepertorioEGerarPdf(nomeAuto, null);
   }
 
@@ -401,7 +360,6 @@ export default function Home() {
         p_missa_id: missaId,
         p_tipo_exportacao: tipoExportacao,
         p_musicas,
-        p_data: data || null,
       });
 
       if (error) {
@@ -481,7 +439,8 @@ export default function Home() {
       (tipoPorMusica[m.id] && tipoPorMusica[m.id] !== tipoPadrao(m)) ||
       (tomPorMusica[m.id] && usaCifraDigitada(m, tipoEfetivo(m)))
   );
-  const semTempo = Boolean(!data && contexto && !contexto.tempo);
+  // Sacramento escolhido sem tempo: não há músicas do tempo para sugerir.
+  const semTempo = Boolean(contexto && !contexto.tempo);
 
   return (
     <main className="min-h-screen bg-background">
@@ -493,108 +452,19 @@ export default function Home() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Escolha a data (ou a missa) e monte seu repertório
+            Selecione a missa e monte seu repertório
           </p>
         </div>
 
-        {/* Data da missa: o motor litúrgico diz a celebração */}
+        {/* Seletor de Tempo Litúrgico */}
         <div className="space-y-2">
-          <Label htmlFor="data-missa">Data da missa</Label>
-          <Input
-            id="data-missa"
-            type="date"
-            value={data}
-            onChange={(e) => escolherData(e.target.value)}
-          />
-          <div className="flex gap-3">
-            {data !== proximoDomingo() && (
-              <button
-                type="button"
-                className="text-xs text-muted-foreground hover:text-foreground underline"
-                onClick={() => escolherData(proximoDomingo())}
-              >
-                Próximo domingo
-              </button>
-            )}
-            {data && (
-              <button
-                type="button"
-                className="text-xs text-muted-foreground hover:text-foreground underline"
-                onClick={() => escolherData("")}
-              >
-                Sem data (escolher a missa)
-              </button>
-            )}
-          </div>
-
-          {infoDaData && opcaoDoDia && (
-            <div className="rounded-lg border p-3">
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-border", CLASSE_COR[opcaoDoDia.cor])}
-                  aria-hidden
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{opcaoDoDia.nome}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {descricaoDoDia(opcaoDoDia.dia, data, opcaoDoDia.quando === "tarde")}
-                  </p>
-                </div>
-              </div>
-
-              {infoDaData.opcoes.length > 1 && (
-                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Celebração nesta data">
-                  {infoDaData.opcoes.map((o) => {
-                    const ativa = o.chave === missaSelecionada?.chave;
-                    return (
-                      <button
-                        key={o.chave}
-                        type="button"
-                        aria-pressed={ativa}
-                        onClick={() => escolherMissaPorChave(o.chave)}
-                        className={cn(
-                          "rounded-full border px-3 py-1 text-xs transition-colors",
-                          ativa
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-                        )}
-                      >
-                        {o.rotulo}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {escolhidaAMao && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Missa escolhida à mão: as músicas do tempo continuam as desta data.
-                </p>
-              )}
-              {!carregando && !missaSelecionada && (
-                <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-                  Esta celebração não está no cadastro de missas. Escolha a missa abaixo.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Seletor de Tempo Litúrgico (ou grupo) */}
-        <div className="mt-3 space-y-2">
           <Label>Tempo Litúrgico</Label>
-          <Select
-            value={tempoSelecionado}
-            onValueChange={(v) => {
-              setTempoSelecionado(v);
-              escolherMissa("");
-            }}
-          >
+          <Select value={tempoSelecionado} onValueChange={escolherTempo}>
             <SelectTrigger>
               <SelectValue placeholder="Todos os tempos..." />
             </SelectTrigger>
             <SelectContent>
-              {tempos.map((t) => (
+              {TEMPOS_DAS_MISSAS.map((t) => (
                 <SelectItem key={t} value={t}>
                   {t}
                 </SelectItem>
@@ -605,7 +475,7 @@ export default function Home() {
             <button
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground underline"
-              onClick={() => { setTempoSelecionado(""); escolherMissa(""); }}
+              onClick={() => escolherTempo("")}
             >
               Limpar filtro
             </button>
@@ -620,13 +490,13 @@ export default function Home() {
               <SelectValue placeholder="Selecione a missa..." />
             </SelectTrigger>
             <SelectContent>
-              <ItensDasMissas missas={missasFiltradas} comGrupo={!tempoSelecionado} />
+              <ItensDasMissas missas={missasDaTela} tempo={tempoSelecionado || null} />
             </SelectContent>
           </Select>
           {semTempo && (
             <p className="text-xs text-muted-foreground">
-              Sem data, aparecem as músicas desta celebração e as de todas as missas. Escolha a data
-              para ver também as do tempo litúrgico.
+              Aparecem as músicas desta missa e as de todas as missas. Escolha o tempo litúrgico para
+              ver também as dele.
             </p>
           )}
         </div>

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { Logo } from "@/components/logo";
 import { useTheme } from "next-themes";
 
 type NavLink = {
@@ -105,8 +106,9 @@ export function Navbar() {
     <nav className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            🎵 Repertório para Missa
+          <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <Logo className="h-7 w-auto" />
+            Repertório para Missa
           </Link>
 
           {/* ─── Desktop ─── */}

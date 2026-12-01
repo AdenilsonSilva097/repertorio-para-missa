@@ -85,6 +85,7 @@ src/
 ├── components/
 │   ├── auth-provider.tsx         # Context de auth: user, perfil, isAdmin, isEditor, signOut
 │   ├── navbar.tsx                # Navegação responsiva, filtrada por papel
+│   ├── logo.tsx                  # Ícone do app em SVG (navbar, home, login); `centralizado` p/ dentro de círculo
 │   ├── sw-registrar.tsx          # Registra o service worker
 │   ├── cifra.tsx                 # Desenha a cifra digitada (acorde sobre a sílaba, refrão, marcas "1." e "R.")
 │   ├── seletor-tom.tsx           # "− G +" (sem chordsheetjs: a home usa)

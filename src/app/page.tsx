@@ -17,7 +17,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Music,
   FileDown,
   Loader2,
   CirclePlay,
@@ -35,6 +34,7 @@ import {
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { ItensDasMissas } from "@/components/itens-missas";
 import { InstalarApp } from "@/components/instalar-app";
+import { Logo } from "@/components/logo";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -511,8 +511,8 @@ export default function Home() {
       <div className="mx-auto max-w-lg px-4 py-6">
         {/* Header */}
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Music className="h-6 w-6 text-primary" />
+          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+            <Logo centralizado className="h-11 w-11" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
           <p className="mt-1 text-sm text-muted-foreground">

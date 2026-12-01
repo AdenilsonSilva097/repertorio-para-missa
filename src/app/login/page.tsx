@@ -2,7 +2,7 @@
 
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
-import { Music } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { useState } from "react";
 
 export default function LoginPage() {
@@ -28,8 +28,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm space-y-8">
         {/* Header */}
         <div className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Music className="h-8 w-8 text-primary" />
+          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+            <Logo centralizado className="h-14 w-14" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
           <p className="mt-2 text-sm text-muted-foreground">

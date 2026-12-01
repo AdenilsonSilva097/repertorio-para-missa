@@ -10,17 +10,31 @@ import {
   FileDown,
   Calendar,
 } from "lucide-react";
-import { ORDEM_MOMENTOS } from "@/lib/constants";
-import { gerarPdfMesclado, type MergeProgresso } from "@/lib/merge-pdfs-client";
+import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
+import { rotuloDaMissa } from "@/lib/missas";
+import { rotuloDoTipo } from "@/lib/tipos-de-missa";
+import {
+  buscarCifras,
+  itemDoPdf,
+  usaCifraDigitada,
+  type Formato,
+  type MusicaDoPdf,
+} from "@/lib/itens-pdf";
 
 type Repertorio = {
   id: string;
   nome: string;
   tipo_exportacao: string;
+  tipo_missa: string | null;
   created_at: string;
   updated_at: string;
-  missas: { id: string; nome: string; tempo: string } | null;
-  repertorio_musicas: { musica_id: string; tipo_exportacao: string }[];
+  missas: { id: string; nome: string; tempos: string[] } | null;
+  repertorio_musicas: {
+    musica_id: string;
+    tipo_exportacao: string;
+    tom: string | null;
+    posicao: number | null;
+  }[];
 };
 
 export default function RepertoriosSalvosPage() {
@@ -36,7 +50,7 @@ export default function RepertoriosSalvosPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from("repertorios")
-      .select("id, nome, tipo_exportacao, created_at, updated_at, missas(id, nome, tempo), repertorio_musicas(musica_id, tipo_exportacao)")
+      .select("id, nome, tipo_exportacao, tipo_missa, created_at, updated_at, missas(id, nome, tempos), repertorio_musicas(musica_id, tipo_exportacao, tom, posicao)")
       .order("updated_at", { ascending: false });
 
     if (error) {
@@ -75,7 +89,11 @@ export default function RepertoriosSalvosPage() {
     setMensagem(null);
 
     try {
-      const musicaIds = rep.repertorio_musicas.map((rm) => rm.musica_id);
+      // Na ordem em que foram salvas (a posição de cada uma, na ordem dos momentos).
+      const salvas = rep.repertorio_musicas
+        .slice()
+        .sort((a, b) => (a.posicao ?? 0) - (b.posicao ?? 0));
+      const musicaIds = [...new Set(salvas.map((rm) => rm.musica_id))];
 
       if (musicaIds.length === 0) {
         setMensagem({ tipo: "erro", texto: "Este repertório não tem músicas." });
@@ -83,27 +101,32 @@ export default function RepertoriosSalvosPage() {
         return;
       }
 
-      // Formato (cifra/partitura) salvo por música.
-      const tipoPorMusica = new Map(
-        rep.repertorio_musicas.map((rm) => [rm.musica_id, rm.tipo_exportacao])
-      );
-
-      const { data: musicas } = await supabase
+      const { data: musicas, error: errMusicas } = await supabase
         .from("musicas")
-        .select("id, momento, cifra_pdf_url, partitura_pdf_url")
+        .select("id, titulo, autor_letra, autor_melodia, cifra_pdf_url, partitura_pdf_url, tem_cifra, tom_original")
         .in("id", musicaIds);
+      if (errMusicas) throw new Error(`Erro ao carregar as músicas: ${errMusicas.message}`);
 
-      // Ordena por momento (a ordem do `.in` é indeterminada) e escolhe a URL
-      // conforme o formato salvo para cada música.
-      const urls = (musicas ?? [])
-        .slice()
-        .sort((a, b) => ORDEM_MOMENTOS.indexOf(a.momento) - ORDEM_MOMENTOS.indexOf(b.momento))
-        .map((m) =>
-          tipoPorMusica.get(m.id) === "partitura" ? m.partitura_pdf_url : m.cifra_pdf_url
-        )
-        .filter(Boolean) as string[];
+      // Cada música no formato salvo (cifra/partitura); a cifra digitada sai no tom salvo.
+      const porId = new Map(((musicas ?? []) as MusicaDoPdf[]).map((m) => [m.id, m]));
+      const formatoDe = (tipo: string): Formato => (tipo === "partitura" ? "partitura" : "cifra");
+      const cifras = await buscarCifras(
+        supabase,
+        salvas
+          .filter((rm) => {
+            const m = porId.get(rm.musica_id);
+            return m && usaCifraDigitada(m, formatoDe(rm.tipo_exportacao));
+          })
+          .map((rm) => rm.musica_id)
+      );
+      const itens = salvas
+        .map((rm) => {
+          const m = porId.get(rm.musica_id);
+          return m ? itemDoPdf(m, formatoDe(rm.tipo_exportacao), rm.tom, cifras) : null;
+        })
+        .filter((i): i is ItemPdf => i !== null);
 
-      if (urls.length === 0) {
+      if (itens.length === 0) {
         setMensagem({
           tipo: "erro",
           texto: "Nenhuma música possui PDF no formato salvo.",
@@ -113,7 +136,7 @@ export default function RepertoriosSalvosPage() {
       }
 
       setProgresso(null);
-      const { blob } = await gerarPdfMesclado(urls, setProgresso);
+      const { blob } = await gerarPdfMesclado(itens, setProgresso);
 
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -188,8 +211,9 @@ export default function RepertoriosSalvosPage() {
                 <div className="min-w-0 flex-1">
                   <h3 className="font-medium">{rep.nome}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {rep.missas ? `${rep.missas.nome} — ${rep.missas.tempo}` : "—"}
+                    {rep.missas ? rotuloDaMissa(rep.missas) : "—"}
                   </p>
+                  <p className="text-xs text-muted-foreground">{rotuloDoTipo(rep.tipo_missa)}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                       {rep.repertorio_musicas.length} música{rep.repertorio_musicas.length !== 1 ? "s" : ""}

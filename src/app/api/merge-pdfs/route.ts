@@ -1,6 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PDFDocument, PageSizes, PDFEmbeddedPage } from "pdf-lib";
 import { createSupabaseServer } from "@/lib/supabase-server";
+import { desenharCifra, type CifraParaPdf } from "@/lib/cifra-pdf";
+
+// Um item já validado: PDF a baixar (allowlist) ou cifra digitada a desenhar.
+type Item = { url: string } | { cifra: CifraParaPdf };
+
+const MAX_CHORDPRO = 50_000;
+const TOM = /^[A-G][#b]?m?$/;
+
+// Valida a cifra digitada que veio do navegador (só texto: não há download).
+function lerCifra(valor: unknown): CifraParaPdf | null {
+  if (!valor || typeof valor !== "object") return null;
+  const { titulo, autores, chordpro, tomOriginal, tom } = valor as Record<string, unknown>;
+  const textoOpcional = (v: unknown, max: number) =>
+    v == null || (typeof v === "string" && v.length <= max);
+  const tomOpcional = (v: unknown) => v == null || v === "" || (typeof v === "string" && TOM.test(v));
+  if (typeof titulo !== "string" || !titulo.trim() || titulo.length > 300) return null;
+  if (typeof chordpro !== "string" || !chordpro.trim() || chordpro.length > MAX_CHORDPRO) return null;
+  if (!textoOpcional(autores, 500) || !tomOpcional(tomOriginal) || !tomOpcional(tom)) return null;
+  return {
+    titulo,
+    autores: (autores as string | null | undefined) ?? null,
+    chordpro,
+    tomOriginal: (tomOriginal as string | null | undefined) || null,
+    tom: (tom as string | null | undefined) || null,
+  };
+}
 
 // Host permitido para download (Storage público do Supabase). Evita SSRF:
 // a rota só baixa PDFs do próprio projeto, nunca de hosts arbitrários.
@@ -103,27 +129,46 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { urls } = body as { urls?: unknown };
+  // `itens`: [{ url } | { cifra }] na ordem do repertório. `urls` (só PDFs)
+  // continua aceito, para versões antigas do app ainda abertas no navegador.
+  const { itens: itensBrutos, urls } = body as { itens?: unknown; urls?: unknown };
+  const brutos: unknown[] | null = Array.isArray(itensBrutos)
+    ? itensBrutos
+    : Array.isArray(urls)
+      ? urls.map((url) => ({ url }))
+      : null;
 
-  if (!Array.isArray(urls) || urls.length === 0) {
+  if (!brutos || brutos.length === 0) {
     return NextResponse.json(
-      { error: "Envie um array 'urls' com pelo menos uma URL de PDF." },
+      { error: "Envie um array 'itens' com pelo menos um PDF ou cifra." },
       { status: 400 }
     );
   }
 
-  // Limite máximo de PDFs por requisição
+  // Limite máximo de itens por requisição
   const MAX_PDFS = 50;
-  if (urls.length > MAX_PDFS) {
+  if (brutos.length > MAX_PDFS) {
     return NextResponse.json(
       { error: `Máximo de ${MAX_PDFS} PDFs por requisição.` },
       { status: 400 }
     );
   }
 
-  // Valida que todas as entradas são strings HTTPS e que apontam para o
-  // Storage do Supabase deste projeto (allowlist anti-SSRF).
-  for (const url of urls) {
+  // Valida cada item. URLs: strings HTTPS que apontam para o Storage do
+  // Supabase deste projeto (allowlist anti-SSRF). Cifras: só texto, com limites.
+  const validos: Item[] = [];
+  for (const bruto of brutos) {
+    const item = (bruto ?? {}) as { url?: unknown; cifra?: unknown };
+    if ("cifra" in item) {
+      const cifra = lerCifra(item.cifra);
+      if (!cifra) {
+        return NextResponse.json({ error: "Cifra inválida no repertório." }, { status: 400 });
+      }
+      validos.push({ cifra });
+      continue;
+    }
+
+    const url = item.url;
     if (typeof url !== "string") {
       return NextResponse.json(
         { error: `URL inválida: ${String(url)}` },
@@ -144,10 +189,10 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    validos.push({ url });
   }
 
-  const validUrls = urls as string[];
-  const total = validUrls.length;
+  const total = validos.length;
   const encoder = new TextEncoder();
 
   // Resposta em streaming (NDJSON): emite eventos de progresso conforme os
@@ -168,12 +213,17 @@ export async function POST(request: NextRequest) {
 
         // Downloads em paralelo com teto de concorrência. Cada worker pega o
         // próximo índice disponível; falhas individuais não abortam o resto.
+        // Só os itens de URL são baixados; as cifras digitadas não precisam.
+        const aBaixar = validos.flatMap((item, i) => ("url" in item ? [i] : []));
+        baixados = total - aBaixar.length;
+        if (baixados > 0) send({ type: "progress", fase: "download", baixados, total });
         let cursor = 0;
         const baixarProximos = async (): Promise<void> => {
           for (;;) {
-            const i = cursor++;
-            if (i >= total) return;
-            const url = validUrls[i];
+            const proximo = cursor++;
+            if (proximo >= aBaixar.length) return;
+            const i = aBaixar[proximo];
+            const url = (validos[i] as { url: string }).url;
             try {
               const response = await fetch(url);
               if (!response.ok) {
@@ -191,7 +241,7 @@ export async function POST(request: NextRequest) {
           }
         };
         await Promise.all(
-          Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, total) }, () =>
+          Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, aBaixar.length) }, () =>
             baixarProximos()
           )
         );
@@ -201,6 +251,16 @@ export async function POST(request: NextRequest) {
         const mergedPdf = await PDFDocument.create();
 
         for (let i = 0; i < total; i++) {
+          const item = validos[i];
+          if ("cifra" in item) {
+            try {
+              await desenharCifra(mergedPdf, item.cifra);
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              erros.push(`Erro ao desenhar a cifra de "${item.cifra.titulo}": ${message}`);
+            }
+            continue;
+          }
           const bytes = buffers[i];
           if (!bytes) continue; // download falhou — já registrado em `erros`
           try {
@@ -208,7 +268,7 @@ export async function POST(request: NextRequest) {
             await anexarComoA4(mergedPdf, sourcePdf);
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
-            erros.push(`Erro ao processar ${validUrls[i]}: ${message}`);
+            erros.push(`Erro ao processar ${item.url}: ${message}`);
           }
         }
 

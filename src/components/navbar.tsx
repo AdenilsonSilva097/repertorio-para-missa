@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Music, BookOpen, Pencil, FolderOpen, Shield,
+  Music, BookOpen, Pencil, FolderOpen, Shield, ListOrdered,
   Menu, X, LogOut, ChevronDown, Sun, Moon,
 } from "lucide-react";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { Logo } from "@/components/logo";
 import { useTheme } from "next-themes";
 
 type NavLink = {
@@ -23,6 +24,7 @@ const allLinks: NavLink[] = [
   { href: "/", label: "Repertório", icon: BookOpen, minRole: "leitor", group: "main" },
   { href: "/cadastro/musica", label: "Cadastrar", mobileLabel: "Cadastrar Música", icon: Music, minRole: "editor", group: "musicas" },
   { href: "/musicas", label: "Editar", mobileLabel: "Editar Músicas", icon: Pencil, minRole: "editor", group: "musicas" },
+  { href: "/momentos", label: "Momentos", mobileLabel: "Momentos da Missa", icon: ListOrdered, minRole: "editor", group: "musicas" },
   { href: "/repertorios", label: "Repertórios Salvos", icon: FolderOpen, minRole: "leitor", group: "main" },
   { href: "/admin/usuarios", label: "Usuários", icon: Shield, minRole: "admin" },
 ];
@@ -101,11 +103,12 @@ export function Navbar() {
 
   return (
     <>
-    <nav className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <nav className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            🎵 Repertório para Missa
+          <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <Logo className="h-7 w-auto" />
+            Repertório para Missa
           </Link>
 
           {/* ─── Desktop ─── */}

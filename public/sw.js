@@ -1,4 +1,6 @@
-const CACHE_NAME = "repertorio-missa-v2";
+// v3: deixa de guardar as respostas de outros endereços (o banco). Trocar o nome
+// apaga, na ativação, o cache antigo, que podia ter respostas velhas do banco.
+const CACHE_NAME = "repertorio-missa-v3";
 const STATIC_ASSETS = ["/", "/login"];
 
 self.addEventListener("install", (event) => {
@@ -26,12 +28,14 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   if (request.url.startsWith("chrome-extension://")) return;
 
-  // Network-first strategy for API routes and auth
-  if (
-    request.url.includes("/api/") ||
-    request.url.includes("/auth/") ||
-    request.url.includes("supabase")
-  ) {
+  // Só os arquivos do próprio app. Outros endereços (o Supabase: banco, login e
+  // PDFs) vão sempre direto à rede: guardados aqui, a consulta seguinte voltava
+  // com a resposta anterior (o momento recém-criado não aparecia). Antes isso era
+  // decidido por "supabase" no endereço, que não vale para um Supabase local.
+  if (new URL(request.url).origin !== self.location.origin) return;
+
+  // Rotas de API e de login: sempre direto à rede.
+  if (request.url.includes("/api/") || request.url.includes("/auth/")) {
     return;
   }
 

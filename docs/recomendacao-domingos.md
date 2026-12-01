@@ -49,7 +49,12 @@ Missas sem essa lógica (Natal, festas) ficam com ambos NULL.
 - Flexível (funciona para qualquer tempo litúrgico)
 
 ## Status
-- [ ] Decisão: Opção A, B ou ambas
-- [ ] Criar migration SQL (004)
-- [ ] Popular dados (UPDATE nas missas existentes)
-- [ ] Implementar UI
+
+**Substituída** pela solução do Cantate, implementada nas migrações 009 e 010:
+
+- A recomendação ficou na **música**, não na missa: `musicas.semana_de`/`semana_ate` (só na abrangência
+  "tempo litúrgico"). Escolher a fonte "Gradual Simples · Tempo Comum, Missa II" no cadastro preenche o
+  Tempo Comum, mais indicada da 5ª à 8ª semana (divisão em `lib/fontes.ts`, `SEMANAS_DO_TEMPO_COMUM`).
+- Na tela inicial continua Tempo → Missa (sem data). Ao escolher um domingo, a semana vem do número dele
+  (15º Domingo do Tempo Comum → semana 15) e as músicas indicadas para ela aparecem primeiro, com a
+  etiqueta "Indicada nesta semana". As outras músicas do tempo continuam na lista.

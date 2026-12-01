@@ -1299,6 +1299,10 @@ chalk@^4.0.0:
     ansi-styles "^4.1.0"
     supports-color "^7.1.0"
 
+chordsheetjs@^18.0.0:
+  version "18.0.0"
+  resolved "https://registry.yarnpkg.com/chordsheetjs/-/chordsheetjs-18.0.0.tgz#b244e2a8c565492c89757a8f2a53d34800e8c245"
+
 class-variance-authority@^0.7.1:
   version "0.7.1"
   resolved "https://registry.yarnpkg.com/class-variance-authority/-/class-variance-authority-0.7.1.tgz#4008a798a0e4553a781a57ac5177c9fb5d043787"

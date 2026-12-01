@@ -6,6 +6,7 @@
  */
 import { PageSizes, PDFDocument, PDFFont, PDFPage, rgb, StandardFonts } from "pdf-lib";
 import { cifraNoTom, linhasDaCifra, type LinhaDaCifra } from "./cifra-linhas";
+import { MARCA_NO_COMECO, MARCA_NO_FIM } from "./cifras";
 
 export type CifraParaPdf = {
   titulo: string;
@@ -70,7 +71,8 @@ function limpar(texto: string, fonte: PDFFont): string {
 // Diagramação: cada linha da cifra vira uma ou mais "fileiras" (a linha quebra quando não cabe)
 // ------------------------------------------------------------------------------------------------
 
-type Pedaco = { acorde: string; texto: string; x: number };
+/** `negrito`: a marca dos livros de canto ("1.", "R."), como na tela. */
+type Pedaco = { acorde: string; texto: string; x: number; negrito: boolean };
 type Fileira =
   | { tipo: "rotulo"; texto: string; altura: number; antes: number }
   | { tipo: "espaco"; altura: number }
@@ -95,9 +97,16 @@ function medidas(tamanho: number): Medidas {
 /** Quebra em palavras, com o espaço grudado no fim: "Vinde povo " → ["Vinde ", "povo "]. */
 const palavras = (texto: string) => texto.split(/(?<=\s)/).filter((p) => p.length > 0);
 
+/** A palavra é só a marca ("1. ", "R.")? As mesmas regras da tela (`MARCA_NO_COMECO`, `MARCA_NO_FIM`). */
+function ehMarca(palavra: string, regra: RegExp): boolean {
+  const m = regra.exec(palavra);
+  return Boolean(m) && m![2] === palavra.trim();
+}
+
 function diagramar(linhas: LinhaDaCifra[], f: Fontes, m: Medidas): Fileira[] {
   const fileiras: Fileira[] = [];
-  const larguraLetra = (t: string) => f.normal.widthOfTextAtSize(t, m.tamanho);
+  const larguraLetra = (t: string, negrito = false) =>
+    (negrito ? f.negrito : f.normal).widthOfTextAtSize(t, m.tamanho);
   const larguraAcorde = (t: string) => f.negrito.widthOfTextAtSize(t, m.tamanhoAcorde);
   const folga = m.tamanho * 0.35;
 
@@ -118,28 +127,40 @@ function diagramar(linhas: LinhaDaCifra[], f: Fontes, m: Medidas): Fileira[] {
 
     const largura = LARGURA_UTIL - (linha.refrao ? RECUO_REFRAO : 0);
     // Átomos: cada palavra da letra; a primeira de cada par leva o acorde.
-    const atomos: { acorde: string; texto: string; largura: number; quebraAntes: boolean }[] = [];
+    const atomos: {
+      acorde: string;
+      texto: string;
+      negrito: boolean;
+      largura: number;
+      quebraAntes: boolean;
+    }[] = [];
     const pares =
       linha.tipo === "letra" ? [{ acorde: "", letra: linha.texto }] : linha.pares;
     for (const par of pares) {
       const acorde = limpar(par.acorde, f.negrito);
       const partes = palavras(limpar(par.letra, f.normal));
       if (partes.length === 0) partes.push("");
-      partes.forEach((texto, i) => {
-        const comAcorde = i === 0 ? acorde : "";
+      partes.forEach((texto, i) =>
         atomos.push({
-          acorde: comAcorde,
+          acorde: i === 0 ? acorde : "",
           texto,
-          largura: Math.max(
-            larguraLetra(texto),
-            comAcorde ? larguraAcorde(comAcorde) + folga : 0,
-          ),
+          negrito: false,
+          largura: 0,
           quebraAntes: false,
-        });
-      });
+        }),
+      );
     }
-    // Só se quebra a linha entre palavras (nunca no meio de uma, onde o acorde entra numa sílaba).
+    // As marcas: o número da estrofe ou o "R." na primeira palavra; o "R." de "volta o refrão" na última.
+    const primeira = atomos.findIndex((a) => a.texto.trim());
+    const ultima = atomos.findLastIndex((a) => a.texto.trim());
+    if (primeira >= 0 && ehMarca(atomos[primeira].texto, MARCA_NO_COMECO)) atomos[primeira].negrito = true;
+    if (ultima >= 0 && ehMarca(atomos[ultima].texto, MARCA_NO_FIM)) atomos[ultima].negrito = true;
     atomos.forEach((a, i) => {
+      a.largura = Math.max(
+        larguraLetra(a.texto, a.negrito),
+        a.acorde ? larguraAcorde(a.acorde) + folga : 0,
+      );
+      // Só se quebra a linha entre palavras (nunca no meio de uma, onde o acorde entra numa sílaba).
       a.quebraAntes = i > 0 && (/\s$/.test(atomos[i - 1].texto) || /^\s/.test(a.texto));
     });
 
@@ -165,8 +186,8 @@ function diagramar(linhas: LinhaDaCifra[], f: Fontes, m: Medidas): Fileira[] {
       const w =
         texto === a.texto
           ? a.largura
-          : Math.max(larguraLetra(texto), a.acorde ? larguraAcorde(a.acorde) + folga : 0);
-      atual.push({ acorde: a.acorde, texto, x });
+          : Math.max(larguraLetra(texto, a.negrito), a.acorde ? larguraAcorde(a.acorde) + folga : 0);
+      atual.push({ acorde: a.acorde, texto, x, negrito: a.negrito });
       x += w;
     }
     fechar();
@@ -279,7 +300,13 @@ function desenharFileira(pagina: PDFPage, fileira: Fileira, topo: number, f: Fon
       pagina.drawText(p.acorde, { x: x0 + p.x, y: yAcorde, size: m.tamanhoAcorde, font: f.negrito, color: PRETO });
     }
     if (p.texto.trim()) {
-      pagina.drawText(p.texto, { x: x0 + p.x, y: yLetra, size: m.tamanho, font: f.normal, color: PRETO });
+      pagina.drawText(p.texto, {
+        x: x0 + p.x,
+        y: yLetra,
+        size: m.tamanho,
+        font: p.negrito ? f.negrito : f.normal,
+        color: PRETO,
+      });
     }
   }
 }

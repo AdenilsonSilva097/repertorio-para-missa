@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { ItensDasMissas } from "@/components/itens-missas";
+import { InstalarApp } from "@/components/instalar-app";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -518,6 +519,9 @@ export default function Home() {
             Selecione a missa e monte seu repertório
           </p>
         </div>
+
+        {/* Instalar o app (some quando instalado ou com "Agora não") */}
+        <InstalarApp />
 
         {/* Seletor de Tempo Litúrgico */}
         <div className="space-y-2">

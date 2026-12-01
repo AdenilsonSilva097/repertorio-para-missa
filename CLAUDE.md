@@ -92,6 +92,8 @@ src/
 │   │                             #   cifraParaEditar() (acordes em cima) e prepararCifraParaSalvar()
 │   ├── seletor-momentos.tsx      # Momentos da música (vários) + "Outro momento" (cria o da paróquia)
 │   ├── use-momentos-paroquia.ts  # Hook: momentos da paróquia e criar()
+│   ├── instalar-app.tsx          # Início: "Instale o app" (botão do navegador ou passo a passo; "Agora não" = 7 dias)
+│   ├── aviso-de-permissao.tsx    # "Carregando..." enquanto o perfil carrega; depois, o aviso de sem permissão
 │   ├── fontes-musica.tsx         # "De onde vem": Gradual Simples, Gradual Romano, Hinário, Missal, outro
 │   ├── semanas-indicadas.tsx     # Semanas do tempo em que a música é mais indicada
 │   ├── itens-missas.tsx          # Itens de <Select> com as missas agrupadas (santos por mês)
@@ -105,13 +107,14 @@ src/
 │   ├── tipos-de-missa.ts         # Dominical/ferial/livre: momentos do tipo, incluir/mover, avisos (Glória, Aleluia)
 │   ├── minusculas.ts             # Letra, título e autores em maiúsculas → minúsculas (portado do Cantate)
 │   ├── formulario.ts             # evitarEnterQueSalva() (Enter num campo não envia o formulário)
+│   ├── instalacao.ts             # PWA: beforeinstallprompt, plataforma, instalar() (portado do Cantate)
 │   ├── liturgia/                 # MOTOR LITÚRGICO (portado do Cantate): santoral e dia litúrgico de qualquer data
 │   ├── catalogo.ts               # Catálogo das celebrações com chave estável (portado do Cantate)
 │   ├── missas.ts                 # Missas: grupos dos seletores, contexto da missa, encaixe() das músicas
 │   ├── fontes.ts                 # Livros, missas do Gradual Simples, semanas, aplicarIndicacao()
 │   ├── cifras.ts / tons.ts       # ChordPro, tom provável, transposição, capotraste (portado do Cantate)
 │   ├── cifra-linhas.ts           # Cifra em linhas p/ desenhar (tela e PDF); cifraNoTom()
-│   ├── cifra-pdf.ts              # Desenha a cifra digitada em A4 com pdf-lib (usado na API)
+│   ├── cifra-pdf.ts              # Desenha a cifra digitada em A4 com pdf-lib (usado na API); marcas "1."/"R." em negrito
 │   ├── itens-pdf.ts              # Itens do PDF unificado (URL de PDF ou cifra digitada no tom)
 │   ├── storage.ts                # helpers de Storage (path da URL pública; remover arquivo)
 │   └── utils.ts                  # cn() = twMerge(clsx(...))

@@ -1,0 +1,185 @@
+"use client";
+
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Download, EllipsisVertical, MonitorDown, Share, SquarePlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  assinarInstalacao,
+  instalar,
+  instalarPausado,
+  lerInstalacao,
+  lerInstalacaoNoServidor,
+  navegadorEmbutido,
+  pausarInstalar,
+  plataformaDe,
+  type Plataforma,
+} from "@/lib/instalacao";
+
+const semAssinatura = () => () => {};
+const icone = "mx-0.5 inline h-4 w-4 -translate-y-px align-middle";
+
+/**
+ * Início: "Instale o app" (como no Cantate). Com o aviso do navegador (Android, Chrome e Edge no
+ * computador), o botão Instalar abre a janela de instalação; sem ele (iPhone, outros navegadores), "Como
+ * fazer" mostra o passo a passo. Some quando o app está instalado; "Agora não" esconde por 7 dias.
+ */
+export function InstalarApp() {
+  const id = useId();
+  const { podeInstalar, instalado } = useSyncExternalStore(
+    assinarInstalacao,
+    lerInstalacao,
+    lerInstalacaoNoServidor
+  );
+  // Do aparelho, só no navegador: na renderização do servidor o cartão não aparece (e não pisca).
+  const plataforma = useSyncExternalStore<Plataforma | null>(
+    semAssinatura,
+    () => plataformaDe(navigator.userAgent, navigator.maxTouchPoints),
+    () => null
+  );
+  const embutido = useSyncExternalStore(
+    semAssinatura,
+    () => navegadorEmbutido(navigator.userAgent),
+    () => false
+  );
+  const pausado = useSyncExternalStore(
+    semAssinatura,
+    () => instalarPausado(Date.now()),
+    () => true
+  );
+  const [fechado, setFechado] = useState(false);
+  const [comoFazer, setComoFazer] = useState(false);
+
+  if (!plataforma || pausado || fechado || instalado) return null;
+  const computador = plataforma === "computador";
+  const endereco = window.location.host;
+
+  return (
+    <section
+      aria-labelledby={id}
+      className="mb-6 rounded-lg border border-primary/30 bg-primary/5 p-4"
+    >
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+          <Download className="h-4 w-4 text-primary" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id={id} className="text-sm font-semibold">
+            Instale o app {computador ? "neste computador" : "neste celular"}
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {plataforma === "iphone" && !podeInstalar
+              ? "No Safari: Compartilhar › Adicionar à Tela de Início"
+              : "Fica com ícone na tela de início e abre em tela cheia, como um aplicativo."}
+          </p>
+        </div>
+      </div>
+
+      {comoFazer && !podeInstalar && (
+        <div className="mt-3 space-y-3 border-t border-primary/15 pt-3">
+          {embutido && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              Você abriu o app dentro de outro aplicativo (Instagram, Facebook...), que não deixa
+              instalar. Toque no menu dele (⋮ ou …), escolha &ldquo;Abrir no navegador&rdquo; e siga os
+              passos por lá.
+            </p>
+          )}
+          {plataforma === "iphone" && (
+            <Passos>
+              <Passo>
+                No Safari, toque em <strong>Compartilhar</strong> <Share className={icone} aria-hidden />,
+                na barra de baixo (no iPad, em cima). No Chrome do iPhone, ele fica ao lado do endereço.
+              </Passo>
+              <Passo>
+                Role a lista e toque em{" "}
+                <strong>
+                  Adicionar à Tela de{" "}
+                  <span className="whitespace-nowrap">
+                    Início <SquarePlus className={icone} aria-hidden />.
+                  </span>
+                </strong>
+              </Passo>
+              <Passo>
+                Toque em <strong>Adicionar</strong>, no canto de cima.
+              </Passo>
+              <Passo>
+                Abra o app pelo ícone novo e entre de novo: no iPhone, o app instalado não aproveita o
+                login feito no navegador.
+              </Passo>
+            </Passos>
+          )}
+          {plataforma === "android" && (
+            <>
+              <Passos>
+                <Passo>
+                  No Chrome, toque no menu <EllipsisVertical className={icone} aria-hidden />, no canto
+                  de cima.
+                </Passo>
+                <Passo>
+                  Toque em <strong>Instalar app</strong>. Em alguns celulares aparece{" "}
+                  <strong>Adicionar à tela inicial</strong>.
+                </Passo>
+                <Passo>
+                  Confirme em <strong>Instalar</strong>. O ícone do app aparece na tela de início.
+                </Passo>
+              </Passos>
+              <p className="text-xs text-muted-foreground">
+                Em outro navegador (Samsung Internet, Firefox), o caminho é parecido, pelo menu dele. Se
+                não achar, abra {endereco} no Chrome.
+              </p>
+            </>
+          )}
+          {computador && (
+            <p className="text-sm">
+              Use o Chrome ou o Edge: o botão de instalar <MonitorDown className={icone} aria-hidden />{" "}
+              aparece na barra de endereço. Para instalar no celular, abra {endereco} no navegador do
+              celular.
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-3 flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={() => {
+            pausarInstalar(Date.now());
+            setFechado(true);
+          }}
+        >
+          Agora não
+        </Button>
+        {podeInstalar ? (
+          <Button type="button" size="sm" onClick={() => void instalar()}>
+            <Download />
+            Instalar
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant={comoFazer ? "outline" : "default"}
+            aria-expanded={comoFazer}
+            onClick={() => setComoFazer((v) => !v)}
+          >
+            {comoFazer ? "Esconder" : "Como fazer"}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Passos({ children }: { children: ReactNode }) {
+  return <ol className="space-y-2.5 [counter-reset:passo]">{children}</ol>;
+}
+
+function Passo({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex gap-3 text-sm [counter-increment:passo] before:grid before:h-6 before:w-6 before:shrink-0 before:place-items-center before:rounded-full before:bg-primary/10 before:text-xs before:font-bold before:text-primary before:content-[counter(passo)]">
+      <span className="pt-0.5">{children}</span>
+    </li>
+  );
+}

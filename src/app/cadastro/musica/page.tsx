@@ -14,12 +14,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Music, Upload, Loader2 } from "lucide-react";
-import { MOMENTOS_MISSA, TEMPOS_LITURGICOS } from "@/lib/constants";
+import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
 import { FontesDaMusica } from "@/components/fontes-musica";
 import { ItensDasMissas } from "@/components/itens-missas";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
+import { SeletorDeMomentos } from "@/components/seletor-momentos";
+import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
+import { evitarEnterQueSalva } from "@/lib/formulario";
 import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
 import { aplicarIndicacao, indicacaoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 
@@ -28,6 +31,7 @@ type Missa = MissaDoCadastro;
 export default function CadastroMusicaPage() {
   const supabase = createSupabaseBrowser();
   const { isEditor } = useAuth();
+  const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
@@ -39,7 +43,7 @@ export default function CadastroMusicaPage() {
   const [titulo, setTitulo] = useState("");
   const [autorLetra, setAutorLetra] = useState("");
   const [autorMelodia, setAutorMelodia] = useState("");
-  const [momento, setMomento] = useState("");
+  const [momentos, setMomentos] = useState<string[]>([]);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [cifraFile, setCifraFile] = useState<File | null>(null);
   const [partituraFile, setPartituraFile] = useState<File | null>(null);
@@ -78,7 +82,7 @@ export default function CadastroMusicaPage() {
     setTitulo("");
     setAutorLetra("");
     setAutorMelodia("");
-    setMomento("");
+    setMomentos([]);
     setYoutubeUrl("");
     setCifraFile(null);
     setPartituraFile(null);
@@ -135,8 +139,8 @@ export default function CadastroMusicaPage() {
     e.preventDefault();
     setMensagem(null);
 
-    if (!titulo.trim() || !momento) {
-      setMensagem({ tipo: "erro", texto: "Preencha os campos obrigatórios: Título e Momento." });
+    if (!titulo.trim() || momentos.length === 0) {
+      setMensagem({ tipo: "erro", texto: "Preencha os campos obrigatórios: Título e Momentos." });
       return;
     }
 
@@ -187,7 +191,7 @@ export default function CadastroMusicaPage() {
         titulo: titulo.trim(),
         autor_letra: autorLetra.trim() || null,
         autor_melodia: autorMelodia.trim() || null,
-        momento,
+        momentos,
         youtube_url: youtubeUrl.trim() || null,
         cifra_pdf_url: cifraUrl,
         partitura_pdf_url: partituraUrl,
@@ -260,7 +264,7 @@ export default function CadastroMusicaPage() {
         )}
 
         {/* Formulário */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} onKeyDown={evitarEnterQueSalva} className="space-y-5">
           {/* Abrangência */}
           <div className="space-y-2">
             <Label htmlFor="abrangencia">
@@ -395,24 +399,19 @@ export default function CadastroMusicaPage() {
             />
           </div>
 
-          {/* Momento da Missa */}
-          <div className="space-y-2">
-            <Label htmlFor="momento">
-              Momento da Missa <span className="text-destructive">*</span>
-            </Label>
-            <Select value={momento} onValueChange={setMomento}>
-              <SelectTrigger id="momento">
-                <SelectValue placeholder="Selecione o momento..." />
-              </SelectTrigger>
-              <SelectContent>
-                {MOMENTOS_MISSA.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Momentos da Missa (um ou mais) */}
+          <SeletorDeMomentos
+            id="momentos"
+            rotulo={
+              <>
+                Momentos da Missa <span className="text-destructive">*</span>
+              </>
+            }
+            valor={momentos}
+            aoMudar={setMomentos}
+            daParoquia={daParoquia}
+            aoCriar={criarMomento}
+          />
 
           {/* YouTube URL */}
           <div className="space-y-2">
@@ -453,6 +452,12 @@ export default function CadastroMusicaPage() {
             aoMudarCifra={setCifraTexto}
             tomOriginal={tomOriginal}
             aoMudarTom={setTomOriginal}
+            textos={{ titulo, autorLetra, autorMelodia }}
+            aoMudarTextos={(t) => {
+              setTitulo(t.titulo);
+              setAutorLetra(t.autorLetra);
+              setAutorMelodia(t.autorMelodia);
+            }}
           />
 
           {/* Upload Partitura */}

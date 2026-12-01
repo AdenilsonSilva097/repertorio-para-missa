@@ -14,17 +14,34 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { analisarCifra, lerChordPro, paraChordPro, TONS_MAIORES, TONS_MENORES } from "@/lib/cifras";
+import {
+  analisarCifra,
+  lerChordPro,
+  paraAcordesEmCima,
+  paraChordPro,
+  TONS_MAIORES,
+  TONS_MENORES,
+} from "@/lib/cifras";
+import {
+  letraEmMaiusculas,
+  letraEmMinusculas,
+  nomeEmMinusculas,
+  tituloEmMinusculas,
+} from "@/lib/minusculas";
 
 const EXEMPLO = `A                      E
 Esperamos o Senhor que vem,
 F#m             D         E
 com as lâmpadas acesas na mão;`;
 
+/** Título e autores da música, que passam para minúsculas junto com a letra (se estiverem em maiúsculas). */
+export type TextosDaMusica = { titulo: string; autorLetra: string; autorMelodia: string };
+
 /**
  * Cifra em texto no cadastro da música: cola-se a cifra de qualquer site (acordes em cima da letra), o app
  * reconhece os acordes e o tom provável e mostra a prévia. Ao salvar, o texto vira ChordPro
- * (`prepararCifraParaSalvar`), que é o que permite mudar o tom depois.
+ * (`prepararCifraParaSalvar`), que é o que permite mudar o tom depois. Com a letra em maiúsculas (comum
+ * nas cifras da internet), oferece "Passar para minúsculas", que dá para desfazer.
  */
 export function EditorDeCifra({
   id,
@@ -32,6 +49,8 @@ export function EditorDeCifra({
   aoMudarCifra,
   tomOriginal,
   aoMudarTom,
+  textos,
+  aoMudarTextos,
 }: {
   id: string;
   cifra: string;
@@ -39,13 +58,36 @@ export function EditorDeCifra({
   /** "" = não informado (o app deduz pelos acordes). */
   tomOriginal: string;
   aoMudarTom: (tom: string) => void;
+  textos?: TextosDaMusica;
+  aoMudarTextos?: (textos: TextosDaMusica) => void;
 }) {
   const [verPrevia, setVerPrevia] = useState(false);
   const adiada = useDeferredValue(cifra);
   const analise = useMemo(() => {
     const chordpro = paraChordPro(adiada);
-    return chordpro ? { chordpro, ...analisarCifra(chordpro) } : null;
+    return chordpro
+      ? { chordpro, ...analisarCifra(chordpro), emMaiusculas: letraEmMaiusculas(chordpro) }
+      : null;
   }, [adiada]);
+
+  // Como estava antes de passar para minúsculas: dá para desfazer até mexer na cifra de novo.
+  const [antes, setAntes] = useState<{ cifra: string; textos?: TextosDaMusica } | null>(null);
+  function passarParaMinusculas() {
+    setAntes({ cifra, textos });
+    aoMudarCifra(letraEmMinusculas(cifra));
+    if (textos && aoMudarTextos)
+      aoMudarTextos({
+        titulo: tituloEmMinusculas(textos.titulo),
+        autorLetra: nomeEmMinusculas(textos.autorLetra),
+        autorMelodia: nomeEmMinusculas(textos.autorMelodia),
+      });
+  }
+  function desfazerMinusculas() {
+    if (!antes) return;
+    aoMudarCifra(antes.cifra);
+    if (antes.textos && aoMudarTextos) aoMudarTextos(antes.textos);
+    setAntes(null);
+  }
 
   return (
     <div className="space-y-2">
@@ -60,9 +102,40 @@ export function EditorDeCifra({
         spellCheck={false}
         placeholder={EXEMPLO}
         value={cifra}
-        onChange={(e) => aoMudarCifra(e.target.value)}
+        onChange={(e) => {
+          aoMudarCifra(e.target.value);
+          setAntes(null);
+        }}
+        // Sem quebrar as linhas (rola para o lado): quebradas, a linha de acordes e a da letra quebram
+        // em pontos diferentes, e os acordes saem de cima das sílabas.
+        wrap="off"
         className="font-mono leading-snug"
       />
+
+      {antes ? (
+        <div className="flex gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300">
+          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            Passada para minúsculas, com maiúscula no começo das frases e nos nomes (Deus, Jesus,
+            Maria...). Confira antes de salvar.{" "}
+            <button type="button" className="font-semibold underline" onClick={desfazerMinusculas}>
+              Desfazer
+            </button>
+          </p>
+        </div>
+      ) : (
+        analise?.emMaiusculas && (
+          <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              A letra está em maiúsculas.{" "}
+              <button type="button" className="font-semibold underline" onClick={passarParaMinusculas}>
+                Passar para minúsculas
+              </button>
+            </p>
+          </div>
+        )
+      )}
 
       {analise && (
         <div
@@ -153,14 +226,24 @@ export function EditorDeCifra({
 }
 
 /**
+ * A cifra guardada, para editar: volta para o formato dos sites (acordes em cima da letra). Só vira
+ * ChordPro de novo ao salvar; se ninguém mexer nela, é salva como estava (`prepararCifraParaSalvar`).
+ */
+export const cifraParaEditar = (chordpro: string | null) => paraAcordesEmCima(chordpro ?? "");
+
+/**
  * O que vai para o banco: o texto convertido para ChordPro (null se vazio) e o tom (o informado ou, sem
- * ele, o deduzido pelos acordes).
+ * ele, o deduzido pelos acordes). Na edição, com `guardada` (a cifra como estava no banco) e o texto igual
+ * ao que foi aberto para editar (`aberta`), a cifra fica como estava: a volta para o ChordPro poderia
+ * mudar algum detalhe.
  */
 export function prepararCifraParaSalvar(
   cifra: string,
   tomOriginal: string,
+  edicao?: { guardada: string | null; aberta: string },
 ): { cifra_chordpro: string | null; tom_original: string | null } {
-  const chordpro = paraChordPro(cifra);
+  const chordpro =
+    edicao && cifra === edicao.aberta && edicao.guardada ? edicao.guardada : paraChordPro(cifra);
   if (!chordpro) return { cifra_chordpro: null, tom_original: tomOriginal || null };
   return {
     cifra_chordpro: chordpro,

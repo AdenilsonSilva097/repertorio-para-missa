@@ -10,7 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -26,10 +28,14 @@ import {
   Circle,
   SlidersHorizontal,
   Music2,
+  Plus,
+  Trash2,
+  TriangleAlert,
 } from "lucide-react";
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { ItensDasMissas } from "@/components/itens-missas";
-import { ORDEM_MOMENTOS, TEMPOS_DAS_MISSAS } from "@/lib/constants";
+import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
+import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
 import {
@@ -39,6 +45,18 @@ import {
   type Encaixe,
   type MissaDoCadastro,
 } from "@/lib/missas";
+import { ehDaMissa, MOMENTOS_DA_MISSA, valorDaParoquia } from "@/lib/momentos";
+import {
+  aplicarTipo,
+  avisosDoRepertorio,
+  lugarNaMissa,
+  mover,
+  novoItem,
+  tipoSugerido,
+  TIPOS_DE_MISSA,
+  type ItemDoRepertorio,
+  type TipoDeMissa,
+} from "@/lib/tipos-de-missa";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { transporTom } from "@/lib/tons";
 import {
@@ -57,7 +75,7 @@ type Musica = {
   titulo: string;
   autor_letra: string | null;
   autor_melodia: string | null;
-  momento: string;
+  momentos: string[];
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
@@ -71,22 +89,34 @@ type Musica = {
   tom_original: string | null;
 };
 
-/* Música que serve na celebração escolhida, com o porquê (própria, do Comum, da semana...). */
+/* Música que serve na missa escolhida, com o porquê (própria, do Comum, da semana...). */
 type Sugerida = Musica & { encaixe: Encaixe };
 
 const COLUNAS_MUSICA =
-  "id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, missa_id, semana_de, semana_ate, fontes, tem_cifra, tom_original";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, missa_id, semana_de, semana_ate, fontes, tem_cifra, tom_original";
+
+/* Valor do "Outro nome…" no seletor do momento a incluir. */
+const OUTRO = "__outro";
 
 /* ---------- componente ---------- */
 export default function Home() {
   const supabase = createSupabaseBrowser();
+  const { daParoquia } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   // Todas as músicas, carregadas uma vez; as da missa são escolhidas aqui (`encaixe`).
   const [todasMusicas, setTodasMusicas] = useState<Musica[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [tempoSelecionado, setTempoSelecionado] = useState("");
   const [missaId, setMissaId] = useState("");
-  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  // Tipo de missa e os momentos do repertório (do tipo, mais os incluídos), cada um com as suas músicas.
+  const [tipoMissa, setTipoMissa] = useState<TipoDeMissa>("dominical");
+  const [itens, setItens] = useState<ItemDoRepertorio[]>([]);
+  // undefined = automático (o primeiro momento); null = todos fechados.
+  const [itemAberto, setItemAberto] = useState<string | null | undefined>(undefined);
+  const [incluindo, setIncluindo] = useState(false);
+  const [novoMomento, setNovoMomento] = useState("");
+  const [nomeOutro, setNomeOutro] = useState("");
+  const [depoisDe, setDepoisDe] = useState("");
   const [tipoExportacao, setTipoExportacao] = useState<Formato>("cifra");
   // Override de formato por música (apenas quando difere do padrão global acima).
   const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, Formato>>({});
@@ -96,8 +126,6 @@ export default function Home() {
   const [gerando, setGerando] = useState(false);
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
-  // undefined = automático (o primeiro momento com músicas); null = todos fechados.
-  const [momentoAberto, setMomentoAberto] = useState<string | null | undefined>(undefined);
 
   /* estado do modal de duplicidade */
   const [showDupModal, setShowDupModal] = useState(false);
@@ -126,18 +154,27 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ---------- escolha da missa ---------- */
-  function limparSelecao() {
-    setSelecionadas(new Set());
+  /* ---------- escolha da missa e do tipo ---------- */
+  function fecharEdicoes() {
     setTipoPorMusica({});
     setTomPorMusica({});
     setPersonalizarAberto(false);
-    setMomentoAberto(undefined);
+    setItemAberto(undefined);
+    setIncluindo(false);
   }
 
   function escolherMissa(id: string) {
-    if (id !== missaId) limparSelecao();
+    if (id === missaId) return;
+    fecharEdicoes();
     setMissaId(id);
+    const missa = missas.find((m) => m.id === id);
+    if (!missa) {
+      setItens([]);
+      return;
+    }
+    const tipo = tipoSugerido(missa);
+    setTipoMissa(tipo);
+    setItens(aplicarTipo(tipo, missa));
   }
 
   function escolherTempo(tempo: string) {
@@ -150,6 +187,13 @@ export default function Home() {
     [missas, missaId]
   );
 
+  function trocarTipo(tipo: TipoDeMissa) {
+    if (!missaSelecionada || tipo === tipoMissa) return;
+    setTipoMissa(tipo);
+    setItens((atuais) => aplicarTipo(tipo, missaSelecionada, atuais));
+    setItemAberto(undefined);
+  }
+
   // O tempo escolhido vale para as músicas do tempo (Santo André no Advento traz as do Advento).
   const contexto = useMemo(
     () => (missaSelecionada ? contextoDaMissa(missaSelecionada, tempoSelecionado || null) : null),
@@ -160,73 +204,99 @@ export default function Home() {
     return (id: string) => porId.get(id) ?? null;
   }, [missas]);
 
-  /* músicas que servem na celebração, por momento e da mais própria à mais geral */
-  const musicas = useMemo<Sugerida[]>(() => {
+  /* músicas que servem na missa, da mais própria à mais geral */
+  const sugeridas = useMemo<Sugerida[]>(() => {
     if (!contexto) return [];
-    const sugeridas: Sugerida[] = [];
+    const lista: Sugerida[] = [];
     for (const m of todasMusicas) {
       const e = encaixe(m, contexto, chaveDaMissa);
-      if (e) sugeridas.push({ ...m, encaixe: e });
+      if (e) lista.push({ ...m, encaixe: e });
     }
-    return sugeridas.sort(
-      (a, b) =>
-        ORDEM_MOMENTOS.indexOf(a.momento) - ORDEM_MOMENTOS.indexOf(b.momento) ||
-        a.encaixe.nivel - b.encaixe.nivel ||
-        a.titulo.localeCompare(b.titulo, "pt-BR")
+    return lista.sort(
+      (a, b) => a.encaixe.nivel - b.encaixe.nivel || a.titulo.localeCompare(b.titulo, "pt-BR")
     );
   }, [todasMusicas, contexto, chaveDaMissa]);
+
+  const musicaPorId = useMemo(() => new Map(todasMusicas.map((m) => [m.id, m])), [todasMusicas]);
+
+  /* as músicas de um momento (no momento de outro nome, todas as que servem na missa) */
+  const musicasDoItem = (item: ItemDoRepertorio) =>
+    item.momento ? sugeridas.filter((m) => m.momentos.includes(item.momento!)) : sugeridas;
 
   /* missas que aparecem aqui (os Comuns, sem tempo, ficam só no cadastro de músicas);
      com um tempo escolhido, `ItensDasMissas` mostra só as dele */
   const missasDaTela = useMemo(() => missas.filter((m) => m.tempos.length > 0), [missas]);
 
-  /* agrupa músicas por momento */
-  const musicasPorMomento = ORDEM_MOMENTOS.reduce<Record<string, Sugerida[]>>(
-    (acc, momento) => {
-      const items = musicas.filter((m) => m.momento === momento);
-      if (items.length > 0) acc[momento] = items;
-      return acc;
-    },
-    {}
+  const aberto = itemAberto === undefined ? (itens[0]?.id ?? null) : itemAberto;
+
+  /* ---------- momentos ---------- */
+  function toggleMusica(itemId: string, musicaId: string) {
+    const idx = itens.findIndex((i) => i.id === itemId);
+    const item = itens[idx];
+    if (!item) return;
+    const tinha = item.musicas.includes(musicaId);
+    setItens((atuais) =>
+      atuais.map((i) =>
+        i.id !== itemId
+          ? i
+          : { ...i, musicas: tinha ? i.musicas.filter((x) => x !== musicaId) : [...i.musicas, musicaId] }
+      )
+    );
+    // Primeira música do momento: avança para o próximo.
+    if (!tinha && item.musicas.length === 0)
+      setTimeout(() => setItemAberto(itens[idx + 1]?.id ?? null), 400);
+  }
+
+  function removerItem(itemId: string) {
+    setItens((atuais) => atuais.filter((i) => i.id !== itemId));
+  }
+
+  function moverItem(itemId: string, para: number) {
+    setItens((atuais) => mover(atuais, atuais.findIndex((i) => i.id === itemId), para));
+  }
+
+  function abrirInclusao() {
+    setIncluindo(true);
+    setNovoMomento("");
+    setNomeOutro("");
+    setDepoisDe(String(itens.length - 1));
+  }
+
+  function incluirMomento() {
+    const outro = novoMomento === OUTRO;
+    const rotulo = outro
+      ? nomeOutro.trim()
+      : novoMomento.startsWith("p:")
+        ? (daParoquia.find((m) => valorDaParoquia(m.id) === novoMomento)?.nome ?? "")
+        : novoMomento;
+    if (!rotulo) return;
+    const item = novoItem(outro ? null : novoMomento, rotulo);
+    // O momento da missa entra no lugar dele; os outros, onde quem monta escolheu.
+    const lugar = lugarNaMissa(itens, item.momento) ?? Number(depoisDe) + 1;
+    setItens((atuais) => [...atuais.slice(0, lugar), item, ...atuais.slice(lugar)]);
+    setItemAberto(item.id);
+    setIncluindo(false);
+  }
+
+  /* músicas escolhidas, na ordem dos momentos (a mesma música pode estar em dois) */
+  const escolhidas = itens.flatMap((item) =>
+    item.musicas.flatMap((id) => {
+      const musica = musicaPorId.get(id);
+      return musica ? [{ item, musica }] : [];
+    })
   );
-  const momentosComMusicas = ORDEM_MOMENTOS.filter((mom) => musicasPorMomento[mom]);
-  const aberto = momentoAberto === undefined ? (momentosComMusicas[0] ?? null) : momentoAberto;
+  const musicasSelecionadasOrdenadas = [
+    ...new Map(escolhidas.map(({ musica }) => [musica.id, musica])).values(),
+  ];
+  const momentoDe = (musicaId: string) => escolhidas.find((e) => e.musica.id === musicaId)?.item.rotulo;
+  const totalSelecionadas = escolhidas.length;
+  const preenchidos = itens.filter((i) => i.musicas.length > 0).length;
 
-  /* toggle checkbox — com avanço automático */
-  function toggleMusica(id: string, momento: string) {
-    setSelecionadas((prev) => {
-      const next = new Set(prev);
-      const wasEmpty = !musicasPorMomento[momento]?.some((m) => prev.has(m.id));
+  const avisos = missaSelecionada
+    ? avisosDoRepertorio(itens, missaSelecionada, contexto?.tempo ?? null, (id) => musicaPorId.get(id)?.titulo)
+    : [];
 
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-        // Avança para o próximo momento se é a primeira seleção neste momento
-        if (wasEmpty) {
-          setTimeout(() => avancarMomento(momento), 400);
-        }
-      }
-      return next;
-    });
-  }
-
-  /* avança para o próximo momento com músicas */
-  function avancarMomento(momentoAtual: string) {
-    const idx = momentosComMusicas.indexOf(momentoAtual);
-    if (idx >= 0 && idx < momentosComMusicas.length - 1) {
-      setMomentoAberto(momentosComMusicas[idx + 1]);
-    } else {
-      setMomentoAberto(null); // Todos preenchidos
-    }
-  }
-
-  /* músicas selecionadas num momento */
-  function musicasSelecionadasNoMomento(momento: string): Sugerida[] {
-    const items = musicasPorMomento[momento] ?? [];
-    return items.filter((m) => selecionadas.has(m.id));
-  }
-
+  /* ---------- formato e tom ---------- */
   /* formato padrão de uma música (sem override): padrão global →
      fallback ao formato disponível (evita exclusão silenciosa) */
   function tipoPadrao(m: Musica): Formato {
@@ -258,31 +328,25 @@ export default function Home() {
 
   /* monta os itens do PDF na ordem dos momentos; separa títulos sem PDF disponível */
   async function montarItens(): Promise<{ itens: ItemPdf[]; ignoradas: string[] }> {
-    const escolhidas = musicas.filter((m) => selecionadas.has(m.id));
     const cifras = await buscarCifras(
       supabase,
-      escolhidas.filter((m) => usaCifraDigitada(m, tipoEfetivo(m))).map((m) => m.id)
+      musicasSelecionadasOrdenadas.filter((m) => usaCifraDigitada(m, tipoEfetivo(m))).map((m) => m.id)
     );
-    const itens: ItemPdf[] = [];
+    const itensPdf: ItemPdf[] = [];
     const ignoradas: string[] = [];
-    for (const m of escolhidas) {
+    for (const { musica: m } of escolhidas) {
       const item = itemDoPdf(m, tipoEfetivo(m), tomPorMusica[m.id] ?? null, cifras);
-      if (item) itens.push(item);
-      else ignoradas.push(m.titulo);
+      if (item) itensPdf.push(item);
+      else if (!ignoradas.includes(m.titulo)) ignoradas.push(m.titulo);
     }
-    return { itens, ignoradas };
+    return { itens: itensPdf, ignoradas };
   }
-
-  /* progresso */
-  const momentosPreenchidos = momentosComMusicas.filter(
-    (mom) => musicasSelecionadasNoMomento(mom).length > 0
-  );
 
   /* gerar PDF unificado */
   async function handleGerarPdf() {
     setMensagem(null);
 
-    const algumComPdf = musicas.some((m) => selecionadas.has(m.id) && temFormato(m, tipoEfetivo(m)));
+    const algumComPdf = musicasSelecionadasOrdenadas.some((m) => temFormato(m, tipoEfetivo(m)));
     if (!algumComPdf) {
       setMensagem({
         tipo: "erro",
@@ -341,15 +405,14 @@ export default function Home() {
     setMensagem(null);
 
     try {
-      // Músicas com o formato (cifra/partitura) efetivo e o tom escolhido de
-      // cada uma, em ordem de momento. supabase-js serializa como jsonb.
-      const p_musicas = musicas
-        .filter((m) => selecionadas.has(m.id))
-        .map((m) => ({
-          id: m.id,
-          tipo: tipoEfetivo(m),
-          tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
-        }));
+      // Na ordem dos momentos: cada música com o momento, o formato (cifra/partitura) efetivo e o tom
+      // escolhido. supabase-js serializa como jsonb.
+      const p_musicas = escolhidas.map(({ item, musica: m }) => ({
+        id: m.id,
+        tipo: tipoEfetivo(m),
+        tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
+        momento: item.rotulo,
+      }));
 
       // Salva de forma atômica via RPC (transação no Postgres): criação ou
       // atualização + substituição das músicas em um único passo. Evita
@@ -360,6 +423,7 @@ export default function Home() {
         p_missa_id: missaId,
         p_tipo_exportacao: tipoExportacao,
         p_musicas,
+        p_tipo_missa: tipoMissa,
       });
 
       if (error) {
@@ -403,8 +467,8 @@ export default function Home() {
       // Sufixo do arquivo: formato único quando todas as músicas incluídas têm o
       // mesmo formato efetivo; "repertorio" quando há mistura.
       const tiposIncluidos = new Set(
-        musicas
-          .filter((m) => selecionadas.has(m.id) && temFormato(m, tipoEfetivo(m)))
+        musicasSelecionadasOrdenadas
+          .filter((m) => temFormato(m, tipoEfetivo(m)))
           .map((m) => tipoEfetivo(m))
       );
       const sufixo = tiposIncluidos.size === 1
@@ -431,8 +495,6 @@ export default function Home() {
     }
   }
 
-  const musicasSelecionadasOrdenadas = musicas.filter((m) => selecionadas.has(m.id));
-  const totalSelecionadas = musicasSelecionadasOrdenadas.length;
   // Personalização ativa: algum formato difere do padrão ou algum tom foi mudado.
   const temPersonalizacao = musicasSelecionadasOrdenadas.some(
     (m) =>
@@ -441,6 +503,7 @@ export default function Home() {
   );
   // Sacramento escolhido sem tempo: não há músicas do tempo para sugerir.
   const semTempo = Boolean(contexto && !contexto.tempo);
+  const incluirDesabilitado = !novoMomento || (novoMomento === OUTRO && !nomeOutro.trim());
 
   return (
     <main className="min-h-screen bg-background">
@@ -501,6 +564,34 @@ export default function Home() {
           )}
         </div>
 
+        {/* Tipo de missa: os momentos na ordem da celebração */}
+        {missaSelecionada && (
+          <div className="mt-3 space-y-2">
+            <Label>Tipo de missa</Label>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de missa">
+              {TIPOS_DE_MISSA.map((t) => {
+                const ativo = t.valor === tipoMissa;
+                return (
+                  <button
+                    key={t.valor}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => trocarTipo(t.valor)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs transition-colors",
+                      ativo
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    {t.rotulo}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Loading */}
         {carregando && (
           <div className="mt-8 flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -510,40 +601,50 @@ export default function Home() {
         )}
 
         {/* Mensagem de erro do carregamento */}
-        {!carregando && mensagem && musicas.length === 0 && (
+        {!carregando && mensagem && !missaSelecionada && (
           <div className="mt-6 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
             {mensagem.texto}
           </div>
         )}
 
-        {/* Lista de músicas — Accordion guiado */}
-        {!carregando && musicas.length > 0 && (
+        {/* Momentos — Accordion guiado */}
+        {!carregando && missaSelecionada && (
           <div className="mt-6 space-y-4">
-            {/* Barra de progresso */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{momentosPreenchidos.length} de {momentosComMusicas.length} momentos selecionados</span>
-                <span>{totalSelecionadas} música{totalSelecionadas !== 1 ? "s" : ""}</span>
+            {itens.length > 0 && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{preenchidos} de {itens.length} momentos com música</span>
+                  <span>{totalSelecionadas} música{totalSelecionadas !== 1 ? "s" : ""}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-accent">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-500"
+                    style={{ width: `${(preenchidos / itens.length) * 100}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-accent">
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
-                  style={{ width: `${momentosComMusicas.length > 0 ? (momentosPreenchidos.length / momentosComMusicas.length) * 100 : 0}%` }}
-                />
-              </div>
-            </div>
+            )}
 
-            {/* Momentos accordion */}
-            <div className="space-y-2">
-              {momentosComMusicas.map((momento) => {
-                const items = musicasPorMomento[momento];
-                const selecionadasMomento = musicasSelecionadasNoMomento(momento);
-                const isOpen = aberto === momento;
-                const temSelecionadas = selecionadasMomento.length > 0;
+            {itens.length === 0 && (
+              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                Missa livre: inclua os momentos desta celebração.
+              </p>
+            )}
+
+            <ol aria-label="Momentos do repertório" className="space-y-2">
+              {itens.map((item, idx) => {
+                const items = musicasDoItem(item);
+                const selecionadasNoItem = item.musicas
+                  .map((id) => musicaPorId.get(id))
+                  .filter((m): m is Musica => Boolean(m));
+                const isOpen = aberto === item.id;
+                const temSelecionadas = selecionadasNoItem.length > 0;
+                const avisosDoItem = avisos.filter((a) => a.itemId === item.id);
+                const outros = itens.filter((i) => i.id !== item.id);
 
                 return (
-                  <div
-                    key={momento}
+                  <li
+                    key={item.id}
                     className={`rounded-lg border transition-colors ${
                       isOpen
                         ? "border-primary/40 bg-primary/5"
@@ -555,7 +656,7 @@ export default function Home() {
                     {/* Header do momento */}
                     <button
                       type="button"
-                      onClick={() => setMomentoAberto(isOpen ? null : momento)}
+                      onClick={() => setItemAberto(isOpen ? null : item.id)}
                       className="flex w-full items-center gap-3 px-4 py-3 text-left"
                     >
                       {temSelecionadas ? (
@@ -566,10 +667,10 @@ export default function Home() {
                         <Circle className="h-5 w-5 shrink-0 text-muted-foreground/40" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <span className="text-sm font-medium">{momento}</span>
+                        <span className="text-sm font-medium">{item.rotulo}</span>
                         {!isOpen && temSelecionadas && (
                           <p className="truncate text-xs text-muted-foreground">
-                            {selecionadasMomento.map((m) => m.titulo).join(", ")}
+                            {selecionadasNoItem.map((m) => m.titulo).join(", ")}
                           </p>
                         )}
                       </div>
@@ -581,9 +682,39 @@ export default function Home() {
                       />
                     </button>
 
+                    {/* Avisos do tempo litúrgico (Glória, Aleluia) */}
+                    {avisosDoItem.map((a) => (
+                      <div
+                        key={a.texto}
+                        className="mx-3 mb-3 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                      >
+                        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span className="flex-1">
+                          {a.texto}
+                          {a.remover && (
+                            <>
+                              {" "}
+                              <button
+                                type="button"
+                                className="font-semibold underline"
+                                onClick={() => removerItem(item.id)}
+                              >
+                                Remover o {item.rotulo}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+
                     {/* Lista de músicas (expandida) */}
                     {isOpen && (
                       <div className="space-y-1 px-3 pb-3">
+                        {items.length === 0 && (
+                          <p className="px-1 py-2 text-xs text-muted-foreground">
+                            Nenhuma música cadastrada para este momento.
+                          </p>
+                        )}
                         {items.map((musica) => {
                           const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
                           const tom = tomDe(musica);
@@ -593,8 +724,8 @@ export default function Home() {
                               className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background p-3 transition-colors hover:bg-accent/50 has-[button[data-state=checked]]:border-primary/30 has-[button[data-state=checked]]:bg-primary/5"
                             >
                               <Checkbox
-                                checked={selecionadas.has(musica.id)}
-                                onCheckedChange={() => toggleMusica(musica.id, momento)}
+                                checked={item.musicas.includes(musica.id)}
+                                onCheckedChange={() => toggleMusica(item.id, musica.id)}
                               />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium">{musica.titulo}</p>
@@ -670,12 +801,131 @@ export default function Home() {
                             </label>
                           );
                         })}
+
+                        {/* Mover e remover o momento */}
+                        <div className="flex items-center gap-2 pt-2">
+                          {outros.length > 0 && (
+                            <Select
+                              value={String(idx)}
+                              onValueChange={(v) => moverItem(item.id, Number(v))}
+                            >
+                              <SelectTrigger
+                                className="h-8 flex-1 text-xs"
+                                aria-label={`Posição de ${item.rotulo}`}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="0">No começo</SelectItem>
+                                {outros.map((o, k) => (
+                                  <SelectItem key={o.id} value={String(k + 1)}>
+                                    Depois de {o.rotulo}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-xs text-muted-foreground"
+                            onClick={() => removerItem(item.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remover momento
+                          </Button>
+                        </div>
                       </div>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
+
+            {/* Incluir momento */}
+            {incluindo ? (
+              <div role="group" aria-label="Incluir momento" className="space-y-3 rounded-md border bg-muted/30 p-3">
+                <div className="space-y-2">
+                  <Label htmlFor="novo-momento">Momento</Label>
+                  <Select value={novoMomento} onValueChange={setNovoMomento}>
+                    <SelectTrigger id="novo-momento">
+                      <SelectValue placeholder="Escolha o momento..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectLabel>Da missa</SelectLabel>
+                        {MOMENTOS_DA_MISSA.map((m) => (
+                          <SelectItem key={m} value={m}>
+                            {m}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                      {daParoquia.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>Da paróquia</SelectLabel>
+                          {daParoquia.map((m) => (
+                            <SelectItem key={m.id} value={valorDaParoquia(m.id)}>
+                              {m.nome}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
+                      <SelectGroup>
+                        <SelectLabel>Outro</SelectLabel>
+                        <SelectItem value={OUTRO}>Outro nome…</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {novoMomento === OUTRO && (
+                  <div className="space-y-2">
+                    <Label htmlFor="nome-outro">Nome do momento</Label>
+                    <Input
+                      id="nome-outro"
+                      value={nomeOutro}
+                      maxLength={60}
+                      placeholder="Ex.: Homenagem às mães"
+                      onChange={(e) => setNomeOutro(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Mostra todas as músicas que servem nesta missa.
+                    </p>
+                  </div>
+                )}
+                {novoMomento && !ehDaMissa(novoMomento) && itens.length > 0 && (
+                  <div className="space-y-2">
+                    <Label htmlFor="depois-de">Onde entra</Label>
+                    <Select value={depoisDe} onValueChange={setDepoisDe}>
+                      <SelectTrigger id="depois-de">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="-1">No começo</SelectItem>
+                        {itens.map((i, k) => (
+                          <SelectItem key={i.id} value={String(k)}>
+                            Depois de {i.rotulo}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" disabled={incluirDesabilitado} onClick={incluirMomento}>
+                    Incluir
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setIncluindo(false)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button type="button" variant="outline" className="w-full" onClick={abrirInclusao}>
+                <Plus />
+                Incluir momento
+              </Button>
+            )}
 
             {/* Rodapé: tipo de exportação + botão */}
             <div className="space-y-4 border-t pt-4">
@@ -739,7 +989,7 @@ export default function Home() {
                             <div className="flex items-center gap-2">
                               <div className="min-w-0 flex-1">
                                 <p className="text-[11px] text-muted-foreground">
-                                  {m.momento}
+                                  {momentoDe(m.id)}
                                 </p>
                                 <p className="truncate text-sm">{m.titulo}</p>
                               </div>
@@ -849,13 +1099,6 @@ export default function Home() {
                 )}
               </Button>
             </div>
-          </div>
-        )}
-
-        {/* Estado vazio */}
-        {!carregando && missaId && musicas.length === 0 && (
-          <div className="mt-12 text-center text-sm text-muted-foreground">
-            Nenhuma música cadastrada para esta celebração.
           </div>
         )}
       </div>

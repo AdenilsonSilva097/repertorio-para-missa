@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Music, BookOpen, Pencil, FolderOpen, Shield,
+  Music, BookOpen, Pencil, FolderOpen, Shield, ListOrdered,
   Menu, X, LogOut, ChevronDown, Sun, Moon,
 } from "lucide-react";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
@@ -23,6 +23,7 @@ const allLinks: NavLink[] = [
   { href: "/", label: "Repertório", icon: BookOpen, minRole: "leitor", group: "main" },
   { href: "/cadastro/musica", label: "Cadastrar", mobileLabel: "Cadastrar Música", icon: Music, minRole: "editor", group: "musicas" },
   { href: "/musicas", label: "Editar", mobileLabel: "Editar Músicas", icon: Pencil, minRole: "editor", group: "musicas" },
+  { href: "/momentos", label: "Momentos", mobileLabel: "Momentos da Missa", icon: ListOrdered, minRole: "editor", group: "musicas" },
   { href: "/repertorios", label: "Repertórios Salvos", icon: FolderOpen, minRole: "leitor", group: "main" },
   { href: "/admin/usuarios", label: "Usuários", icon: Shield, minRole: "admin" },
 ];

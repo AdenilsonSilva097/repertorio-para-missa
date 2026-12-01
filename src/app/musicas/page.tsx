@@ -9,19 +9,24 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Pencil, Trash2, Loader2, Search, Save, X, Eye, FileX, SlidersHorizontal, Music2 } from "lucide-react";
 import Link from "next/link";
-import { MOMENTOS_MISSA, TEMPOS_LITURGICOS } from "@/lib/constants";
+import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
-import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
+import { cifraParaEditar, EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
 import { FontesDaMusica } from "@/components/fontes-musica";
 import { ItensDasMissas } from "@/components/itens-missas";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
+import { SeletorDeMomentos } from "@/components/seletor-momentos";
+import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { COLUNAS_MISSA, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
+import { MOMENTOS_DA_MISSA, rotuloDoMomento, valorDaParoquia } from "@/lib/momentos";
 import {
   aplicarIndicacao,
   indicacaoDaFonte,
@@ -39,7 +44,7 @@ type Musica = {
   titulo: string;
   autor_letra: string | null;
   autor_melodia: string | null;
-  momento: string;
+  momentos: string[];
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
@@ -57,6 +62,7 @@ type Musica = {
 export default function EditarMusicasPage() {
   const supabase = createSupabaseBrowser();
   const { isEditor } = useAuth();
+  const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   const [musicas, setMusicas] = useState<Musica[]>([]);
   const [filtroData, setFiltroData] = useState("");
@@ -74,7 +80,7 @@ export default function EditarMusicasPage() {
     titulo: "",
     autor_letra: "",
     autor_melodia: "",
-    momento: "",
+    momentos: [] as string[],
     youtube_url: "",
     abrangencia: "data_especifica" as "todas" | "tempo_liturgico" | "data_especifica",
     tempo_liturgico: "",
@@ -89,6 +95,10 @@ export default function EditarMusicasPage() {
   // lida, salvar não mexe nela (senão o texto vazio do formulário apagaria a cifra guardada).
   const [carregandoCifra, setCarregandoCifra] = useState(false);
   const [cifraCarregada, setCifraCarregada] = useState(true);
+  // A cifra como está no banco e como foi aberta (acordes em cima da letra): sem mexer, salva como estava.
+  const [cifraGuardada, setCifraGuardada] = useState<{ guardada: string | null; aberta: string } | null>(
+    null
+  );
   const [avisoFonte, setAvisoFonte] = useState<string | null>(null);
   const [editCifraFile, setEditCifraFile] = useState<File | null>(null);
   const [editPartituraFile, setEditPartituraFile] = useState<File | null>(null);
@@ -119,7 +129,7 @@ export default function EditarMusicasPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from("musicas")
-      .select("id, titulo, autor_letra, autor_melodia, momento, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, tom_original, missas(nome, tempos)")
+      .select("id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, tom_original, missas(nome, tempos)")
       .order("titulo", { ascending: true });
     if (error) {
       setMensagem({ tipo: "erro", texto: `Erro ao carregar músicas: ${error.message}` });
@@ -141,7 +151,7 @@ export default function EditarMusicasPage() {
       titulo: musica.titulo,
       autor_letra: musica.autor_letra || "",
       autor_melodia: musica.autor_melodia || "",
-      momento: musica.momento,
+      momentos: musica.momentos,
       youtube_url: musica.youtube_url || "",
       abrangencia: musica.abrangencia,
       tempo_liturgico: musica.tempo_liturgico || "",
@@ -162,6 +172,7 @@ export default function EditarMusicasPage() {
     setMensagem(null);
 
     edicaoAtual.current = musica.id;
+    setCifraGuardada(null);
     setCifraCarregada(!musica.tem_cifra);
     if (!musica.tem_cifra) {
       setCarregandoCifra(false);
@@ -180,7 +191,11 @@ export default function EditarMusicasPage() {
       setMensagem({ tipo: "erro", texto: `Erro ao carregar a cifra em texto: ${error.message}` });
       return;
     }
-    setEditForm((f) => ({ ...f, cifra: data?.cifra_chordpro ?? "" }));
+    // Para editar, a cifra volta para o formato dos sites (acordes em cima da letra).
+    const guardada = data?.cifra_chordpro ?? null;
+    const aberta = cifraParaEditar(guardada);
+    setEditForm((f) => ({ ...f, cifra: aberta }));
+    setCifraGuardada({ guardada, aberta });
     setCifraCarregada(true);
   }
 
@@ -234,19 +249,23 @@ export default function EditarMusicasPage() {
   }
 
   async function handleSave(musicaId: string) {
-    setSaving(true);
     setMensagem(null);
+    if (editForm.momentos.length === 0) {
+      setMensagem({ tipo: "erro", texto: "Marque ao menos um momento da missa." });
+      return;
+    }
+    setSaving(true);
 
     try {
       const comSemanas =
         editForm.abrangencia === "tempo_liturgico" &&
         editForm.semana_de != null &&
         editForm.semana_ate != null;
-      const updates: Record<string, string | number | null | Fonte[]> = {
+      const updates: Record<string, string | number | null | string[] | Fonte[]> = {
         titulo: editForm.titulo.trim(),
         autor_letra: editForm.autor_letra.trim() || null,
         autor_melodia: editForm.autor_melodia.trim() || null,
-        momento: editForm.momento,
+        momentos: editForm.momentos,
         youtube_url: editForm.youtube_url.trim() || null,
         abrangencia: editForm.abrangencia,
         missa_id: editForm.abrangencia === "data_especifica" ? editForm.missa_id : null,
@@ -254,7 +273,9 @@ export default function EditarMusicasPage() {
         semana_de: comSemanas ? editForm.semana_de : null,
         semana_ate: comSemanas ? editForm.semana_ate : null,
         fontes: editForm.fontes,
-        ...(cifraCarregada ? prepararCifraParaSalvar(editForm.cifra, editForm.tom_original) : {}),
+        ...(cifraCarregada
+          ? prepararCifraParaSalvar(editForm.cifra, editForm.tom_original, cifraGuardada ?? undefined)
+          : {}),
       };
 
       const timestamp = Date.now();
@@ -348,7 +369,7 @@ export default function EditarMusicasPage() {
   const musicasFiltradas = musicas.filter((m) => {
     if (filtroBusca && !m.titulo.toLowerCase().includes(filtroBusca.toLowerCase())) return false;
     if (filtroAbrangencia && m.abrangencia !== filtroAbrangencia) return false;
-    if (filtroMomento && m.momento !== filtroMomento) return false;
+    if (filtroMomento && !m.momentos.includes(filtroMomento)) return false;
     if (filtroFonte && !lerFontes(m.fontes).some((f) => f.livro === filtroFonte)) return false;
     if (filtroData) {
       const missaSel = missas.find((ms) => ms.id === filtroData);
@@ -452,9 +473,20 @@ export default function EditarMusicasPage() {
               <SelectValue placeholder="Momento" />
             </SelectTrigger>
             <SelectContent>
-              {MOMENTOS_MISSA.map((m) => (
-                <SelectItem key={m} value={m}>{m}</SelectItem>
-              ))}
+              <SelectGroup>
+                {daParoquia.length > 0 && <SelectLabel>Da missa</SelectLabel>}
+                {MOMENTOS_DA_MISSA.map((m) => (
+                  <SelectItem key={m} value={m}>{m}</SelectItem>
+                ))}
+              </SelectGroup>
+              {daParoquia.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Da paróquia</SelectLabel>
+                  {daParoquia.map((m) => (
+                    <SelectItem key={m.id} value={valorDaParoquia(m.id)}>{m.nome}</SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
             </SelectContent>
           </Select>
 
@@ -618,24 +650,14 @@ export default function EditarMusicasPage() {
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>Momento</Label>
-                    <Select
-                      value={editForm.momento}
-                      onValueChange={(v) => setEditForm({ ...editForm, momento: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {MOMENTOS_MISSA.map((m) => (
-                          <SelectItem key={m} value={m}>
-                            {m}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <SeletorDeMomentos
+                    id={`momentos-${musica.id}`}
+                    rotulo="Momentos"
+                    valor={editForm.momentos}
+                    aoMudar={(momentos) => setEditForm((f) => ({ ...f, momentos }))}
+                    daParoquia={daParoquia}
+                    aoCriar={criarMomento}
+                  />
 
                   <div className="space-y-2">
                     <Label>YouTube URL</Label>
@@ -700,6 +722,19 @@ export default function EditarMusicasPage() {
                       aoMudarCifra={(cifra) => setEditForm((f) => ({ ...f, cifra }))}
                       tomOriginal={editForm.tom_original}
                       aoMudarTom={(tom_original) => setEditForm((f) => ({ ...f, tom_original }))}
+                      textos={{
+                        titulo: editForm.titulo,
+                        autorLetra: editForm.autor_letra,
+                        autorMelodia: editForm.autor_melodia,
+                      }}
+                      aoMudarTextos={(t) =>
+                        setEditForm((f) => ({
+                          ...f,
+                          titulo: t.titulo,
+                          autor_letra: t.autorLetra,
+                          autor_melodia: t.autorMelodia,
+                        }))
+                      }
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">
@@ -799,7 +834,7 @@ export default function EditarMusicasPage() {
                           : "—"}
                       </span>
                       <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                        {musica.momento}
+                        {musica.momentos.map((m) => rotuloDoMomento(m, daParoquia)).join(" · ") || "Sem momento"}
                       </span>
                       {musica.cifra_pdf_url && (
                         <a

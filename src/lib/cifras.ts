@@ -55,9 +55,36 @@ function soAcordesNaLinha(texto: string): boolean {
   return pedacos.some(acordeNaLinha) && pedacos.every((p) => acordeNaLinha(p) || ENFEITE.test(p));
 }
 
-/** Colchetes e chaves na letra confundiriam o ChordPro: viram parênteses. */
+/**
+ * Colchetes e chaves na letra confundiriam o ChordPro: viram parênteses. A barra invertida, que no ChordPro
+ * é caractere de escape (no fim da linha, ou antes de quase tudo, o leitor dá erro), vira barra normal.
+ */
 function limparLetra(texto: string): string {
-  return texto.replace(/[[{]/g, "(").replace(/[\]}]/g, ")");
+  return texto.replace(/[[{]/g, "(").replace(/[\]}]/g, ")").replace(/\\/g, "/");
+}
+
+/** O leitor de ChordPro entende a linha? */
+function linhaLida(linha: string): boolean {
+  try {
+    new ChordProParser().parse(linha);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A linha em ChordPro que o leitor não entende (uma barra invertida; um colchete ou uma chave sem fechar,
+ * comum no meio da digitação) consertada: a barra invertida vira barra normal e o colchete ou a chave sem
+ * fechar vira parêntese (os acordes da linha ficam); se ainda não der, a linha fica só como texto.
+ */
+function linhaLegivel(linha: string): string {
+  if (linhaLida(linha)) return linha;
+  const consertada = linha
+    .replace(/\\/g, "/")
+    .replace(/\[(?![^\]]*\])/g, "(")
+    .replace(/\{(?![^}]*\})/g, "(");
+  return linhaLida(consertada) ? consertada : limparLetra(consertada);
 }
 
 /** Linha só de acordes, sem letra embaixo: "G  D/F#  (2x)" → "[G] [D/F#] (2x)". */
@@ -92,6 +119,44 @@ function linhaChordPro(linha: string): boolean {
   return [...linha.matchAll(/\[([^\]\n]+)\]/g)].some((m) => acordeNaLinha(m[1].trim()));
 }
 
+/** Seção: "[Intro] G D", "[Primeira Parte]", "Refrão:", "Solo: Am G" (o nome e o que vem depois dele). */
+function rotuloDaLinha(conteudo: string): { nome: string; resto: string } | null {
+  const colchete = /^\[([^\]]+)\]\s*(.*)$/.exec(conteudo);
+  if (colchete && !ehAcorde(colchete[1].trim()))
+    return { nome: colchete[1].trim(), resto: colchete[2] };
+  const doisPontos = /^([^:[\]]{1,30}):\s*(.*)$/.exec(conteudo);
+  if (
+    doisPontos &&
+    ROTULO.test(doisPontos[1].trim()) &&
+    (!doisPontos[2] || soAcordesNaLinha(doisPontos[2]))
+  )
+    return { nome: doisPontos[1].trim(), resto: doisPontos[2] };
+  if (ROTULO.test(conteudo) && conteudo.split(/\s+/).length <= 4 && !soAcordesNaLinha(conteudo))
+    return { nome: conteudo, resto: "" };
+  return null;
+}
+
+/**
+ * O que é cada linha do texto da cifra, como o `paraChordPro` a lê: já em ChordPro, tablatura, o tom, o
+ * rótulo de uma seção (com o nome dela), só acordes ou texto (letra, ou linha vazia).
+ */
+export type TipoDaLinha =
+  | { tipo: "chordpro" | "tablatura" | "tom" | "acordes" | "texto" }
+  | { tipo: "rotulo"; nome: string };
+
+export function tipoDaLinha(linha: string): TipoDaLinha {
+  const conteudo = linha.replace(ESPACOS_ESPECIAIS, " ").trim();
+  if (!conteudo) return { tipo: "texto" };
+  if (TABLATURA.test(linha) && linha.includes("-")) return { tipo: "tablatura" };
+  if (linhaChordPro(linha)) return { tipo: "chordpro" };
+  if (/^tom:\s*([A-G][#b]?m?)\b/i.test(conteudo)) return { tipo: "tom" };
+  if (/^(capotraste|afina[çc][ãa]o)\b/i.test(conteudo)) return { tipo: "texto" };
+  const rotulo = rotuloDaLinha(conteudo);
+  if (rotulo) return { tipo: "rotulo", nome: rotulo.nome };
+  if (soAcordesNaLinha(linha)) return { tipo: "acordes" };
+  return { tipo: "texto" };
+}
+
 /**
  * Converte o texto colado para ChordPro, linha a linha. Aceita o formato dos sites de cifra (acordes em cima
  * da letra), inclusive acordes como G7M, Em7(9), F#m7(5-), D/F#; seções como "[Intro] G D", "[Refrão]",
@@ -117,7 +182,7 @@ export function paraChordPro(texto: string): string {
     }
     if (TABLATURA.test(linha) && linha.includes("-")) continue;
     if (linhaChordPro(linha)) {
-      saida.push(linha.trimEnd());
+      saida.push(linhaLegivel(linha.trimEnd()));
       continue;
     }
 
@@ -133,21 +198,7 @@ export function paraChordPro(texto: string): string {
       continue;
     }
 
-    // Seção: "[Intro] G D", "[Primeira Parte]", "Refrão:", "Solo: Am G".
-    const colchete = /^\[([^\]]+)\]\s*(.*)$/.exec(conteudo);
-    const doisPontos = /^([^:[\]]{1,30}):\s*(.*)$/.exec(conteudo);
-    const rotulo =
-      colchete && !ehAcorde(colchete[1].trim())
-        ? { nome: colchete[1].trim(), resto: colchete[2] }
-        : doisPontos &&
-            ROTULO.test(doisPontos[1].trim()) &&
-            (!doisPontos[2] || soAcordesNaLinha(doisPontos[2]))
-          ? { nome: doisPontos[1].trim(), resto: doisPontos[2] }
-          : ROTULO.test(conteudo) &&
-              conteudo.split(/\s+/).length <= 4 &&
-              !soAcordesNaLinha(conteudo)
-            ? { nome: conteudo, resto: "" }
-            : null;
+    const rotulo = rotuloDaLinha(conteudo);
     if (rotulo) {
       saida.push(`{comment: ${limparLetra(rotulo.nome)}}`);
       if (rotulo.resto.trim())
@@ -180,8 +231,87 @@ export function paraChordPro(texto: string): string {
     .trim();
 }
 
+/** A linha de ChordPro no formato dos sites (uma ou duas linhas), ou `null` se ela fica como está. */
+function linhaEmCima(linha: string): { linhas: string[]; soAcordes: boolean } | null {
+  const diretiva = /^\{([a-z_]+)(?::\s*([^}]*))?\}$/.exec(linha.trim());
+  if (diretiva) {
+    const [, nome, valor = ""] = diretiva;
+    if (nome === "key") return { linhas: [`Tom: ${valor.trim()}`], soAcordes: false };
+    if (nome === "comment") return { linhas: [`[${valor.trim()}]`], soAcordes: false };
+    return null;
+  }
+  const partes = linha.split(/\[([^\]]*)\]/);
+  if (partes.length === 1) return null;
+  let letra = "";
+  const acordes: { coluna: number; acorde: string }[] = [];
+  partes.forEach((parte, i) => {
+    if (i % 2 === 1) acordes.push({ coluna: letra.length, acorde: parte });
+    else letra += parte;
+  });
+  // Só acordes (e enfeites como "(2x)"): uma linha de acordes, separados por um espaço.
+  if (
+    letra
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .every((p) => ENFEITE.test(p))
+  ) {
+    const pedacos = partes.flatMap((parte, i) =>
+      i % 2 === 1 ? [parte] : parte.trim().split(/\s+/),
+    );
+    return { linhas: [pedacos.filter(Boolean).join(" ")], soAcordes: true };
+  }
+  // Cada acorde na coluna da sílaba dele; um acorde mais largo que a sílaba empurra o seguinte para a direita.
+  let emCima = "";
+  for (const { coluna, acorde } of acordes)
+    emCima = `${emCima.padEnd(emCima ? Math.max(coluna, emCima.length + 1) : coluna)}${acorde}`;
+  return { linhas: [emCima, letra.trimEnd()], soAcordes: false };
+}
+
+/**
+ * O contrário do `paraChordPro`: a cifra guardada no formato dos sites, com os acordes em cima da letra,
+ * para editar. Só muda a linha que, lida de volta pelo `paraChordPro`, dá a mesma linha; as outras ficam em
+ * ChordPro (ex.: um acorde mais largo que a sílaba, que empurraria o seguinte para outra sílaba). Se a
+ * cifra toda não voltar igual, fica como estava.
+ */
+export function paraAcordesEmCima(chordpro: string): string {
+  const linhas = chordpro.replace(/\r\n?/g, "\n").split("\n");
+  const saida: string[][] = [];
+  // De trás para a frente: a linha só de acordes depende da que vem depois dela.
+  for (let i = linhas.length - 1; i >= 0; i--) {
+    const linha = linhas[i];
+    const emCima = linhaEmCima(linha);
+    const volta = emCima && paraChordPro(emCima.linhas.join("\n")) === linha.trimEnd();
+    // A linha só de acordes antes de uma linha de letra seria juntada com ela.
+    const proxima = saida[0]?.[0];
+    const juntaria =
+      emCima?.soAcordes &&
+      proxima !== undefined &&
+      proxima.trim() !== "" &&
+      !soAcordesNaLinha(proxima) &&
+      !TABLATURA.test(proxima) &&
+      !/^\s*\[[^\]]+\]/.test(proxima);
+    saida.unshift(volta && !juntaria ? emCima.linhas : [linha]);
+  }
+  const texto = saida.flat().join("\n");
+  return paraChordPro(texto) === paraChordPro(chordpro) ? texto : chordpro;
+}
+
+/**
+ * A cifra lida. Nunca dá erro: uma linha que o leitor não entende (ex.: uma barra invertida digitada, ou uma
+ * música guardada antes desse conserto) é consertada ou sai como texto, em vez de derrubar a tela inteira e
+ * levar junto o que estava sendo digitado.
+ */
 export function lerChordPro(chordpro: string): Song {
-  return new ChordProParser().parse(chordpro);
+  try {
+    return new ChordProParser().parse(chordpro);
+  } catch {
+    try {
+      return new ChordProParser().parse(chordpro.split("\n").map(linhaLegivel).join("\n"));
+    } catch {
+      return new ChordProParser().parse(limparLetra(chordpro));
+    }
+  }
 }
 
 const INICIO_DO_REFRAO = ["start_of_chorus", "soc"];
@@ -189,9 +319,20 @@ const FIM_DO_REFRAO = ["end_of_chorus", "eoc"];
 const ROTULO_DE_REFRAO = /^(?:refr[ãa]o|coro|chorus)\b/i;
 
 /**
+ * As marcas dos livros de canto, no começo da linha: o número da estrofe ("1.", "2)") ou o "R." do refrão
+ * (também "R.:", "R:" e o ℟). Grupo 1: o espaço antes; grupo 2: a marca.
+ */
+export const MARCA_NO_COMECO = /^(\s*)(\d{1,2}[.)]|R\.:?|R:|℟\.?)(?=\s|$)/;
+/** O "R." no fim da linha (ou sozinho nela): depois disso, volta o refrão. Grupos: espaço antes, marca, espaço depois. */
+export const MARCA_NO_FIM = /(^|\s)(R\.:?|R:|℟\.?)(\s*)$/;
+/** O "R." antes do texto do refrão, como no Lecionário ("R. Senhor, tende piedade"). */
+const REFRAO_NO_COMECO = /^\s*(?:R\.:?|R:|℟\.?)\s+\S/;
+
+/**
  * Quais linhas são do refrão, para destacar: as que estão entre {start_of_chorus} e {end_of_chorus}, ou as
  * que vêm depois de um rótulo "Refrão" (o "Refrão:" colado vira {comment: Refrão}) até a próxima linha em
- * branco ou o próximo rótulo.
+ * branco ou o próximo rótulo; ou a que começa com "R." seguido do texto, e as seguintes, até a próxima linha
+ * em branco.
  */
 export function linhasDoRefrao(musica: Song): boolean[] {
   let marcado: "diretiva" | "rotulo" | null = null;
@@ -223,6 +364,10 @@ export function linhasDoRefrao(musica: Song): boolean[] {
       if (marcado === "rotulo" && comConteudo) marcado = null;
       return marcado === "diretiva";
     }
+    const texto = linha.items
+      .map((i) => (i instanceof ChordLyricsPair ? (i.lyrics ?? "") : ""))
+      .join("");
+    if (marcado !== "diretiva" && REFRAO_NO_COMECO.test(texto)) marcado = "rotulo";
     if (marcado) comConteudo = true;
     return marcado !== null;
   });

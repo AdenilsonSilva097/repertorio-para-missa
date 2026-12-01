@@ -9,10 +9,11 @@
 --    (só os que nenhuma música usa).
 -- 2. Vários momentos por música (`musicas.momentos`, TEXT[]): o nome do momento
 --    da missa ("Entrada") ou "p:<id>" do momento da paróquia. Cada música
---    existente fica com o momento que já tinha. Entra o momento "Sequência"
---    (Páscoa e Pentecostes). A coluna antiga `momento` fica, sem uso, só para a
---    transição: enquanto o app antigo estiver no ar, o que ele gravar nela vai
---    também para `momentos`.
+--    existente fica com o momento que já tinha; "Ação de Graças" passa a se
+--    chamar "Pós-comunhão". Entram o "Kyrie" (depois do ato penitencial) e a
+--    "Sequência" (Páscoa e Pentecostes). A coluna antiga `momento` fica, sem uso,
+--    só para a transição: enquanto o app antigo estiver no ar, o que ele gravar
+--    nela vai também para `momentos`.
 -- 3. Repertório com tipo de missa e ordem: `repertorios.tipo_missa`
 --    ('dominical' = domingo, solenidade ou festa; 'ferial'; 'livre') e, em
 --    `repertorio_musicas`, o `momento` (o nome mostrado) e a `posicao` (a ordem
@@ -61,25 +62,39 @@ CREATE POLICY "Editor/Admin apaga momentos"
 -- ------------------------------------------------------------
 -- 2. Vários momentos por música
 -- ------------------------------------------------------------
+-- O CHECK sai enquanto a lista e os dados mudam, e volta no fim.
+ALTER TABLE public.musicas DROP CONSTRAINT IF EXISTS chk_musicas_momentos;
+
 CREATE OR REPLACE FUNCTION public.momentos_validos(m TEXT[])
 RETURNS BOOLEAN
 LANGUAGE sql
 IMMUTABLE
 AS $$
   SELECT coalesce(bool_and(
-    x IN ('Entrada', 'Ato Penitencial', 'Glória', 'Salmo', 'Sequência', 'Aclamação', 'Ofertório',
-          'Santo', 'Cordeiro', 'Comunhão', 'Ação de Graças', 'Final')
+    x IN ('Entrada', 'Ato Penitencial', 'Kyrie', 'Glória', 'Salmo', 'Sequência', 'Aclamação',
+          'Ofertório', 'Santo', 'Cordeiro', 'Comunhão', 'Pós-comunhão', 'Final')
     OR x ~ '^p:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   ), true)
   FROM unnest(m) AS x
 $$;
 
+-- O momento do app antigo (enum `momento_missa`) com o nome de agora.
+CREATE OR REPLACE FUNCTION public.momento_do_app_antigo(m public.momento_missa)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT CASE WHEN m::TEXT = 'Ação de Graças' THEN 'Pós-comunhão' ELSE m::TEXT END
+$$;
+
 ALTER TABLE public.musicas ADD COLUMN IF NOT EXISTS momentos TEXT[] NOT NULL DEFAULT '{}';
 UPDATE public.musicas
-SET momentos = ARRAY[momento::TEXT]
+SET momentos = ARRAY[public.momento_do_app_antigo(momento)]
 WHERE momentos = '{}' AND momento IS NOT NULL;
+UPDATE public.musicas
+SET momentos = array_replace(momentos, 'Ação de Graças', 'Pós-comunhão')
+WHERE 'Ação de Graças' = ANY (momentos);
 
-ALTER TABLE public.musicas DROP CONSTRAINT IF EXISTS chk_musicas_momentos;
 ALTER TABLE public.musicas
   ADD CONSTRAINT chk_musicas_momentos CHECK (public.momentos_validos(momentos));
 CREATE INDEX IF NOT EXISTS idx_musicas_momentos ON public.musicas USING GIN (momentos);
@@ -95,7 +110,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.momentos = '{}' AND NEW.momento IS NOT NULL THEN
-    NEW.momentos := ARRAY[NEW.momento::TEXT];
+    NEW.momentos := ARRAY[public.momento_do_app_antigo(NEW.momento)];
   END IF;
   RETURN NEW;
 END;
@@ -176,8 +191,9 @@ FROM (
          row_number() OVER (
            PARTITION BY rm2.repertorio_id
            ORDER BY array_position(
-                      ARRAY['Entrada', 'Ato Penitencial', 'Glória', 'Salmo', 'Sequência', 'Aclamação',
-                            'Ofertório', 'Santo', 'Cordeiro', 'Comunhão', 'Ação de Graças', 'Final'],
+                      ARRAY['Entrada', 'Ato Penitencial', 'Kyrie', 'Glória', 'Salmo', 'Sequência',
+                            'Aclamação', 'Ofertório', 'Santo', 'Cordeiro', 'Comunhão', 'Pós-comunhão',
+                            'Final'],
                       mu.momentos[1]),
                     mu.titulo
          ) AS posicao
@@ -185,8 +201,9 @@ FROM (
   JOIN public.musicas mu ON mu.id = rm2.musica_id
 ) s
 WHERE rm.id = s.id AND rm.posicao IS NULL;
+UPDATE public.repertorio_musicas SET momento = 'Pós-comunhão' WHERE momento = 'Ação de Graças';
 
--- A mesma música pode entrar em dois momentos (ex.: Comunhão e Ação de Graças).
+-- A mesma música pode entrar em dois momentos (ex.: Comunhão e Pós-comunhão).
 ALTER TABLE public.repertorio_musicas
   DROP CONSTRAINT IF EXISTS repertorio_musicas_repertorio_id_musica_id_key;
 

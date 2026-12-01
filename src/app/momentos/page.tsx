@@ -4,6 +4,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { ListOrdered, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
+import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,7 @@ import {
  */
 export default function MomentosPage() {
   const supabase = createSupabaseBrowser();
-  const { isEditor } = useAuth();
+  const { isEditor, loading: carregandoPerfil } = useAuth();
   const { daParoquia, recarregar, criar } = useMomentosDaParoquia();
   const [usos, setUsos] = useState<Map<string, number> | null>(null);
   const [novo, setNovo] = useState("");
@@ -143,13 +144,7 @@ export default function MomentosPage() {
     acao();
   };
 
-  if (!isEditor) {
-    return (
-      <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
-        Você não tem permissão para acessar esta página.
-      </div>
-    );
-  }
+  if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
     <main className="min-h-screen bg-background">

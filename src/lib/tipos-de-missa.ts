@@ -18,9 +18,11 @@ export const rotuloDoTipo = (valor: string | null) =>
   TIPOS_DE_MISSA.find((t) => t.valor === valor)?.rotulo ?? TIPOS_DE_MISSA[0].rotulo;
 
 const MOMENTOS_DO_TIPO: Record<TipoDeMissa, string[]> = {
+  // Com o Kyrie depois do ato penitencial (o modelo do Cantate não tem).
   dominical: [
     "Entrada",
     "Ato Penitencial",
+    "Kyrie",
     "Glória",
     "Salmo",
     "Aclamação",
@@ -28,13 +30,14 @@ const MOMENTOS_DO_TIPO: Record<TipoDeMissa, string[]> = {
     "Santo",
     "Cordeiro",
     "Comunhão",
-    "Ação de Graças",
+    "Pós-comunhão",
     "Final",
   ],
-  // Sem Glória (só nas festas e solenidades) e sem o canto de Ação de Graças.
+  // Sem Glória (só nas festas e solenidades) e sem o canto de pós-comunhão.
   ferial: [
     "Entrada",
     "Ato Penitencial",
+    "Kyrie",
     "Salmo",
     "Aclamação",
     "Ofertório",

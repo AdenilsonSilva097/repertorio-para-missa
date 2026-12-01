@@ -21,7 +21,7 @@ Padrão **client-heavy / BaaS (Backend-as-a-Service)**.
 ```
 Navegador (PWA, React 19 Client Components)
   ├─ Páginas "use client" → falam DIRETO com o Supabase (supabase-js, chave anon)
-  ├─ Service Worker (public/sw.js) — network-first p/ navegações, SWR p/ assets
+  ├─ Service Worker (public/sw.js) — só o próprio app: network-first p/ navegações, SWR p/ assets
   └─ POST /api/merge-pdfs → Route Handler (Node) baixa PDFs e mescla com pdf-lib
                 │
                 ▼
@@ -152,7 +152,7 @@ Tabelas (ver `supabase/migrations/`):
 | `perfis` | Vinculado a `auth.users`. Campos: `nome`, `email`, `role` ('admin'\|'editor'\|'leitor'), `ativo`. |
 
 **Enums:**
-- `momento_missa`: só a coluna obsoleta `musicas.momento` usa. Os momentos da missa, na ordem da celebração, estão em `MOMENTOS_DA_MISSA` (`lib/momentos.ts`) e no CHECK `momentos_validos`: `Entrada, Ato Penitencial, Glória, Salmo, Sequência, Aclamação, Ofertório, Santo, Cordeiro, Comunhão, Ação de Graças, Final`.
+- `momento_missa`: só a coluna obsoleta `musicas.momento` usa. Os momentos da missa, na ordem da celebração, estão em `MOMENTOS_DA_MISSA` (`lib/momentos.ts`) e no CHECK `momentos_validos`: `Entrada, Ato Penitencial, Kyrie, Glória, Salmo, Sequência, Aclamação, Ofertório, Santo, Cordeiro, Comunhão, Pós-comunhão, Final` ("Ação de Graças" do enum antigo virou "Pós-comunhão" na 011).
 - `abrangencia_musica`: `todas` | `tempo_liturgico` | `data_especifica`.
 
 **Regra de negócio `abrangencia`** (CHECK constraint no banco):
@@ -178,7 +178,7 @@ Tabelas (ver `supabase/migrations/`):
 **B. Montar repertório + gerar PDF** (`src/app/page.tsx`, fluxo central):
 1. Usuário escolhe o **Tempo** (só os tempos litúrgicos: `TEMPOS_DAS_MISSAS`) e a **Missa** daquele tempo (`missas.tempos`), agrupada por `gruposDasMissas()` (`lib/missas.ts`): Domingos e solenidades (no fim, as solenidades de data fixa: São José, Assunção, Aparecida, Todos os Santos...), Nossa Senhora, Santos · Mês (com a data: "22/11 · Santa Cecília"), Sacramentos, Dia de semana. Sem tempo, aparecem todas as missas (menos os Comuns). Não há data: o repertório vale para a missa em qualquer ano.
 2. As músicas são carregadas **uma vez** (todas, sem o texto da cifra) e filtradas/ordenadas no cliente por `encaixe()` (`lib/missas.ts`): 1 própria (missa ou celebração da fonte), 2 do Comum que a celebração usa (`comunsDa`), 3 do tempo **indicada nesta semana** (`semana_de`/`semana_ate`; a semana vem do número do domingo: 15º Domingo → semana 15), 4 do tempo, 5 todas. O tempo das músicas é o **escolhido** na tela (Santo André no Advento traz as do Advento; no Tempo Comum, as do Tempo Comum); sem tempo escolhido, o tempo principal da missa.
-3. **Tipo de missa** (`lib/tipos-de-missa.ts`, como no Cantate): "Domingo, solenidade ou festa", "Ferial (dia de semana)" (sem Glória nem Ação de Graças) ou "Livre" (vazio). Vem pela missa (`tipoSugerido`: pelo grau no catálogo) e dá para trocar; trocar mantém as músicas escolhidas. Nos domingos do Advento e da Quaresma (e Ramos) o Glória sai do modelo; na Páscoa e em Pentecostes entra a Sequência. Cada momento é um item do accordion (com avanço automático) e mostra as músicas com aquele momento; "Incluir momento" (o da missa entra no lugar dele, `lugarNaMissa`; o da paróquia ou de outro nome, onde quem monta escolhe), mover para qualquer posição e remover. Avisos (não bloqueiam): Glória incluído num domingo do Advento/Quaresma (com "Remover") e "Aleluia" na aclamação na Quaresma e no Tríduo (menos a Vigília). O painel "Formato e tom por música" escolhe cifra/partitura e, para a cifra digitada, o tom.
+3. **Tipo de missa** (`lib/tipos-de-missa.ts`, como no Cantate): "Domingo, solenidade ou festa", "Ferial (dia de semana)" (sem Glória nem Pós-comunhão; os dois com o Kyrie depois do Ato Penitencial, que o Cantate não tem) ou "Livre" (vazio). Vem pela missa (`tipoSugerido`: pelo grau no catálogo) e dá para trocar; trocar mantém as músicas escolhidas. Nos domingos do Advento e da Quaresma (e Ramos) o Glória sai do modelo; na Páscoa e em Pentecostes entra a Sequência. Cada momento é um item do accordion (com avanço automático) e mostra as músicas com aquele momento; "Incluir momento" (o da missa entra no lugar dele, `lugarNaMissa`; o da paróquia ou de outro nome, onde quem monta escolhe), mover para qualquer posição e remover. Avisos (não bloqueiam): Glória incluído num domingo do Advento/Quaresma (com "Remover") e "Aleluia" na aclamação na Quaresma e no Tríduo (menos a Vigília). O painel "Formato e tom por música" escolhe cifra/partitura e, para a cifra digitada, o tom.
 4. "Gerar PDF" → se já existe repertório p/ a missa, abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica, com o tipo de missa e, de cada música, o momento, a posição e o tom) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
 5. `/api/merge-pdfs` baixa cada PDF (allowlist do Storage), normaliza para A4, desenha as cifras digitadas já no tom (`lib/cifra-pdf.ts`, Helvetica do próprio PDF, cabe numa página de 12pt a 9pt) e devolve o arquivo. Ainda aceita o corpo antigo `{ urls }`.
 
@@ -210,7 +210,7 @@ Tabelas (ver `supabase/migrations/`):
 - **Código portado do Cantate** (`pastoral_musica`): `lib/liturgia/`, `lib/catalogo.ts`, `lib/cifras.ts`/`lib/tons.ts`, `lib/minusculas.ts`, a base de `lib/fontes.ts` e as regras de `lib/tipos-de-missa.ts` (modelos, `lugarNaMissa`, avisos). O `lib/cifras.ts` é o do Cantate formatado com Prettier (largura 100), com os tons em `lib/tons.ts`: para trazer uma correção, aplique o mesmo diff. Ao corrigir uma regra litúrgica ou de cifra, corrija nos dois projetos. No app, o motor não roda na tela (não há data): o catálogo usa o santoral dele, e a migração 009 foi gerada com ele (os tempos de cada santo). As chaves do catálogo são as de `missas.chave`: celebração nova no catálogo pede uma migração que a insira em `missas` com os seus `tempos`.
 - **Tamanho do JS da home:** a `chordsheetjs` não tem `sideEffects: false`; telas que só mudam o tom importam de `lib/tons.ts` e `components/seletor-tom.tsx` (sem a biblioteca).
 - **Idioma:** nomes de domínio, comentários e textos de UI em **português**.
-- **Permissões na UI:** páginas restritas checam `isEditor`/`isAdmin` do `useAuth()` e renderizam um aviso ou `router.replace("/")`. Sempre acompanhe com a policy RLS correspondente.
+- **Permissões na UI:** páginas restritas checam `isEditor`/`isAdmin` do `useAuth()` e renderizam `<AvisoDePermissao carregando={loading} />` ("Carregando..." enquanto o perfil carrega, senão o aviso) ou `router.replace("/")`. Sempre acompanhe com a policy RLS correspondente.
 
 ---
 
@@ -257,7 +257,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 - **App Router** com Server/Client Components, Route Handlers e Middleware (Next.js 15).
 - **Context API** para estado de auth global (`AuthProvider` + `useAuth`).
 - **shadcn/ui** (Radix + Tailwind + CVA) para componentes.
-- **PWA** com manifest + service worker (network-first p/ navegações HTML; stale-while-revalidate p/ assets; bypass para `/api/`, `/auth/`, `supabase`).
+- **PWA** com manifest + service worker (network-first p/ navegações HTML; stale-while-revalidate p/ assets; bypass para outras origens — o Supabase — e para `/api/` e `/auth/`). **Nunca** guardar respostas do banco no SW: com stale-while-revalidate, a consulta seguinte voltava com a resposta anterior (cache `v3` desde a 011; o bypass antes era por "supabase" no endereço, que não pega um Supabase local).
 - **Optimistic UI / re-fetch** — após mutações, re-busca a lista (ex.: `fetchMusicas()`), sem cache global de dados.
 
 ---

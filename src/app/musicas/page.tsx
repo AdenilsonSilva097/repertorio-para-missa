@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
+import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +62,7 @@ type Musica = {
 
 export default function EditarMusicasPage() {
   const supabase = createSupabaseBrowser();
-  const { isEditor } = useAuth();
+  const { isEditor, loading: carregandoPerfil } = useAuth();
   const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   const [musicas, setMusicas] = useState<Musica[]>([]);
@@ -394,13 +395,7 @@ export default function EditarMusicasPage() {
     setFiltroFonte("");
   }
 
-  if (!isEditor) {
-    return (
-      <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
-        Você não tem permissão para acessar esta página.
-      </div>
-    );
-  }
+  if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">

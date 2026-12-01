@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
+import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +31,7 @@ type Missa = MissaDoCadastro;
 
 export default function CadastroMusicaPage() {
   const supabase = createSupabaseBrowser();
-  const { isEditor } = useAuth();
+  const { isEditor, loading: carregandoPerfil } = useAuth();
   const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   const [loading, setLoading] = useState(false);
@@ -228,13 +229,7 @@ export default function CadastroMusicaPage() {
     setter(file);
   }
 
-  if (!isEditor) {
-    return (
-      <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
-        Você não tem permissão para acessar esta página.
-      </div>
-    );
-  }
+  if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
     <main className="min-h-screen bg-background">

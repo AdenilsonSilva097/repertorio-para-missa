@@ -10,6 +10,7 @@
 export const MOMENTOS_DA_MISSA = [
   "Entrada",
   "Ato Penitencial",
+  "Kyrie",
   "Glória",
   "Salmo",
   "Sequência",
@@ -18,7 +19,7 @@ export const MOMENTOS_DA_MISSA = [
   "Santo",
   "Cordeiro",
   "Comunhão",
-  "Ação de Graças",
+  "Pós-comunhão",
   "Final",
 ];
 
@@ -48,14 +49,17 @@ export function ordenarMomentos(valores: string[], daParoquia: MomentoDaParoquia
   );
 }
 
-/** Sem acento e em minúsculas, para comparar nomes ("Homenagem as maes" = "Homenagem às mães"). */
+/**
+ * Sem acento, em minúsculas e com o hífen como espaço, para comparar nomes ("Homenagem as maes" =
+ * "Homenagem às mães"; "pos comunhao" = "Pós-comunhão").
+ */
 export const semAcento = (texto: string) =>
   texto
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
+    .replace(/[\s\-‐–—]+/g, " ")
+    .trim();
 
 /** O momento (da missa ou da paróquia) com o mesmo nome, para não criar outro igual. */
 export function momentoComONome(nome: string, daParoquia: MomentoDaParoquia[]): string | null {

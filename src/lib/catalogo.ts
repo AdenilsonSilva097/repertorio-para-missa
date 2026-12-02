@@ -503,3 +503,16 @@ export const nomeCurto = (chave: string) => PORCHAVE.get(chave)?.curto ?? chave;
 /** Comuns que a celebração usa (para "Comum dos Mártires" valer em Santa Inês). */
 export const comunsDa = (chave: string): Comum[] =>
   chave.startsWith("comum:") ? [] : (PORCHAVE.get(chave)?.comuns ?? []);
+
+/**
+ * A celebração pede os seus cantos, e não os do tempo, nos momentos próprios (entrada, comunhão...): é uma
+ * solenidade, festa ou memória celebrada dentro do tempo — os santos, Nossa Senhora, Finados e, no Tempo
+ * Comum, a Trindade, Corpus Christi, o Sagrado Coração e Cristo Rei. Não pedem os domingos nem as celebrações
+ * que formam os tempos fortes (Natal, Epifania, Páscoa, Pentecostes...): nelas, os cantos do tempo são os
+ * próprios. (Do Cantate; as memórias que viram comemoração ficam por conta de `contextoDaMissa`.)
+ */
+export function pedeCantosProprios(chave: string): boolean {
+  const c = PORCHAVE.get(chave);
+  if (!c || c.grau === "domingo") return false;
+  return c.categoria === "santos" || c.categoria === "maria" || (c.categoria === "comum" && c.grau !== null);
+}

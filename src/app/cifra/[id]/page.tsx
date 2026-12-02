@@ -106,7 +106,7 @@ function Conteudo() {
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       <div className="mx-auto max-w-3xl px-4 py-6 print:max-w-none print:p-0">
         {/* Cabeçalho */}
         <div className="mb-4 flex items-start gap-3 print:mb-2 print:border-b print:pb-2">
@@ -181,6 +181,6 @@ function Conteudo() {
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

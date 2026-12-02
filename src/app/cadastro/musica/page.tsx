@@ -19,7 +19,7 @@ import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
 import { FontesDaMusica } from "@/components/fontes-musica";
-import { ItensDasMissas } from "@/components/itens-missas";
+import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
 import { SeletorDeMomentos } from "@/components/seletor-momentos";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
@@ -232,7 +232,7 @@ export default function CadastroMusicaPage() {
   if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       <div className="mx-auto max-w-lg px-4 py-8">
         {/* Header */}
         <div className="mb-8 text-center">
@@ -332,14 +332,7 @@ export default function CadastroMusicaPage() {
               <Label htmlFor="missa">
                 Missa <span className="text-destructive">*</span>
               </Label>
-              <Select value={missaId} onValueChange={setMissaId}>
-                <SelectTrigger id="missa">
-                  <SelectValue placeholder="Selecione a missa..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <ItensDasMissas missas={missas} />
-                </SelectContent>
-              </Select>
+              <SeletorDeMissa id="missa" missas={missas} valor={missaId} aoEscolher={setMissaId} />
             </div>
           )}
 
@@ -488,6 +481,6 @@ export default function CadastroMusicaPage() {
           </Button>
         </form>
       </div>
-    </main>
+    </div>
   );
 }

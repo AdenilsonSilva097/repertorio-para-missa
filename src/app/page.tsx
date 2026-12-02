@@ -32,7 +32,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { SeletorDeTom } from "@/components/seletor-tom";
-import { ItensDasMissas } from "@/components/itens-missas";
+import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { InstalarApp } from "@/components/instalar-app";
 import { Logo } from "@/components/logo";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
@@ -43,6 +43,7 @@ import {
   COLUNAS_MISSA,
   contextoDaMissa,
   encaixe,
+  tempoForaDasSugestoes,
   type Encaixe,
   type MissaDoCadastro,
 } from "@/lib/missas";
@@ -114,6 +115,8 @@ export default function Home() {
   const [itens, setItens] = useState<ItemDoRepertorio[]>([]);
   // undefined = automático (o primeiro momento); null = todos fechados.
   const [itemAberto, setItemAberto] = useState<string | null | undefined>(undefined);
+  // Momentos em que quem monta pediu para ver também as músicas do tempo (solenidade, festa ou memória).
+  const [comTempo, setComTempo] = useState<Set<string>>(new Set());
   const [incluindo, setIncluindo] = useState(false);
   const [novoMomento, setNovoMomento] = useState("");
   const [nomeOutro, setNomeOutro] = useState("");
@@ -220,12 +223,31 @@ export default function Home() {
 
   const musicaPorId = useMemo(() => new Map(todasMusicas.map((m) => [m.id, m])), [todasMusicas]);
 
-  /* as músicas de um momento (no momento de outro nome, todas as que servem na missa) */
-  const musicasDoItem = (item: ItemDoRepertorio) =>
-    item.momento ? sugeridas.filter((m) => m.momentos.includes(item.momento!)) : sugeridas;
+  /* as músicas de um momento (no momento de outro nome, todas as que servem na missa); numa solenidade,
+     festa ou memória, as do tempo ficam de fora dos momentos próprios (menos as já escolhidas), até
+     quem monta pedir para vê-las. `doTempo`: quantas ficaram de fora (ou estão à mostra, se pediu). */
+  const musicasDoItem = (item: ItemDoRepertorio) => {
+    const doMomento = item.momento ? sugeridas.filter((m) => m.momentos.includes(item.momento!)) : sugeridas;
+    if (!tempoForaDasSugestoes(item.momento, contexto)) return { musicas: doMomento, doTempo: 0 };
+    const ocultavel = (m: Sugerida) => m.abrangencia === "tempo_liturgico" && !item.musicas.includes(m.id);
+    const doTempo = doMomento.filter(ocultavel).length;
+    return {
+      musicas: comTempo.has(item.id) ? doMomento : doMomento.filter((m) => !ocultavel(m)),
+      doTempo,
+    };
+  };
+
+  function alternarTempo(itemId: string) {
+    setComTempo((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(itemId)) novo.delete(itemId);
+      else novo.add(itemId);
+      return novo;
+    });
+  }
 
   /* missas que aparecem aqui (os Comuns, sem tempo, ficam só no cadastro de músicas);
-     com um tempo escolhido, `ItensDasMissas` mostra só as dele */
+     com um tempo escolhido, `SeletorDeMissa` mostra só as dele */
   const missasDaTela = useMemo(() => missas.filter((m) => m.tempos.length > 0), [missas]);
 
   const aberto = itemAberto === undefined ? (itens[0]?.id ?? null) : itemAberto;
@@ -507,7 +529,7 @@ export default function Home() {
   const incluirDesabilitado = !novoMomento || (novoMomento === OUTRO && !nomeOutro.trim());
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       <div className="mx-auto max-w-lg px-4 py-6">
         {/* Header */}
         <div className="mb-6 text-center">
@@ -552,14 +574,12 @@ export default function Home() {
         {/* Seletor de Missa */}
         <div className="mt-3 space-y-2">
           <Label>Missa</Label>
-          <Select value={missaId} onValueChange={escolherMissa}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a missa..." />
-            </SelectTrigger>
-            <SelectContent>
-              <ItensDasMissas missas={missasDaTela} tempo={tempoSelecionado || null} />
-            </SelectContent>
-          </Select>
+          <SeletorDeMissa
+            missas={missasDaTela}
+            tempo={tempoSelecionado || null}
+            valor={missaId}
+            aoEscolher={escolherMissa}
+          />
           {semTempo && (
             <p className="text-xs text-muted-foreground">
               Aparecem as músicas desta missa e as de todas as missas. Escolha o tempo litúrgico para
@@ -637,7 +657,8 @@ export default function Home() {
 
             <ol aria-label="Momentos do repertório" className="space-y-2">
               {itens.map((item, idx) => {
-                const items = musicasDoItem(item);
+                const { musicas: items, doTempo } = musicasDoItem(item);
+                const mostrandoTempo = comTempo.has(item.id);
                 const selecionadasNoItem = item.musicas
                   .map((id) => musicaPorId.get(id))
                   .filter((m): m is Musica => Boolean(m));
@@ -714,6 +735,20 @@ export default function Home() {
                     {/* Lista de músicas (expandida) */}
                     {isOpen && (
                       <div className="space-y-1 px-3 pb-3">
+                        {/* Solenidade, festa ou memória: as do tempo, só se pedir */}
+                        {doTempo > 0 && (
+                          <p className="px-1 pb-1 text-xs text-muted-foreground">
+                            {mostrandoTempo ? "Mostrando também" : "Nesta celebração, fora das sugestões:"}{" "}
+                            {doTempo === 1 ? "1 música" : `${doTempo} músicas`} do tempo ({contexto?.tempo}).{" "}
+                            <button
+                              type="button"
+                              className="font-semibold underline"
+                              onClick={() => alternarTempo(item.id)}
+                            >
+                              {mostrandoTempo ? "Esconder" : "Mostrar"}
+                            </button>
+                          </p>
+                        )}
                         {items.length === 0 && (
                           <p className="px-1 py-2 text-xs text-muted-foreground">
                             Nenhuma música cadastrada para este momento.
@@ -1147,6 +1182,6 @@ export default function Home() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

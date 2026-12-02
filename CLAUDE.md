@@ -119,6 +119,7 @@ src/
 │   ├── cifra-pdf.ts              # Desenha a cifra digitada em A4 com pdf-lib (usado na API); marcas "1."/"R." em negrito
 │   ├── itens-pdf.ts              # Itens do PDF unificado (URL de PDF ou cifra digitada no tom)
 │   ├── storage.ts                # helpers de Storage (path da URL pública; remover arquivo)
+│   ├── banco-local.ts            # BANCO_LOCAL (Supabase em 127.0.0.1) e os usuários de teste do seed
 │   └── utils.ts                  # cn() = twMerge(clsx(...))
 └── middleware.ts                 # Gate de autenticação (redirect p/ /login)
 
@@ -135,6 +136,9 @@ supabase/migrations/              # Fonte da verdade do schema (SQL aplicado man
 ├── 010_cifra_texto_e_fontes.sql  # cifra digitada, tom, fontes (JSONB), semanas; repertorio_musicas.tom
 └── 011_momentos_e_tipos_de_missa.sql # momentos da paróquia, vários por música, tipo de missa,
                                   #   momento e posição no repertório; salvar_repertorio com tudo isso
+supabase/config.toml              # Supabase local (`supabase start`), portas 5542x
+supabase/seed.sql                 # Banco local de testes (só local): usuários, músicas, repertórios
+supabase/teste/enviar-pdfs.mjs    # Cria no Storage local os PDFs que o seed cita
 
 public/                           # Ícones PWA, sw.js, favicons, SVGs
 ```
@@ -252,6 +256,18 @@ yarn lint           # eslint (eslint-config-next, core-web-vitals + typescript)
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 ```
+
+**Banco local de testes** (Docker + Supabase CLI; o `.env.local` continua apontando para a nuvem):
+```bash
+npx supabase start                    # sobe o Supabase local (portas 5542x: API 55421, Studio 55423)
+npx supabase db reset                 # refaz o banco: migrações 001→011 + supabase/seed.sql
+node supabase/teste/enviar-pdfs.mjs   # cria no Storage local os PDFs que o seed cita
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55421 NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY do `supabase status`> yarn dev
+```
+- As variáveis do processo valem mais que as do `.env.local` (o Next não as sobrescreve).
+- O seed (`supabase/seed.sql`) cobre o máximo de casos: 7 usuários (admin, editor, leitor, inativos, sem nome, nome longo), 8 momentos da paróquia (2 sem uso), uma missa criada à mão, 70 músicas (todos os momentos, abrangências, tempos e semanas, fontes, cifra digitada/PDF/partitura/só YouTube/nada, tons difíceis, letra em maiúsculas, cifra longa, PDF que não existe, cadastro do app antigo) e 11 repertórios (com avisos, formato antigo, vazio, momentos inventados). A lista dos casos está no topo do arquivo.
+- Com o Supabase em 127.0.0.1/localhost (`lib/banco-local.ts`), o login mostra botões para entrar como Admin, Editor, Leitor e Inativo (senha de todos: `teste123`), e o merge de PDFs aceita o Storage em `http`. Em produção (https de supabase.co) nada disso aparece.
+- A `supabase/config.toml` usa portas próprias (5542x) para não colidir com o Supabase local do Cantate (5432x).
 
 ---
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PDFDocument, PageSizes, PDFEmbeddedPage } from "pdf-lib";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { desenharCifra, type CifraParaPdf } from "@/lib/cifra-pdf";
+import { BANCO_LOCAL } from "@/lib/banco-local";
 
 // Um item já validado: PDF a baixar (allowlist) ou cifra digitada a desenhar.
 type Item = { url: string } | { cifra: CifraParaPdf };
@@ -183,7 +184,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `URL inválida: ${url}` }, { status: 400 });
     }
 
-    if (parsed.protocol !== "https:" || parsed.host !== SUPABASE_HOST) {
+    // https sempre; http só no banco local de testes (o Storage do `supabase start` não tem TLS).
+    const protocoloOk = parsed.protocol === "https:" || (BANCO_LOCAL && parsed.protocol === "http:");
+    if (!protocoloOk || parsed.host !== SUPABASE_HOST) {
       return NextResponse.json(
         { error: `URL não permitida: ${url}` },
         { status: 400 }

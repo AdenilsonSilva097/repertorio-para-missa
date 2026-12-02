@@ -1,0 +1,864 @@
+-- ============================================================================================
+-- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
+--
+-- Roda depois das migrações 001–011 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
+-- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
+-- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
+--
+-- Casos cobertos (as letras são inventadas para o teste):
+--  · usuários: admin, editor, leitor, leitor inativo, editor inativo, sem nome, nome longo;
+--  · momentos da paróquia: usados (em 1 ou várias músicas) e sem uso (dá para apagar);
+--  · uma missa criada à mão (sem chave do catálogo);
+--  · músicas: todos os 13 momentos da missa, vários momentos numa música, momentos da paróquia;
+--    abrangência todas / tempo (com e sem semanas, semana 0 da Quaresma, até a 34ª) / missa
+--    (domingos, solenidades, santos, Nossa Senhora, Comuns, sacramentos, Tríduo);
+--    cifra digitada só, cifra digitada + PDF (a digitada vale mais), só cifra PDF, só partitura,
+--    os três, só YouTube, nada; tons maiores, menores, com ♯ e ♭, sem tom (tom provável);
+--    acordes com baixo e extensões; letra em MAIÚSCULAS; cifra longa (PDF reduz a letra);
+--    título repetido, título muito longo; PDF que não existe no Storage; cadastro do app
+--    antigo (só a coluna `momento`, o trigger preenche `momentos`); todas as fontes.
+--  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
+--    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
+--    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio.
+-- ============================================================================================
+
+-- --------------------------------------------------------------------------------------------
+-- Usuários (auth.users + auth.identities). O trigger handle_new_user cria o perfil; o primeiro
+-- vira admin. Os papéis e o "ativo" são acertados logo abaixo.
+-- --------------------------------------------------------------------------------------------
+DO $$
+DECLARE
+  u record;
+BEGIN
+  FOR u IN
+    SELECT * FROM (VALUES
+      (1, 'd0000000-0000-4000-8000-000000000001'::uuid, 'admin@example.com', 'Ana Admin'),
+      (2, 'd0000000-0000-4000-8000-000000000002'::uuid, 'editor@example.com', 'Edu Editor'),
+      (3, 'd0000000-0000-4000-8000-000000000003'::uuid, 'leitor@example.com', 'Lia Leitora'),
+      (4, 'd0000000-0000-4000-8000-000000000004'::uuid, 'inativo@example.com', 'Ivo Inativo'),
+      (5, 'd0000000-0000-4000-8000-000000000005'::uuid, 'editora.inativa@example.com', 'Edite Editora Inativa'),
+      (6, 'd0000000-0000-4000-8000-000000000006'::uuid, 'semnome@example.com', ''),
+      (7, 'd0000000-0000-4000-8000-000000000007'::uuid, 'maria.aparecida@example.com',
+          'Maria Aparecida dos Santos Oliveira de Albuquerque e Silva')
+    ) AS t(ordem, id, email, nome)
+    ORDER BY ordem
+  LOOP
+    INSERT INTO auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      email_change_token_current, phone_change, phone_change_token, reauthentication_token
+    ) VALUES (
+      '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
+      extensions.crypt('teste123', extensions.gen_salt('bf')), now(),
+      '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', u.nome),
+      now() - make_interval(days => 30 - u.ordem), now(),
+      '', '', '', '', '', '', '', ''
+    );
+    INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    VALUES (
+      gen_random_uuid(), u.id, u.id::text,
+      jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+      'email', now(), now(), now()
+    );
+  END LOOP;
+END $$;
+
+UPDATE perfis SET role = 'admin',  ativo = true  WHERE email = 'admin@example.com';
+UPDATE perfis SET role = 'editor', ativo = true  WHERE email = 'editor@example.com';
+UPDATE perfis SET role = 'leitor', ativo = true  WHERE email = 'leitor@example.com';
+UPDATE perfis SET role = 'leitor', ativo = false WHERE email = 'inativo@example.com';
+UPDATE perfis SET role = 'editor', ativo = false WHERE email = 'editora.inativa@example.com';
+UPDATE perfis SET role = 'leitor', ativo = true  WHERE email IN ('semnome@example.com', 'maria.aparecida@example.com');
+
+-- --------------------------------------------------------------------------------------------
+-- Momentos da paróquia (os 6 e 7 ficam sem uso: dá para apagar na tela /momentos).
+-- --------------------------------------------------------------------------------------------
+INSERT INTO momentos_paroquia (id, nome) VALUES
+  ('b0000000-0000-4000-8000-000000000001', 'Homenagem às mães'),
+  ('b0000000-0000-4000-8000-000000000002', 'Coroação de Nossa Senhora'),
+  ('b0000000-0000-4000-8000-000000000003', 'Acendimento da coroa do Advento'),
+  ('b0000000-0000-4000-8000-000000000004', 'Lava-pés'),
+  ('b0000000-0000-4000-8000-000000000005', 'Renovação das promessas do batismo'),
+  ('b0000000-0000-4000-8000-000000000006', 'Envio dos ministros'),
+  ('b0000000-0000-4000-8000-000000000007', 'Bênção das gargantas'),
+  ('b0000000-0000-4000-8000-000000000008', 'Ação de graças pelo dízimo');
+
+-- --------------------------------------------------------------------------------------------
+-- Uma missa criada à mão (sem chave do catálogo): aparece em "Domingos e solenidades" do Tempo Comum.
+-- --------------------------------------------------------------------------------------------
+INSERT INTO missas (id, nome, tempo, tempos, ordem, chave) VALUES
+  ('e0000000-0000-4000-8000-000000000001', 'Festa da Padroeira (criada à mão)', 'Tempo Comum',
+   '{"Tempo Comum"}', 9999, NULL);
+
+-- --------------------------------------------------------------------------------------------
+-- Músicas
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (
+  id, titulo, autor_letra, autor_melodia, momentos, abrangencia, tempo_liturgico, missa_id,
+  semana_de, semana_ate, youtube_url, cifra_pdf_url, partitura_pdf_url, cifra_chordpro,
+  tom_original, fontes
+) VALUES
+
+-- ===== Advento =====
+('a0000000-0000-4000-8000-000000000001', 'Vem, Senhor, não tardes', 'Ir. Clara Mendes', 'Pe. Tiago Rocha',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:advento-1'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000001', NULL, NULL,
+$c${soc}
+[D]Vem, Se[A]nhor, não [Bm]tardes,
+[G]vem nos liber[A]tar!
+{eoc}
+
+[D]Vigilantes nós [G]esperamos
+[Em]tua luz a des[A]pontar.
+[D]Nossas lâmpadas a[G]cesas
+[Em]vão teu [A]povo ilumi[D]nar.
+
+[D]Endireitai as [G]estradas,
+[Em]todo vale vai [A]subir;
+[D]o Senhor que vem de [G]perto
+[Em]já se [A]pode pres[D]sentir.$c$,
+ 'D', '[{"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"1"}]'),
+
+('a0000000-0000-4000-8000-000000000002', 'Preparai os caminhos', 'Frei Bento Lima', 'Frei Bento Lima',
+ '{Entrada,Final}', 'tempo_liturgico', 'Advento', NULL, 1, 2,
+ NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/preparai-os-caminhos.pdf',
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/preparai-os-caminhos.pdf',
+$c${soc}
+[G]Preparai os ca[C]minhos do Se[G]nhor,
+[Em]aplainai as [Am]veredas do a[D]mor!
+{eoc}
+
+[G]Uma voz no de[D]serto a cla[Em]mar:
+[C]convertei-vos, o [D]Reino vai che[G]gar.
+
+[G]Todo monte será [D]rebai[Em]xado,
+[C]todo vale se[D]rá ele[G]vado.$c$,
+ 'G', '[{"livro":"gradual_simples","parte":"gs:advento-1","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000003', 'Alegrai-vos sempre no Senhor', 'Pe. Tiago Rocha', 'Ir. Clara Mendes',
+ '{Entrada,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:advento-3'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000003', NULL, NULL,
+$c${soc}
+[A]Alegrai-vos sempre no Se[E]nhor,
+[F#m]outra vez eu [D]digo: ale[E]grai-vos!
+{eoc}
+
+[A]O Senhor está [D]perto, não te[E]mais,
+[A]vossa bondade [D]todos conhe[E]çam.$c$,
+ 'A', '[{"livro":"gradual_romano","parte":"tempo:advento-3","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000004', 'Eis que a Virgem conceberá', 'Ir. Clara Mendes', NULL,
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:advento-4'),
+ NULL, NULL, NULL, NULL, NULL,
+$c${soc}
+[Em]Eis que a Virgem conce[Am]berá
+[D]e dará à luz um [G]filho,
+[C]Emanuel ele se cha[B7]mará.
+{eoc}
+
+[Em]Deus conosco, luz da [Am]noite,
+[D]esperança do seu [G]povo,
+[C]vem fazer o mundo [B7]novo.$c$,
+ 'Em', '[]'),
+
+('a0000000-0000-4000-8000-000000000005', 'Ó vem, ó vem, Emanuel', 'Tradicional', 'Tradicional (séc. XII)',
+ '{Entrada}', 'tempo_liturgico', 'Advento', NULL, NULL, NULL,
+ NULL, NULL, 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/o-vem-emanuel.pdf',
+ NULL, NULL, '[{"livro":"outro","parte":null,"nome_livro":"Cantos Tradicionais","volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000006', 'Acende a vela da esperança', 'Comunidade São José', NULL,
+ '{p:b0000000-0000-4000-8000-000000000003}', 'tempo_liturgico', 'Advento', NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[C]Acende a vela da espe[F]rança,
+[G]a primeira luz já [C]brilhou;
+[C]a coroa verde a[F]vança,
+[G]o Senhor já se apro[C]ximou.$c$,
+ 'C', '[]'),
+
+('a0000000-0000-4000-8000-000000000007', 'Senhor, tende piedade (Advento)', NULL, 'Pe. Tiago Rocha',
+ '{"Ato Penitencial",Kyrie}', 'tempo_liturgico', 'Advento', NULL, 3, 4,
+ NULL, NULL, NULL,
+$c$[Dm]Senhor, que vieste salvar os [Gm]corações arrepen[A]didos,
+[Dm]tende pie[A]dade de [Dm]nós.
+
+[Dm]Cristo, que vieste chamar os [Gm]pecadores à conver[A]são,
+[Dm]tende pie[A]dade de [Dm]nós.$c$,
+ 'Dm', '[]'),
+
+('a0000000-0000-4000-8000-000000000008', 'Maranatha (só YouTube)', 'Ministério Vem', 'Ministério Vem',
+ '{Ofertório}', 'tempo_liturgico', 'Advento', NULL, NULL, NULL,
+ 'https://www.youtube.com/watch?v=teste000008', NULL, NULL, NULL, NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000009', 'Imaculada, Mãe de Deus', 'Ir. Clara Mendes', 'Frei Bento Lima',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:12-08'),
+ NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/imaculada-mae-de-deus.pdf', NULL, NULL, NULL,
+ '[{"livro":"missal_romano","parte":"santo:12-08","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000010', 'Santo André, pescador de homens', 'Comunidade São José', 'Comunidade São José',
+ '{Entrada,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:11-30'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000010', NULL, NULL,
+$c${soc}
+[F]Vinde após mim, disse o Se[C]nhor,
+[Dm]e André deixou as [Bb]redes
+[F]para ser pesca[C]dor de [F]homens.
+{eoc}
+
+[F]Na praia da Gali[Bb]leia
+[C]ele ouviu o seu cha[F]mado.$c$,
+ 'F', '[]'),
+
+('a0000000-0000-4000-8000-000000000011', 'Virgem morena de Guadalupe', 'Pe. Tiago Rocha', NULL,
+ '{Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:12-12'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[Bb]Virgem morena, [Eb]Mãe da Amé[F]rica,
+[Gm]no teu manto as es[Cm]trelas a bri[F]lhar,
+[Bb]sobre as rosas do [Eb]monte Te[F]peyac
+[Bb]teu sorriso nos [F]vem conso[Bb]lar.$c$,
+ 'Bb', '[]'),
+
+('a0000000-0000-4000-8000-000000000012', 'Glória a Deus nas alturas (festivo)', 'Texto litúrgico', 'Ir. Clara Mendes',
+ '{Glória}', 'todas', NULL, NULL, NULL, NULL,
+ 'https://www.youtube.com/watch?v=teste000012', NULL, NULL,
+$c${soc}
+[D]Glória a Deus nas al[G]turas
+[A]e paz na terra aos [D]homens por ele a[A]mados!
+{eoc}
+
+[D]Senhor Deus, rei dos [G]céus,
+[Em]Deus Pai todo-pode[A]roso:
+[D]nós vos louvamos, nós vos ben[G]dizemos,
+[Em]nós vos ado[A]ramos, nós vos glori[D]ficamos.
+
+[D]Senhor Jesus Cristo, Filho u[G]nigênito,
+[Em]Senhor Deus, Cordeiro de [A]Deus,
+[D]vós que tirais o pecado do [G]mundo,
+[Em]tende pie[A]dade de [D]nós.
+
+[D]Só vós sois o [G]Santo, só vós o Se[A]nhor,
+[D]com o Espírito [G]Santo, na [A]glória de Deus [D]Pai.$c$,
+ 'D', '[{"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"2"}]'),
+
+-- ===== Tempo do Natal =====
+('a0000000-0000-4000-8000-000000000013', 'Noite feliz de Belém', 'Frei Bento Lima', 'Frei Bento Lima',
+ '{Comunhão,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:natal'),
+ NULL, NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/noite-feliz-de-belem-carta.pdf',
+$c$[C]Noite feliz de Be[G]lém,
+[G7]o Menino nasceu para [C]nós;
+[F]anjos cantam no [C]céu,
+[G7]pastores levantam a [C]voz.$c$,
+ 'C', '[]'),
+
+('a0000000-0000-4000-8000-000000000014', 'Hoje nasceu o Salvador (Salmo)', 'Texto litúrgico', 'Pe. Tiago Rocha',
+ '{Salmo}', 'tempo_liturgico', 'Tempo do Natal', NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c${soc}
+[G]Hoje nasceu para [C]nós o Salva[D]dor,
+[Em]que é Cristo, o [C]Se[D]nhor.
+{eoc}$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000015', 'Os magos do Oriente', 'Comunidade São José', NULL,
+ '{Ofertório}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:epifania'),
+ NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/os-magos-do-oriente-paisagem.pdf', NULL, NULL, NULL,
+ '[]'),
+
+('a0000000-0000-4000-8000-000000000016', 'Sagrada Família de Nazaré', 'Ir. Clara Mendes', 'Ir. Clara Mendes',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:sagrada-familia'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[A]Casa de Naza[D]ré, escola de a[E]mor,
+[A]Jesus, Maria e Jo[D]sé, guardai o nosso [E]lar.$c$,
+ 'A', '[{"livro":"gradual_simples","parte":"gs:sagrada-familia","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000017', 'Santa Maria, Mãe de Deus', 'Pe. Tiago Rocha', 'Frei Bento Lima',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:mae-de-deus'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[E]Salve, Santa Mãe de [A]Deus,
+[B7]que deste à luz o Rei do [E]céu.$c$,
+ 'E', '[]'),
+
+('a0000000-0000-4000-8000-000000000068', 'Ó luz do Senhor (várias fontes)', 'Frei Bento Lima', NULL,
+ '{Entrada}', 'tempo_liturgico', 'Tempo do Natal', NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[D]Ó luz do Se[G]nhor, vem brilhar,
+[A]o povo que andava nas [D]trevas
+[G]viu a grande [A]luz che[D]gar.$c$,
+ 'D',
+ '[{"livro":"gradual_simples","parte":"gs:natal","nome_livro":null,"volume":null},
+   {"livro":"missal_romano","parte":"tempo:natal","nome_livro":null,"volume":null},
+   {"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"3"},
+   {"livro":"outro","parte":null,"nome_livro":"Cantos Natalinos da Diocese","volume":null}]'),
+
+-- ===== Quaresma e Tríduo =====
+('a0000000-0000-4000-8000-000000000018', 'Convertei-vos e crede no Evangelho', 'Texto litúrgico', 'Ir. Clara Mendes',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:cinzas'),
+ NULL, NULL, NULL, NULL, NULL,
+$c${soc}
+[Am]Convertei-vos e [Dm]crede no Evan[E]gelho,
+[Am]voltai ao Se[Dm]nhor de [E]todo o cora[Am]ção.
+{eoc}
+
+[Am]Rasgai o cora[Dm]ção e não as [G]vestes,
+[C]pois o Senhor é [Dm]bom e compassi[E]vo.$c$,
+ 'Am', '[{"livro":"gradual_simples","parte":"gs:cinzas","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000019', 'Senhor, piedade de nós (Quaresma)', NULL, 'Pe. Tiago Rocha',
+ '{"Ato Penitencial"}', 'tempo_liturgico', 'Quaresma', NULL, 0, 2,
+ NULL, NULL, NULL,
+$c$[Em]Senhor, piedade de [Am]nós,
+[B7]Cristo, piedade de [Em]nós.$c$,
+ 'Em', '[]'),
+
+('a0000000-0000-4000-8000-000000000020', 'Louvor a vós, ó Cristo', 'Texto litúrgico', 'Frei Bento Lima',
+ '{Aclamação}', 'tempo_liturgico', 'Quaresma', NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c${soc}
+[Dm]Louvor e glória a [Gm]ti, Se[A]nhor,
+[Dm]Cristo, Pa[Gm]lavra de [A]Deus!
+{eoc}$c$,
+ 'Dm', '[]'),
+
+('a0000000-0000-4000-8000-000000000021', 'Aleluia, aleluia (festivo)', NULL, 'Comunidade São José',
+ '{Aclamação}', 'todas', NULL, NULL, NULL, NULL,
+ 'https://www.youtube.com/watch?v=teste000021', NULL, NULL,
+$c${soc}
+[G]Aleluia, ale[C]luia, ale[D]luia!
+[G]Aleluia, ale[C]lu[D]ia, ale[G]luia!
+{eoc}$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000022', 'Água viva (Samaritana)', 'Ir. Clara Mendes', NULL,
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:quaresma-3'),
+ NULL, NULL, NULL, NULL, NULL,
+$c${soc}
+[A]Quem beber da água [D]viva
+[E]que eu lhe der não terá mais [A]sede.
+{eoc}
+
+[A]Junto ao poço de Ja[D]có
+[E]a mulher encontrou o Se[A]nhor.$c$,
+ 'A', '[]'),
+
+('a0000000-0000-4000-8000-000000000023', 'Hosana ao Filho de Davi', 'Texto litúrgico', 'Frei Bento Lima',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:ramos'),
+ NULL, NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/hosana-2paginas.pdf',
+$c${soc}
+[D]Hosana ao Filho de Da[G]vi!
+[A]Bendito o que vem em nome do Se[D]nhor!
+{eoc}$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000024', 'Onde o amor e a caridade', 'Tradicional', 'Tradicional',
+ '{p:b0000000-0000-4000-8000-000000000004,Ofertório}', 'data_especifica', NULL,
+ (SELECT id FROM missas WHERE chave = 'tempo:quinta-santa'),
+ NULL, NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/onde-o-amor-e-a-caridade.pdf',
+ NULL, NULL, '[{"livro":"gradual_romano","parte":"tempo:quinta-santa","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000025', 'Eis o lenho da cruz', 'Texto litúrgico', 'Pe. Tiago Rocha',
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:sexta-paixao'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[Em]Eis o lenho da [Am]cruz, do qual pen[B7]deu
+[Em]a salvação do [Am]mun[B7]do: vinde, ado[Em]remos!$c$,
+ 'Em', '[]'),
+
+('a0000000-0000-4000-8000-000000000026', 'Banhados em Cristo', 'Comunidade São José', 'Comunidade São José',
+ '{p:b0000000-0000-4000-8000-000000000005,Comunhão}', 'data_especifica', NULL,
+ (SELECT id FROM missas WHERE chave = 'tempo:vigilia-pascal'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[G]Banhados em Cristo, so[C]mos uma nova cria[D]tura,
+[G]as coisas antigas [C]já se passa[D]ram, ale[G]luia!$c$,
+ 'G', '[]'),
+
+-- ===== Tempo Pascal =====
+('a0000000-0000-4000-8000-000000000027', 'Cristo ressuscitou, aleluia', 'Frei Bento Lima', 'Frei Bento Lima',
+ '{Entrada,Final}', 'tempo_liturgico', 'Tempo Pascal', NULL, 1, 3,
+ 'https://www.youtube.com/watch?v=teste000027', NULL, NULL,
+$c${soc}
+[D]Cristo ressusci[G]tou, ale[A]luia!
+[D]Venceu a morte com a[G]mor, ale[A]lu[D]ia!
+{eoc}
+
+[D]O túmulo va[G]zio a anun[A]ciar:
+[Bm]a vida venceu, [G]podemos can[A]tar.$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000028', 'Sequência pascal (À vítima pascal)', 'Texto litúrgico', 'Tradicional',
+ '{Sequência}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:pascoa'),
+ NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/sequencia-pascal.pdf',
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/sequencia-pascal.pdf',
+ NULL, NULL, '[{"livro":"missal_romano","parte":"tempo:pascoa","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000029', 'Vinde, Espírito Santo (Sequência de Pentecostes)', 'Texto litúrgico', 'Ir. Clara Mendes',
+ '{Sequência}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:pentecostes'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[E]Espírito de Deus, en[A]viai dos céus
+[B7]um raio de [E]luz!
+[E]Vinde, Pai dos [A]pobres, dai aos cora[B7]ções
+[E]vossos sete [B7]dons.$c$,
+ 'E', '[]'),
+
+('a0000000-0000-4000-8000-000000000030', 'Subiu aos céus', 'Pe. Tiago Rocha', NULL,
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:ascensao'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[C]Homens da Gali[F]leia, por que fi[G]cais
+[C]olhando para o [F]céu? Ele vol[G]ta[C]rá!$c$,
+ 'C', '[]'),
+
+('a0000000-0000-4000-8000-000000000031', 'Fica conosco, Senhor (Emaús)', 'Ir. Clara Mendes', 'Frei Bento Lima',
+ '{Comunhão}', 'tempo_liturgico', 'Tempo Pascal', NULL, 3, 4,
+ NULL, NULL, NULL,
+$c${soc}
+[F#m]Fica conosco, Se[Bm]nhor,
+[E]que a tarde já vem [A]caindo;
+[D]ao partir o [Bm]pão
+[C#7]nossos olhos se [F#m]abriram.
+{eoc}$c$,
+ 'F#m', '[]'),
+
+('a0000000-0000-4000-8000-000000000032', 'Espírito, vem renovar', 'Comunidade São José', NULL,
+ '{Ofertório}', 'tempo_liturgico', 'Tempo Pascal', NULL, 6, 7,
+ NULL, NULL, NULL,
+$c$[Eb]Espírito, vem reno[Ab]var
+[Bb]a face da [Eb]terra,
+[Cm]o fogo do a[Ab]mor
+[Bb]vem nos incen[Eb]diar.$c$,
+ 'Eb', '[]'),
+
+-- ===== Tempo Comum =====
+('a0000000-0000-4000-8000-000000000033', 'O bom samaritano', 'Pe. Tiago Rocha', 'Pe. Tiago Rocha',
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:comum-15'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[G]Quem é o meu pró[C]ximo, Se[D]nhor?
+[G]Aquele que pa[C]rou no ca[D]minho
+[Em]e cuidou do ir[C]mão com a[D]mor.$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000034', 'Vigiai e orai', 'Frei Bento Lima', NULL,
+ '{Entrada}', 'tempo_liturgico', 'Tempo Comum', NULL, 32, 34,
+ NULL, NULL, NULL,
+$c$[Am]Vigiai e o[Dm]rai, pois não sa[E]beis
+[Am]nem o dia [Dm]nem a [E]ho[Am]ra.$c$,
+ 'Am', '[]'),
+
+('a0000000-0000-4000-8000-000000000035', 'Cristo Rei do Universo', 'Ir. Clara Mendes', 'Ir. Clara Mendes',
+ '{Entrada,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:cristo-rei'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000035',
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/cristo-rei.pdf',
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/cristo-rei.pdf',
+$c${soc}
+[D]Cristo Rei do uni[G]verso,
+[A]teu Reino não tem [D]fim!
+{eoc}
+
+[D]Reino de verdade e [G]vida,
+[A]de justiça e de [D]paz.$c$,
+ 'D', '[{"livro":"gradual_romano","parte":"tempo:cristo-rei","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000036', 'Semeador da Palavra', 'Comunidade São José', NULL,
+ '{Ofertório}', 'tempo_liturgico', 'Tempo Comum', NULL, 1, 17,
+ NULL, NULL, NULL,
+$c$[C]Saiu o semea[F]dor a semear,
+[G]a semente é a Pa[C]lavra do Se[G]nhor.$c$,
+ 'C', '[{"livro":"gradual_simples","parte":"gs:tempo-comum-1","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000037', 'Pão da vida, vinho da salvação', 'Pe. Tiago Rocha', 'Frei Bento Lima',
+ '{Comunhão,Pós-comunhão}', 'tempo_liturgico', 'Tempo Comum', NULL, 18, 21,
+ NULL, NULL, NULL,
+$c${soc}
+[E]Eu sou o pão da [A]vida,
+[B7]quem vem a mim não terá mais [E]fome.
+{eoc}
+
+[E]O maná no de[A]serto
+[B7]era sinal do pão do [E]céu.$c$,
+ 'E', '[]'),
+
+('a0000000-0000-4000-8000-000000000038', 'Corpo e Sangue do Senhor', 'Tradicional', 'Tradicional',
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:corpus'),
+ NULL, NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/corpo-e-sangue-2paginas.pdf',
+ NULL, NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000039', 'Trindade Santa', 'Ir. Clara Mendes', NULL,
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:trindade'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[A]Glória ao Pai, ao [D]Filho e ao Es[E]pírito,
+[A]Trindade Santa, [D]um só [E]Deus, a[A]mém.$c$,
+ 'A', '[]'),
+
+('a0000000-0000-4000-8000-000000000040', 'SALMO 23 — O SENHOR É MEU PASTOR', 'PE. TIAGO ROCHA', 'FREI BENTO LIMA',
+ '{Salmo}', 'tempo_liturgico', 'Tempo Comum', NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c${soc}
+[D]O SENHOR É O PAS[G]TOR QUE ME CON[A]DUZ,
+[D]NÃO ME FALTA COISA AL[G]GU[A]MA.
+{eoc}
+
+[D]EM VERDES PAS[G]TAGENS ME FAZ REPOU[A]SAR,
+[D]PARA AS ÁGUAS TRAN[G]QUILAS ME CON[A]DUZ.
+
+[D]AINDA QUE EU ANDE NO [G]VALE ESCU[A]RO,
+[D]NENHUM MAL TEME[G]REI, POIS ESTAIS CO[A]MIGO.$c$,
+ 'D', '[]'),
+
+-- ===== Para todas as missas (ordinário e outros) =====
+('a0000000-0000-4000-8000-000000000041', 'Santo (Missa da Comunidade)', 'Texto litúrgico', 'Frei Bento Lima',
+ '{Santo}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[G]Santo, Santo, [C]Santo,
+[D]Senhor Deus do uni[G]verso!
+[G]O céu e a terra pro[C]clamam a vossa [D]glória.
+[G]Hosana nas al[C]tu[D]ras!$c$,
+ 'G', '[{"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"2"}]'),
+
+('a0000000-0000-4000-8000-000000000042', 'Cordeiro de Deus (Missa da Comunidade)', 'Texto litúrgico', 'Frei Bento Lima',
+ '{Cordeiro}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[G]Cordeiro de Deus, que ti[C]rais o pecado do [D]mundo,
+[Em]tende pie[C]dade de [D]nós.
+[G]Cordeiro de Deus, que ti[C]rais o pecado do [D]mundo,
+[Em]dai-nos a [C][D]paz.$c$,
+ 'G', '[{"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"2"}]'),
+
+('a0000000-0000-4000-8000-000000000043', 'Senhor, tende piedade (Kyrie simples)', NULL, NULL,
+ '{Kyrie}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[Em]Senhor, tende pie[Am]dade de [B7]nós.
+[Em]Cristo, tende pie[Am]dade de [B7]nós.
+[Em]Senhor, tende pie[Am]dade de [Em]nós.$c$,
+ 'Em', '[]'),
+
+('a0000000-0000-4000-8000-000000000044', 'Kyrie eleison (gregoriano)', 'Tradicional', 'Gregoriano',
+ '{Kyrie}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/kyrie-gregoriano.pdf',
+ NULL, NULL, '[{"livro":"outro","parte":null,"nome_livro":"Kyriale","volume":null}]'),
+
+-- Sem tom no cadastro: o app deduz o tom provável pelos acordes.
+('a0000000-0000-4000-8000-000000000045', 'Confesso a Deus (sem tom no cadastro)', NULL, 'Comunidade São José',
+ '{"Ato Penitencial"}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[C]Confesso a Deus todo-pode[F]roso
+[G]e a vós, irmãos e [C]irmãs,
+[Am]que pequei muitas [F]vezes
+[G]por pensamentos e pa[C]lavras.$c$,
+ NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000046', 'Recebe, ó Pai, nossas ofertas', 'Ir. Clara Mendes', NULL,
+ '{Ofertório}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[A]Recebe, ó Pai, o [D]pão e o vinho,
+[E]fruto da terra e do tra[A]balho,
+[A]nossa vida, nossos [D]sonhos,
+[E]tudo é teu, Se[A]nhor.$c$,
+ 'A', '[]'),
+
+('a0000000-0000-4000-8000-000000000047', 'Eu sou o pão vivo', 'Pe. Tiago Rocha', 'Pe. Tiago Rocha',
+ '{Comunhão}', 'todas', NULL, NULL, NULL, NULL,
+ 'https://www.youtube.com/watch?v=teste000047', NULL, NULL,
+$c${soc}
+[D]Eu sou o pão [G]vivo descido do [A]céu,
+[D]quem come deste [G]pão vive[A]rá para [D]sempre.
+{eoc}
+
+[D]Na última [G]ceia Jesus nos dei[A]xou
+[D]seu corpo e seu [G]sangue em [A]sinal de a[D]mor.$c$,
+ 'D', '[]'),
+
+-- Mesmo título de outra música (autor diferente): só a cifra em PDF, tamanho Carta.
+('a0000000-0000-4000-8000-000000000055', 'Eu sou o pão vivo', 'Ir. Clara Mendes', 'Frei Bento Lima',
+ '{Comunhão}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/eu-sou-o-pao-vivo-carta.pdf', NULL,
+ NULL, NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000048', 'Obrigado, Senhor', 'Comunidade São José', NULL,
+ '{Pós-comunhão}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[C]Obrigado, Se[Am]nhor, pelo [F]pão da [G]vida,
+[C]obrigado, Se[Am]nhor, por [F]tua [G]paz.$c$,
+ 'C', '[]'),
+
+('a0000000-0000-4000-8000-000000000049', 'Ide pelo mundo', 'Frei Bento Lima', 'Frei Bento Lima',
+ '{Final}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c${soc}
+[G]Ide pelo mundo, anun[C]ciai
+[D]a Boa-Nova a toda cria[G]tura!
+{eoc}$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000050', 'Mãe querida', 'Ir. Clara Mendes', NULL,
+ '{p:b0000000-0000-4000-8000-000000000001,Final}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[F]Mãe querida, teu a[Bb]mor
+[C]é reflexo do a[F]mor de Deus.$c$,
+ 'F', '[]'),
+
+('a0000000-0000-4000-8000-000000000051', 'Coroai a Rainha', 'Tradicional', 'Tradicional',
+ '{p:b0000000-0000-4000-8000-000000000002,p:b0000000-0000-4000-8000-000000000001,Final}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, 'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/coroai-a-rainha.pdf',
+$c$[D]Coroai a Rainha do [G]céu,
+[A]com flores e cantos de a[D]mor.$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000052', 'Bendito seja Deus pelo dízimo', 'Comunidade São José', NULL,
+ '{p:b0000000-0000-4000-8000-000000000008,Ofertório}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[G]Bendito seja [C]Deus que nos dá o [D]pão,
+[G]partilhamos com a[C]mor o que vem de [D]suas [G]mãos.$c$,
+ 'G', '[]'),
+
+-- Nada para imprimir nem ouvir.
+('a0000000-0000-4000-8000-000000000053', 'Salmo responsorial (sem cifra, sem partitura, sem link)', NULL, NULL,
+ '{Salmo}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL, NULL, NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000054', 'Glória (só YouTube)', NULL, 'Ministério Vem',
+ '{Glória}', 'todas', NULL, NULL, NULL, NULL,
+ 'https://www.youtube.com/watch?v=teste000054', NULL, NULL, NULL, NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000056',
+ 'Canto de entrada para as celebrações da comunidade quando a missa é presidida pelo bispo diocesano em visita pastoral',
+ 'Maria Aparecida dos Santos Oliveira de Albuquerque e Silva', 'Coral Diocesano Nossa Senhora da Conceição Aparecida',
+ '{Entrada}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[C]Bem-vindo, pastor, à nossa [G]casa,
+[Am]a Igreja reu[F]nida te sa[G]úda.$c$,
+ 'C', '[]'),
+
+-- Cifra longa: no PDF, a letra diminui (12pt → 9pt) para caber numa página.
+('a0000000-0000-4000-8000-000000000057', 'Ladainha de todos os santos (cifra longa)', 'Texto litúrgico', 'Tradicional',
+ '{Entrada,Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:11-01'),
+ NULL, NULL, NULL, NULL, NULL,
+$c${soc}
+[E]Santos e santas de [A]Deus,
+[B7]rogai por [E]nós!
+{eoc}
+
+[E]Santa Maria, Mãe de [A]Deus, [B7]rogai por [E]nós.
+[E]São Miguel e todos os [A]anjos, [B7]rogai por [E]nós.
+[E]São José, esposo de Ma[A]ria, [B7]rogai por [E]nós.
+[E]São João Batista, pre[A]cursor, [B7]rogai por [E]nós.
+
+[E]São Pedro e São [A]Paulo, [B7]rogai por [E]nós.
+[E]Santo André, após[A]tolo, [B7]rogai por [E]nós.
+[E]São João evange[A]lista, [B7]rogai por [E]nós.
+[E]Santa Maria Mada[A]lena, [B7]rogai por [E]nós.
+
+[E]Santo Estêvão, primeiro [A]mártir, [B7]rogai por [E]nós.
+[E]Santo Inácio de Antio[A]quia, [B7]rogai por [E]nós.
+[E]São Lourenço, diá[A]cono, [B7]rogai por [E]nós.
+[E]Santas Perpétua e Feli[A]cidade, [B7]rogai por [E]nós.
+
+[E]Santa Inês, virgem e [A]mártir, [B7]rogai por [E]nós.
+[E]São Gregório, papa e dou[A]tor, [B7]rogai por [E]nós.
+[E]Santo Agostinho, bis[A]po, [B7]rogai por [E]nós.
+[E]Santo Atanásio, doutor da [A]fé, [B7]rogai por [E]nós.
+
+[E]São Basílio Magno, [A]bispo, [B7]rogai por [E]nós.
+[E]São Martinho de [A]Tours, [B7]rogai por [E]nós.
+[E]São Bento, abade e [A]pai, [B7]rogai por [E]nós.
+[E]São Francisco e São Do[A]mingos, [B7]rogai por [E]nós.
+
+[E]São Francisco Xa[A]vier, [B7]rogai por [E]nós.
+[E]São João Maria Vi[A]anney, [B7]rogai por [E]nós.
+[E]Santa Catarina de [A]Sena, [B7]rogai por [E]nós.
+[E]Santa Teresa de [A]Jesus, [B7]rogai por [E]nós.
+
+[E]Santa Rosa de [A]Lima, [B7]rogai por [E]nós.
+[E]Santa Teresinha do Menino Je[A]sus, [B7]rogai por [E]nós.
+[E]Santa Dulce dos [A]Pobres, [B7]rogai por [E]nós.
+[E]Todos os santos e santas de [A]Deus, [B7]rogai por [E]nós.$c$,
+ 'E', '[]'),
+
+-- O PDF desta música não existe no Storage: o PDF unificado tem que avisar do erro.
+('a0000000-0000-4000-8000-000000000058', '(teste) PDF que sumiu do Storage', NULL, NULL,
+ '{Comunhão}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/arquivo-que-nao-existe.pdf', NULL,
+ NULL, NULL, '[]'),
+
+-- ===== Comuns, sacramentos e missa criada à mão =====
+('a0000000-0000-4000-8000-000000000060', 'Testemunhas do Cordeiro', 'Pe. Tiago Rocha', NULL,
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'comum:martires'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[Am]Lavaram suas [Dm]vestes no sangue do Cor[E]deiro,
+[Am]testemunhas fi[Dm]éis do [E]Senhor Je[Am]sus.$c$,
+ 'Am', '[]'),
+
+('a0000000-0000-4000-8000-000000000061', 'Ave, cheia de graça', 'Ir. Clara Mendes', 'Ir. Clara Mendes',
+ '{Comunhão,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'comum:maria'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[G]Ave, cheia de [C]graça,
+[D]o Senhor é con[G]tigo.$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000062', 'O amor é paciente', 'Comunidade São José', 'Frei Bento Lima',
+ '{Comunhão}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'sacramento:casamento'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000062', NULL, NULL,
+$c${soc}
+[D]O amor é paci[A]ente, o amor é bon[Bm]doso,
+[G]o amor tudo es[A]pera, tudo su[D]porta.
+{eoc}$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000063', 'Água que lava, Espírito que renova', 'Ir. Clara Mendes', NULL,
+ '{p:b0000000-0000-4000-8000-000000000005,Comunhão}', 'data_especifica', NULL,
+ (SELECT id FROM missas WHERE chave = 'sacramento:batizado'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[C]Água que lava, Es[F]pírito que reno[G]va,
+[C]nasce um filho de [F]Deus [G]hoje a[C]qui.$c$,
+ 'C', '[]'),
+
+('a0000000-0000-4000-8000-000000000064', 'Eu sou a ressurreição e a vida', 'Texto litúrgico', 'Pe. Tiago Rocha',
+ '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'sacramento:exequias'),
+ NULL, NULL, NULL, NULL, NULL,
+$c$[Dm]Eu sou a ressurrei[Gm]ção e a vida,
+[A]quem crê em mim, ainda que [Dm]morra, vive[A]rá.$c$,
+ 'Dm', '[]'),
+
+('a0000000-0000-4000-8000-000000000065', 'Hino da Padroeira', 'Comunidade São José', 'Comunidade São José',
+ '{Entrada,Final}', 'data_especifica', NULL, 'e0000000-0000-4000-8000-000000000001',
+ NULL, NULL, NULL, NULL, NULL,
+$c$[G]Salve, ó Padroeira [C]desta comuni[D]dade,
+[G]guarda o teu [C]povo na [D]fé e na unida[G]de.$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000066', 'Senhora Aparecida, rainha do Brasil', 'Frei Bento Lima', NULL,
+ '{Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:10-12'),
+ NULL, NULL, 'https://www.youtube.com/watch?v=teste000066', NULL, NULL,
+$c$[G]Senhora Apare[C]cida, mãe do povo bra[D]sileiro,
+[G]nas águas do Pa[C]raíba [D]te encon[G]traram.$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000067', 'Cantai ao Senhor (Santa Cecília)', 'Pe. Tiago Rocha', NULL,
+ '{Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:11-22'),
+ NULL, NULL, NULL,
+ 'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/santa-cecilia.pdf', NULL, NULL, NULL, '[]'),
+
+-- Antífona do Antifonário, indicada numa semana só.
+('a0000000-0000-4000-8000-000000000069', 'Antífona de comunhão (1ª semana do Advento)', 'Texto litúrgico', NULL,
+ '{Comunhão}', 'tempo_liturgico', 'Advento', NULL, 1, 1,
+ NULL, NULL, NULL,
+$c$[D]O Senhor dará a sua bên[G]ção
+[A]e a nossa terra dará o seu [D]fruto.$c$,
+ 'D', '[{"livro":"antifonario_missal","parte":null,"nome_livro":null,"volume":null}]'),
+
+-- Acordes com baixo, sétimas, nonas, meio-diminuto e diminuto (para a transposição e o desenho).
+('a0000000-0000-4000-8000-000000000070', 'Caminho de luz (acordes difíceis)', 'Comunidade São José', 'Comunidade São José',
+ '{Pós-comunhão}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[C7M]Caminho de [G/B]luz, [Am7]vida em ple[D7/F#]nitude,
+[F7M]tua Pa[E7(9)]lavra me [Am]guia.
+[F#m7(b5)]Quando a noite che[B7]gar,
+[Em]tu és a [A7]paz,
+[Dm7]tu és o [G7(13)]pão que sa[C7M]cia.
+[Bº]Fica, Se[C]nhor, [Dsus4]fica co[D]nosco.$c$,
+ 'C', '[]'),
+
+-- Cadastro do app antigo: só a coluna obsoleta `momento`; o trigger copia "Ação de Graças" como
+-- "Pós-comunhão" em `momentos`.
+('a0000000-0000-4000-8000-000000000059', 'Graças te damos (cadastro antigo)', 'Frei Bento Lima', NULL,
+ '{}', 'todas', NULL, NULL, NULL, NULL,
+ NULL, NULL, NULL,
+$c$[A]Graças te damos, Se[D]nhor,
+[E]por teu amor sem me[A]dida.$c$,
+ 'A', '[]');
+
+-- O cadastro antigo (música 59) grava o enum; o trigger preenche `momentos`.
+UPDATE musicas SET momento = 'Ação de Graças', momentos = '{}'
+ WHERE id = 'a0000000-0000-4000-8000-000000000059';
+
+-- --------------------------------------------------------------------------------------------
+-- Repertórios salvos
+-- --------------------------------------------------------------------------------------------
+INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, created_at) VALUES
+  ('c0000000-0000-4000-8000-000000000001', '1º Domingo do Advento — completo',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-1'), 'cifra', 'dominical', now() - interval '20 days'),
+  ('c0000000-0000-4000-8000-000000000002', '3º Domingo do Advento — Gaudete (com Glória)',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-3'), 'cifra', 'dominical', now() - interval '12 days'),
+  ('c0000000-0000-4000-8000-000000000003', '3º Domingo do Advento — missa das crianças',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-3'), 'partitura', 'livre', now() - interval '11 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'Santo André (dia de semana)',
+   (SELECT id FROM missas WHERE chave = 'santo:11-30'), 'cifra', 'ferial', now() - interval '3 days'),
+  ('c0000000-0000-4000-8000-000000000005', 'Imaculada Conceição — partituras',
+   (SELECT id FROM missas WHERE chave = 'santo:12-08'), 'partitura', 'dominical', now() - interval '1 day'),
+  ('c0000000-0000-4000-8000-000000000006', 'Casamento — Ana e Pedro',
+   (SELECT id FROM missas WHERE chave = 'sacramento:casamento'), 'cifra', 'livre', now() - interval '40 days'),
+  ('c0000000-0000-4000-8000-000000000007', '3º Domingo da Quaresma (com avisos)',
+   (SELECT id FROM missas WHERE chave = 'tempo:quaresma-3'), 'cifra', 'dominical', now() - interval '250 days'),
+  ('c0000000-0000-4000-8000-000000000008', 'Repertório do app antigo (sem tipo, momento e posição)',
+   (SELECT id FROM missas WHERE chave = 'tempo:comum-15'), 'cifra', NULL, now() - interval '400 days'),
+  ('c0000000-0000-4000-8000-000000000009', 'Cristo Rei — vazio',
+   (SELECT id FROM missas WHERE chave = 'tempo:cristo-rei'), 'cifra', 'dominical', now() - interval '9 days'),
+  ('c0000000-0000-4000-8000-000000000010', 'Domingo de Páscoa (com Sequência)',
+   (SELECT id FROM missas WHERE chave = 'tempo:pascoa'), 'cifra', 'dominical', now() - interval '230 days'),
+  ('c0000000-0000-4000-8000-000000000011', 'Festa da Padroeira',
+   'e0000000-0000-4000-8000-000000000001', 'cifra', 'livre', now() - interval '60 days');
+
+INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo_exportacao, tom) VALUES
+  -- 1º Domingo do Advento: todos os momentos, dois cantos na comunhão, momento da paróquia,
+  -- tom trocado, música só com YouTube e sem nada para imprimir, partitura no final.
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001',  1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000006',  2, 'Acendimento da coroa do Advento', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000007',  3, 'Ato Penitencial', 'cifra', 'Em'),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000043',  4, 'Kyrie', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000053',  5, 'Salmo', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021',  6, 'Aclamação', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000008',  7, 'Ofertório', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000041',  8, 'Santo', 'cifra', 'A'),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000042',  9, 'Cordeiro', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000047', 10, 'Comunhão', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000069', 11, 'Comunhão', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 12, 'Final', 'partitura', NULL),
+  -- Gaudete: Glória num domingo do Advento (aviso) e a mesma música na entrada e no final.
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000003', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000045', 2, 'Ato Penitencial', 'cifra', 'D'),
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000012', 3, 'Glória', 'cifra', 'C'),
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000046', 4, 'Ofertório', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000003', 5, 'Final', 'cifra', 'G'),
+  -- Missa das crianças: livre, em partitura (as músicas sem partitura ficam de fora do PDF).
+  ('c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000005', 1, 'Entrada', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000044', 2, 'Kyrie', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000051', 3, 'Coroação de Nossa Senhora', 'partitura', NULL),
+  -- Santo André, ferial.
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000010', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000019', 2, 'Ato Penitencial', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000047', 3, 'Comunhão', 'cifra', 'C'),
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000010', 4, 'Final', 'cifra', 'G'),
+  -- Imaculada: partituras e uma cifra em PDF.
+  ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000009', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000044', 2, 'Kyrie', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000061', 3, 'Comunhão', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000051', 4, 'Final', 'partitura', NULL),
+  -- Casamento: momentos inventados por quem montou.
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000062', 1, 'Entrada da noiva', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000046', 2, 'Ofertório', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000070', 3, 'Assinatura do livro', 'cifra', 'D'),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000049', 4, 'Saída dos noivos', 'cifra', NULL),
+  -- Quaresma: Glória (aviso) e Aleluia na aclamação (aviso).
+  ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000018', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000054', 2, 'Glória', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000021', 3, 'Aclamação', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000022', 4, 'Comunhão', 'cifra', 'G'),
+  -- App antigo: sem momento, posição e tom.
+  ('c0000000-0000-4000-8000-000000000008', 'a0000000-0000-4000-8000-000000000033', NULL, NULL, 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000008', 'a0000000-0000-4000-8000-000000000036', NULL, NULL, 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000008', 'a0000000-0000-4000-8000-000000000041', NULL, NULL, 'cifra', NULL),
+  -- Páscoa: Sequência (cifra e partitura em PDF) e o PDF que sumiu.
+  ('c0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000027', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000012', 2, 'Glória', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000028', 3, 'Sequência', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000021', 4, 'Aclamação', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000058', 5, 'Comunhão', 'cifra', NULL),
+  -- Padroeira (missa criada à mão).
+  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000057', 2, 'Comunhão', 'cifra', 'D'),
+  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000050', 3, 'Homenagem às mães', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 4, 'Final', 'cifra', NULL);

@@ -59,13 +59,16 @@ function comMarcas(texto: string, { comeco = true, fim = true } = {}): ReactNode
 export function Cifra({
   musica,
   modo = "cifra",
+  rotulos = true,
   className,
 }: {
   musica: Song;
   modo?: "cifra" | "letra";
+  /** Os rótulos das seções ("REFRÃO"); a prévia da letra os deixa de fora (cada linha conta). */
+  rotulos?: boolean;
   className?: string;
 }) {
-  const linhas = linhasDaCifra(musica, modo);
+  const linhas = linhasDaCifra(musica, modo).filter((l) => rotulos || l.tipo !== "rotulo");
   return (
     <div className={cn("text-base leading-snug", className)}>
       {linhas.map((linha, i) => {

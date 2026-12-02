@@ -12,6 +12,7 @@ import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TELA, useMidia } from "@/components/use-midia";
 import { BarraDaMontagem } from "@/components/montagem/barra";
 import { CartaoDaCelebracao, EscolhaAMissa } from "@/components/montagem/celebracao";
+import { useConfirmar } from "@/components/confirmacao";
 import { IncluirMomento } from "@/components/montagem/incluir-momento";
 import {
   AvisosDoMomento,
@@ -34,6 +35,7 @@ import {
 import {
   aplicarTipo,
   avisosDoRepertorio,
+  continuarNumeracao,
   mover,
   tipoSugerido,
   type ItemDoRepertorio,
@@ -48,14 +50,61 @@ type Missa = MissaDoCadastro;
 /** Marca, no `history.state`, a entrada que o passo "Revisar e gerar" pôs na história. */
 const NA_REVISAO = "revisarRepertorio";
 
+/**
+ * A montagem fica guardada na sessão (a aba ou o app aberto): abrir a cifra, ver uma música ou ir a outra
+ * aba e voltar não a perde, nem recarregar a página.
+ */
+const CHAVE_DA_MONTAGEM = "repertorio-montagem";
+type MontagemGuardada = {
+  missaId: string;
+  tempo: string;
+  tipo: TipoDeMissa;
+  itens: ItemDoRepertorio[];
+  /** O momento aberto; "auto" = o primeiro (undefined não vai para o JSON). */
+  aberto: string | null;
+  comTempo: string[];
+  formato: Formato;
+  tipoPorMusica: Record<string, Formato>;
+  tomPorMusica: Record<string, string>;
+  rolagem: number;
+};
+
+function lerMontagem(): MontagemGuardada | null {
+  try {
+    const valor = sessionStorage.getItem(CHAVE_DA_MONTAGEM);
+    const m = valor ? (JSON.parse(valor) as MontagemGuardada) : null;
+    return m && typeof m.missaId === "string" && Array.isArray(m.itens) ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarMontagem(m: MontagemGuardada) {
+  try {
+    sessionStorage.setItem(CHAVE_DA_MONTAGEM, JSON.stringify(m));
+  } catch {
+    // Sem armazenamento: a montagem só não volta depois de sair da tela.
+  }
+}
+
+function esquecerMontagem() {
+  try {
+    sessionStorage.removeItem(CHAVE_DA_MONTAGEM);
+  } catch {
+    // Sem armazenamento: não havia nada guardado.
+  }
+}
 
 /**
  * Montar o repertório (o fluxo central): a missa (no cartão da celebração), os cantos de cada momento e,
  * no passo seguinte, "Revisar e gerar". A barra de baixo mostra sempre quantos cantos já foram escolhidos.
+ * A montagem fica guardada na sessão (`CHAVE_DA_MONTAGEM`): a cifra abre no próprio app e o "voltar" a
+ * encontra como estava.
  */
 export default function Home() {
   const supabase = createSupabaseBrowser();
   const { daParoquia } = useMomentosDaParoquia();
+  const confirmar = useConfirmar();
   // Computador: a montagem em duas colunas (os momentos à esquerda, os cantos do momento à direita).
   const telaGrande = useMidia(TELA.lg);
   const [missas, setMissas] = useState<Missa[]>([]);
@@ -80,10 +129,14 @@ export default function Home() {
   const [etapa, setEtapa] = useState<"montar" | "revisar">("montar");
   const rolagemDaMontagem = useRef<number | null>(null);
   const rolarAteOAberto = useRef(false);
+  // A montagem guardada só é regravada depois de trazida de volta (senão a vazia do início a apagava).
+  const [restaurada, setRestaurada] = useState(false);
+  const rolagem = useRef(0);
+  const rolagemARestaurar = useRef<number | null>(null);
 
   useSemAbas(etapa === "revisar");
 
-  /* carrega missas e músicas */
+  /* carrega missas e músicas; depois, traz de volta a montagem guardada */
   useEffect(() => {
     Promise.all([
       supabase.from("missas").select(COLUNAS_MISSA).order("ordem", { ascending: true }),
@@ -98,11 +151,81 @@ export default function Home() {
         setMensagem({ tipo: "erro", texto: `Erro ao carregar músicas: ${rMusicas.error.message}` });
         return;
       }
-      setMissas((rMissas.data ?? []) as Missa[]);
+      const listaDeMissas = (rMissas.data ?? []) as Missa[];
+      setMissas(listaDeMissas);
       setTodasMusicas((rMusicas.data ?? []) as Musica[]);
+      const g = lerMontagem();
+      if (g && listaDeMissas.some((m) => m.id === g.missaId)) {
+        continuarNumeracao(g.itens);
+        setMissaId(g.missaId);
+        setTempoSelecionado(g.tempo ?? "");
+        setTipoMissa(g.tipo);
+        setItens(g.itens);
+        setItemAberto(g.aberto === "auto" ? undefined : g.aberto);
+        setComTempo(new Set(g.comTempo ?? []));
+        setTipoExportacao(g.formato ?? "cifra");
+        setTipoPorMusica(g.tipoPorMusica ?? {});
+        setTomPorMusica(g.tomPorMusica ?? {});
+        rolagemARestaurar.current = g.rolagem ?? 0;
+      }
+      setRestaurada(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* guarda a montagem a cada mudança (e onde a lista estava) */
+  const guardar = useCallback(() => {
+    // Sem missa (antes de escolher ou depois de "Começar de novo"), não há montagem para trazer de volta.
+    if (!missaId) {
+      esquecerMontagem();
+      return;
+    }
+    guardarMontagem({
+      missaId,
+      tempo: tempoSelecionado,
+      tipo: tipoMissa,
+      itens,
+      aberto: itemAberto === undefined ? "auto" : itemAberto,
+      comTempo: [...comTempo],
+      formato: tipoExportacao,
+      tipoPorMusica,
+      tomPorMusica,
+      rolagem: rolagem.current,
+    });
+  }, [missaId, tempoSelecionado, tipoMissa, itens, itemAberto, comTempo, tipoExportacao, tipoPorMusica, tomPorMusica]);
+
+  useEffect(() => {
+    if (restaurada) guardar();
+  }, [restaurada, guardar]);
+
+  /* a rolagem da lista (só na montagem; na revisão a página volta ao topo): guardada ao sair da tela */
+  const guardarAoSair = useRef(guardar);
+  useEffect(() => {
+    guardarAoSair.current = guardar;
+  }, [guardar]);
+  useEffect(() => {
+    if (etapa !== "montar" || !restaurada) return;
+    const aoRolar = () => {
+      rolagem.current = window.scrollY;
+    };
+    const aoSair = () => guardarAoSair.current();
+    window.addEventListener("scroll", aoRolar, { passive: true });
+    window.addEventListener("pagehide", aoSair);
+    return () => {
+      window.removeEventListener("scroll", aoRolar);
+      window.removeEventListener("pagehide", aoSair);
+      aoSair();
+    };
+  }, [etapa, restaurada]);
+
+  /* de volta à tela: a lista onde estava (depois que os momentos aparecem) */
+  useEffect(() => {
+    if (!restaurada || rolagemARestaurar.current === null) return;
+    const y = rolagemARestaurar.current;
+    rolagemARestaurar.current = null;
+    rolagem.current = y;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }, [restaurada]);
 
   /* ---------- a missa e o tipo ---------- */
   /* Na janela das missas, o tempo (a ficha) vem junto: Santo André no Advento traz as do Advento. */
@@ -122,6 +245,29 @@ export default function Home() {
     const tipo = tipoSugerido(missa);
     setTipoMissa(tipo);
     setItens(aplicarTipo(tipo, missa));
+  }
+
+  /* "Começar de novo" (no ⋮ do cartão da celebração): de volta a "Qual é a missa?", como ao abrir o app
+     pela primeira vez. A montagem guardada sai junto (o `guardar`, sem missa, a esquece). */
+  async function comecarDeNovo() {
+    const ok = await confirmar({
+      titulo: "Começar de novo?",
+      texto: "A montagem atual será descartada.",
+      acao: "Começar de novo",
+      perigo: true,
+    });
+    if (!ok) return;
+    setMissaId("");
+    setTempoSelecionado("");
+    setTipoMissa("dominical");
+    setItens([]);
+    setItemAberto(undefined);
+    setComTempo(new Set());
+    setTipoExportacao("cifra");
+    setTipoPorMusica({});
+    setTomPorMusica({});
+    rolagem.current = 0;
+    window.scrollTo(0, 0);
   }
 
   const fecharEscolha = useCallback(() => setEscolhendoMissa(false), []);
@@ -297,7 +443,10 @@ export default function Home() {
 
   useEffect(() => {
     if (etapa !== "revisar") return;
-    const aoVoltar = () => setEtapa("montar");
+    // Só quando o "voltar" sai da revisão (não ao fechar uma janela aberta por cima dela).
+    const aoVoltar = () => {
+      if (!history.state?.[NA_REVISAO]) setEtapa("montar");
+    };
     window.addEventListener("popstate", aoVoltar);
     return () => window.removeEventListener("popstate", aoVoltar);
   }, [etapa]);
@@ -347,6 +496,7 @@ export default function Home() {
       semTempo={Boolean(contexto && !contexto.tempo)}
       aoTrocarTipo={trocarTipo}
       aoTrocarMissa={() => setEscolhendoMissa(true)}
+      aoComecarDeNovo={comecarDeNovo}
     />
   );
   const incluir = (

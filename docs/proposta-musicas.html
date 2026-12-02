@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Músicas: achar, ver e editar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#C78824, #E3AA4C);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --erro: light-dark(#B42318, #F08A7E);
+  --erro-suave: light-dark(#FDECEA, #3A1714);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  --roxo: light-dark(#6E3FA3, #A983DD);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1180px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.controles { display: flex; flex-wrap: wrap; gap: 10px; }
+.seg-doc { display: inline-flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+.seg-doc .rot { padding: 7px 10px; font: 600 12px var(--sans); color: var(--tinta-2); background: var(--superficie-2); border-right: 1px solid var(--linha); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 780px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 18px/1.3 var(--serif); margin: 28px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 800px; }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+.cartao-doc code { font-size: .8em; }
+
+.tabela-rolagem { overflow-x: auto; margin-top: 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+th { font-weight: 600; background: var(--superficie-2); font-size: 13px; color: var(--tinta-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 800px; }
+.nota b { color: var(--dourado-texto); }
+.prosecontra { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+.prosecontra ul { margin: 6px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+.prosecontra li { margin-bottom: 6px; }
+.prosecontra li b { color: var(--tinta); }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 36px 30px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 318px; max-width: 100%; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dourado); }
+figcaption { font-size: 14px; line-height: 1.5; color: var(--tinta-2); margin-top: 14px; }
+figcaption b { color: var(--tinta); font-weight: 600; }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+
+/* ───────────── O celular ───────────── */
+.fone {
+  width: 318px; max-width: 100%; height: 640px;
+  border: 9px solid var(--bezel); border-radius: 42px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 12.5px/1.4 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 32px -12px rgb(0 0 0 / .25);
+}
+.fone.alto { height: 960px; } /* a revisão: a tela da música inteira, sem rolar */
+.fone button { font: inherit; color: inherit; cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.i.p { width: 13px; height: 13px; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 22px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 22px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo .tit { flex: 1; min-width: 0; }
+.f-topo h4 { font: 600 16px/1.2 var(--serif); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-topo small { display: block; color: var(--tinta-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ico-btn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: none; color: var(--tinta-2) !important; flex-shrink: 0; }
+.ico-btn:hover { background: var(--superficie-2); }
+.f-tela { flex: 1; overflow-y: auto; padding: 12px; position: relative; scrollbar-width: none; }
+.f-tela::-webkit-scrollbar { display: none; }
+.f-abas { display: flex; background: var(--superficie); border-top: 1px solid var(--linha); padding: 6px 2px 14px; flex-shrink: 0; }
+.f-aba { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--tinta-2) !important; background: none; border: 0; padding: 0; }
+.f-aba .pilula { display: grid; place-items: center; width: 50px; height: 26px; border-radius: 13px; }
+.f-aba.ativa { color: var(--tinta) !important; font-weight: 600; }
+.f-aba.ativa .pilula { background: var(--primaria-suave); color: var(--primaria); }
+.f-barra { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.f-barra .resumo { flex: 1; min-width: 0; }
+.f-barra .resumo b { display: block; font-size: 13px; }
+.f-barra .resumo small { color: var(--tinta-2); font-size: 11px; }
+.f-barra.fim { padding-bottom: 18px; }
+.f-toast { position: absolute; left: 12px; right: 12px; bottom: 84px; background: var(--tinta); color: var(--papel); border-radius: 10px; padding: 9px 12px; font-size: 11.5px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 30; }
+.f-toast.visivel { opacity: 1; transform: none; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 11px; font: 600 12.5px var(--sans) !important; border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta) !important; }
+.btn-fant { background: none; color: var(--tinta-2) !important; }
+.btn-p { height: 30px; padding: 0 10px; border-radius: 9px; font-size: 11.5px !important; }
+.btn-larga { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--linha); background: var(--superficie); font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--tinta-2); }
+.chip.marcado { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
+.chip.tracejado { border-style: dashed; background: none; }
+.selo { display: inline-flex; border-radius: 999px; background: var(--dourado-suave); color: var(--dourado-texto); font-size: 10px; font-weight: 600; padding: 1px 7px; margin-top: 4px; }
+
+.seg { display: flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); margin-bottom: 10px; }
+.seg span { flex: 1; text-align: center; padding: 6px 0; font-size: 11.5px; font-weight: 500; color: var(--tinta-2); }
+.seg span + span { border-left: 1px solid var(--linha); }
+.seg span.ativo { background: var(--primaria); color: var(--primaria-texto); }
+.busca { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie); color: var(--tinta-2); }
+.filtros { display: flex; gap: 6px; margin: 8px 0 10px; overflow: hidden; }
+
+/* Lista */
+.lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; }
+.lista li + li { border-top: 1px solid var(--linha); }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 9px 10px 9px 12px; }
+.item:hover { background: var(--superficie-2); }
+.item .txt { flex: 1; min-width: 0; }
+.item b { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .aut { display: block; font-size: 11px; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .onde { display: block; font-size: 10.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .tem { color: var(--dourado-texto); font-weight: 500; }
+
+/* A música */
+.m-cab h3 { font: 600 19px/1.25 var(--serif); margin: 2px 0 4px; }
+.m-cab p { margin: 0; color: var(--tinta-2); font-size: 11.5px; }
+/* Os botões da música: duas colunas, o ícone ao lado do texto (como está no app) */
+.m-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.m-acao { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); text-align: left; }
+.m-acao .m-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primaria-suave); color: var(--primaria); flex-shrink: 0; }
+.m-acao b { display: block; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.m-acao small { display: block; font-size: 10.5px; color: var(--tinta-2); }
+.m-acao.pri { background: var(--primaria); color: var(--primaria-texto) !important; border-color: var(--primaria); }
+.m-acao.pri .m-ic { background: color-mix(in srgb, var(--primaria-texto) 16%, transparent); color: inherit; }
+.m-acao.pri small { color: inherit; opacity: .8; }
+/* 1 · o começo da letra */
+.letra { display: block; width: 100%; text-align: left; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.letra .tit-bloco { display: block; font: 600 12.5px var(--serif); margin-bottom: 6px; }
+.letra-txt { display: block; max-height: 98px; overflow: hidden; font: 12.5px/1.5 var(--serif); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.estrofe-l { display: block; position: relative; padding-left: 18px; margin-bottom: 6px; }
+.estrofe-l i { position: absolute; left: 0; top: 1px; font: 700 10.5px var(--sans); font-style: normal; color: var(--tinta-2); }
+.estrofe-l span { display: block; }
+.letra-mais { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; color: var(--primaria); font-weight: 600; font-size: 11.5px; }
+/* 2 · o quadro do cadastro, como os outros */
+.bloco-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bloco dd.apagado { color: var(--tinta-2); font-style: italic; }
+.botao-largo { width: 100%; margin-top: 10px; height: 38px; }
+.hist-texto { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--tinta-2); }
+/* O rótulo pequeno em cima e o valor embaixo, com a largura toda (no celular, a coluna dos rótulos espremia) */
+.bloco dl.empilhado { display: block; }
+.bloco dl.empilhado dt { font-size: 10.5px; color: var(--tinta-2); margin-top: 9px; }
+.bloco dl.empilhado dt:first-child { margin-top: 0; }
+.bloco dl.empilhado dd { margin: 2px 0 0; }
+/* 4 · etiquetas e a cor litúrgica */
+.etiquetas { display: flex; flex-wrap: wrap; gap: 4px; }
+.etiqueta { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: var(--superficie-2); border: 1px solid var(--linha); font-size: 11px; font-weight: 500; }
+.ponto-cor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+ol.numerada { margin: 6px 0 0; padding-left: 20px; }
+ol.numerada li { margin-bottom: 6px; }
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.bloco h5 { font: 600 12.5px var(--serif); margin: 0 0 6px; }
+.bloco dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11.5px; }
+.bloco dt { color: var(--tinta-2); }
+.bloco dd { margin: 0; }
+.bloco ul { margin: 0; padding-left: 16px; font-size: 11.5px; }
+.rodape-hist { font-size: 10.5px; color: var(--tinta-2); line-height: 1.5; margin: 10px 2px 4px; }
+.link { border: 0; background: none; padding: 0; color: var(--primaria) !important; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; vertical-align: bottom; }
+.link:hover { text-decoration: underline; }
+.vazio { text-align: center; color: var(--tinta-2); padding: 40px 18px; font-size: 12px; }
+
+/* Cifra */
+.c-cab h3 { font: 600 17px/1.25 var(--serif); margin: 0 0 2px; }
+.c-cab p { margin: 0 0 8px; color: var(--tinta-2); font-size: 11px; }
+.cifra { font-family: var(--mono); line-height: 1.35; }
+.cifra .estrofe { margin-bottom: 12px; position: relative; padding-left: 16px; }
+.cifra .marca { position: absolute; left: 0; top: 14px; font-family: var(--sans); font-weight: 700; font-size: .9em; }
+.cifra .ac { color: var(--dourado-texto); font-weight: 600; white-space: pre; display: block; }
+.cifra .le { white-space: pre; display: block; }
+.cifra.so-letra .ac { display: none; }
+.ferramentas { gap: 6px; padding-bottom: 18px; }
+.ferr { display: inline-flex; align-items: center; height: 32px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie); overflow: hidden; font-size: 11.5px; }
+.ferr button { border: 0; background: none; height: 100%; padding: 0 9px; }
+.ferr button:hover { background: var(--superficie-2); }
+.ferr b { padding: 0 4px; min-width: 26px; text-align: center; }
+.ferr .on { background: var(--primaria); color: var(--primaria-texto) !important; }
+
+/* Editar */
+.campo { margin-bottom: 9px; }
+.campo label { display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+.entrada { display: block; width: 100%; min-height: 32px; border: 1px solid var(--linha); border-radius: 9px; background: var(--papel); padding: 7px 10px; font-size: 11.5px; }
+.entrada.area { font-family: var(--mono); font-size: 10.5px; white-space: pre; overflow: hidden; height: 96px; line-height: 1.35; color: var(--tinta-2); }
+.menu { position: absolute; right: 10px; top: 80px; z-index: 20; background: var(--superficie); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 10px 24px -10px rgb(0 0 0 / .35); padding: 4px; min-width: 170px; }
+.menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 8px 10px; border-radius: 7px; font-size: 12px; text-align: left; }
+.menu button:hover { background: var(--superficie-2); }
+.menu .perigo { color: var(--erro) !important; }
+
+/* Histórico (janela em tela cheia) */
+.janela { position: absolute; inset: 30px 0 0; background: var(--papel); z-index: 25; display: flex; flex-direction: column; }
+.janela .j-cab { display: flex; align-items: flex-start; gap: 6px; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--linha); background: var(--superficie); }
+.janela .j-cab div { flex: 1; min-width: 0; }
+.janela .j-cab h4 { margin: 0; font: 600 16px var(--serif); }
+.janela .j-cab small { color: var(--tinta-2); font-size: 11px; }
+.janela ol { list-style: none; margin: 0; padding: 0 14px; flex: 1; overflow-y: auto; }
+.janela ol > li { padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.janela ol > li:last-child { border-bottom: 0; }
+.reg-quem { font-size: 12px; }
+.reg-quem span { color: var(--tinta-2); }
+.reg-quando { font-size: 10.5px; color: var(--tinta-2); }
+.mud { background: var(--superficie-2); border-radius: 9px; padding: 6px 9px; margin-top: 6px; font-size: 11.5px; }
+.mud small { display: block; font-size: 10px; font-weight: 600; color: var(--tinta-2); }
+.mud s { color: var(--tinta-2); }
+.mais { display: inline-block; border-radius: 999px; padding: 1px 7px; font-size: 10.5px; font-weight: 600; background: var(--ok-suave); color: var(--ok); }
+.janela .j-pe { padding: 10px 12px 18px; border-top: 1px solid var(--linha); }
+
+/* Montar */
+.celebracao { position: relative; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 76px 10px 16px; margin-bottom: 10px; overflow: hidden; }
+.celebracao::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--roxo); }
+.celebracao b { display: block; font: 600 14px/1.25 var(--serif); }
+.celebracao small { color: var(--tinta-2); font-size: 11px; }
+.celebracao .btn { position: absolute; right: 10px; top: 10px; }
+.momento { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: 6px; overflow: hidden; }
+.momento-cab { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 9px 12px; text-align: left; }
+.momento-cab b { flex: 1; font-size: 12.5px; white-space: nowrap; }
+.momento-cab small { color: var(--tinta-2); font-size: 10.5px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.momento-cab .ponto { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--linha); flex-shrink: 0; }
+.momento-cab .ponto.ok { background: var(--roxo); border-color: var(--roxo); }
+.canto { border-top: 1px solid var(--linha); }
+.canto-sel { display: flex; gap: 9px; width: 100%; border: 0; background: none; padding: 9px 12px 6px; text-align: left; }
+.caixa { width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--linha); flex-shrink: 0; display: grid; place-items: center; margin-top: 1px; }
+.caixa.ok { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+.canto-sel b { display: block; font-size: 12px; font-weight: 600; }
+.canto-sel span.a { display: block; font-size: 10.5px; color: var(--tinta-2); }
+.canto-links { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 9px 39px; }
+.canto-links .btn { height: 28px; font-size: 10.5px !important; padding: 0 9px; border-radius: 8px; color: var(--tinta-2) !important; }
+.canto-links .btn.interno { color: var(--primaria) !important; border-color: var(--primaria-suave); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-direita" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-cifra" viewBox="0 0 24 24"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></symbol>
+    <symbol id="i-ouvir" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="i-partitura" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="16" r="2"/><path d="M12 16v-6l2 1"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-historico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-montar" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+    <symbol id="i-salvos" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-conta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></symbol>
+    <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-fora" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  </defs>
+</svg>
+
+<div class="pagina">
+  <header class="doc-topo">
+    <div>
+      <b>Repertório para Missa</b>
+      <small>Proposta · Músicas: achar, ver e editar · 02/12/2026 · revisão: a tela da música</small>
+    </div>
+    <div class="controles">
+      <div class="seg-doc" role="group" aria-label="Ver como">
+        <span class="rot">Ver como</span>
+        <button type="button" data-perfil="editor" aria-pressed="true">Editor</button>
+        <button type="button" data-perfil="leitor" aria-pressed="false">Leitor (com a aba)</button>
+        <button type="button" data-perfil="hoje" aria-pressed="false">Leitor (como hoje)</button>
+      </div>
+      <div class="seg-doc" role="group" aria-label="Tema">
+        <button type="button" data-tema="" aria-pressed="true">Auto</button>
+        <button type="button" data-tema="light" aria-pressed="false">Claro</button>
+        <button type="button" data-tema="dark" aria-pressed="false">Escuro</button>
+      </div>
+    </div>
+  </header>
+
+  <h1>Músicas: achar, ver e editar</h1>
+  <p class="lede">Cada tela com uma função só, e nada abrindo em aba nova. Hoje a lista abre a edição, a cifra fica
+    escondida no menu ⋮ da edição, e Cifra, Ouvir e Partitura, no Montar, saem do app instalado. Os celulares
+    abaixo são navegáveis: toque nas músicas, nos botões, no voltar e nas abas.</p>
+
+  <section class="secao" id="revisao">
+    <div class="sobretitulo">Revisão · a tela da música</div>
+    <h2>O que faltava na tela da música</h2>
+    <p>À esquerda, a tela como está no app agora; à direita, a proposta. Os dois celulares são navegáveis e mudam
+      com "Ver como" no alto (o leitor não vê o quadro do cadastro). Use o voltar para abrir outras músicas.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Como está</div>
+        <div class="fone alto" data-inicio="musica" data-id="m4" data-versao="atual"></div>
+        <figcaption><b>O que incomoda.</b>
+          <ul>
+            <li>O título duas vezes: na barra e logo abaixo.</li>
+            <li>Nada da música em si: só o que se diz sobre ela.</li>
+            <li>O quadro de baixo é um parágrafo sem título, diferente dos outros.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Proposta</div>
+        <div class="fone alto" data-inicio="musica" data-id="m4"></div>
+        <figcaption>
+          <ol class="numerada">
+            <li><b>A letra.</b> O começo, sem acordes, esmaecendo; tocar abre a cifra. Só com a cifra digitada: volte e
+              abra a "Eu sou o pão vivo" de Frei Bento (só partitura), que fica sem.</li>
+            <li><b>O quadro do cadastro</b> como os outros: título, "Histórico ›" ao lado, uma linha para quem cadastrou e
+              outra para quem editou por último, e "Editar música" no fim.</li>
+            <li><b>"Música" na barra</b>; o nome grande só uma vez, no corpo. No computador nada muda: lá o título da
+              página já é o nome.</li>
+            <li><b>Os momentos em etiquetas</b> e o <b>ponto da cor litúrgica</b> na missa (roxo no Advento), como no
+              Montar e nos Salvos. Em "Quando cantar" e no "Cadastro", o rótulo pequeno em cima e o valor embaixo,
+              com a largura toda.</li>
+          </ol>
+        </figcaption>
+      </figure>
+    </div>
+    <p class="nota"><b>Fica para depois:</b> "Está em 3 repertórios salvos", para saber se a música já foi usada. Os
+      dados existem (e o leitor pode lê-los), mas é outra consulta e outra decisão.</p>
+  </section>
+
+  <section class="secao" id="telas">
+    <div class="sobretitulo">A proposta</div>
+    <h2>Três telas, uma função cada</h2>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">1 · ACHAR</span><b>Lista de músicas</b>
+        <p>Título, <b style="display:inline;font:inherit;color:var(--tinta)">autores</b>, quando cantar e o que a música tem. Tocar abre a música, não a edição.</p></div>
+      <div class="cartao-doc"><span class="num">2 · VER E USAR</span><b>A música <code>/musicas/[id]</code></b>
+        <p>Cifra, Ouvir e Partitura à vista; o começo da letra; quando cantar e de onde vem; o quadro do cadastro com o histórico. "Editar" só para editor e admin.</p></div>
+      <div class="cartao-doc"><span class="num">3 · EDITAR</span><b>Editar <code>/musicas/[id]/editar</code></b>
+        <p>Só o formulário, com Excluir no ⋮. Salvar volta para a música. Sem "Ver a cifra" e sem histórico.</p></div>
+      <div class="cartao-doc"><span class="num">E NO MONTAR</span><b>A cifra dentro do app</b>
+        <p>A montagem fica guardada na sessão: a Cifra abre na mesma tela e o voltar encontra tudo como estava.</p></div>
+    </div>
+  </section>
+
+  <section class="secao" id="prototipo">
+    <div class="sobretitulo">Protótipo navegável</div>
+    <h2>As telas</h2>
+    <p>Cada celular começa numa tela e anda sozinho. A troca no alto (Editor, Leitor) muda todos.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Lista</div>
+        <div class="fone" data-inicio="lista"></div>
+        <figcaption><b>Achar.</b>
+          <ul>
+            <li>Os <b>autores</b> na segunda linha: as duas "Eu sou o pão vivo" se distinguem.</li>
+            <li>O que a música tem em texto ("cifra · vídeo"), só o que existe; sem ícones apagados que parecem botões.</li>
+            <li>Tocar abre <b>a música</b>.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">A música</div>
+        <div class="fone" data-inicio="musica" data-id="m1"></div>
+        <figcaption><b>Ver e usar.</b>
+          <ul>
+            <li><b>Cifra</b> (no tom original) é o primeiro botão; abre a cifra no app, e o voltar traz de volta.</li>
+            <li>Só aparecem os botões do que a música tem; embaixo, o começo da letra.</li>
+            <li>No pé, o quadro do cadastro: quem cadastrou e editou, o histórico e "Editar música" (editor e admin).</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Histórico</div>
+        <div class="fone" data-inicio="historico" data-id="m1"></div>
+        <figcaption><b>O que mudou</b>, na tela da música (e não mais na edição). A janela ocupa a tela; o voltar do celular fecha.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Editar</div>
+        <div class="fone" data-inicio="editar" data-id="m1"></div>
+        <figcaption><b>Só editar.</b>
+          <ul>
+            <li>O formulário de hoje, sem "Ver a cifra" e sem o histórico.</li>
+            <li>O ⋮ fica só com "Excluir música…".</li>
+            <li>Salvar (ou Cancelar) volta para a música.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Montar → Cifra</div>
+        <div class="fone" data-inicio="montar"></div>
+        <figcaption><b>Sem aba nova.</b>
+          <ul>
+            <li>Marque cantos e toque em <b>Cifra</b>: abre no app, no tom do repertório.</li>
+            <li>Volte: a montagem está como você deixou (guardada na sessão).</li>
+            <li>Ouvir e Partitura são de fora do app (YouTube, PDF): a montagem também sobrevive à volta.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="secao" id="antes-depois">
+    <div class="sobretitulo">Comparação</div>
+    <h2>Antes e depois</h2>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th>Onde</th><th>Hoje</th><th>Proposta</th></tr></thead>
+        <tbody>
+          <tr><td>Lista</td><td>Título e "momento · onde"; sem autor. Ícones de cifra, partitura e vídeo apagados quando não há, e que não são botões. Tocar abre a edição.</td><td>Título, autores, "momento · onde · o que tem". Tocar abre a música.</td></tr>
+          <tr><td>Ver a cifra</td><td>Só no ⋮ da edição, em aba nova (sai do app instalado).</td><td>Botão "Cifra" na tela da música, na mesma tela do app.</td></tr>
+          <tr><td>Editar</td><td>Formulário + "Ver a cifra" + histórico.</td><td>Só o formulário (e Excluir no ⋮).</td></tr>
+          <tr><td>Histórico</td><td>Na edição.</td><td>Na tela da música.</td></tr>
+          <tr><td>Montar</td><td>Cifra, Ouvir e Partitura em aba nova; sair da tela perde a montagem.</td><td>A montagem fica na sessão; a Cifra abre no app e o voltar encontra tudo. Também sobrevive ao "Atualizar" da versão nova.</td></tr>
+          <tr><td>Leitor</td><td>Sem a aba Músicas: só chega a uma cifra pelo Montar.</td><td>A aba para todos (decidido e feito).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="secao" id="leitor">
+    <div class="sobretitulo">Decidido: liberada para todos (já no app)</div>
+    <h2>A aba Músicas para o leitor?</h2>
+    <p>Com a tela da música só de leitura, dá para abrir a aba a todos: o leitor busca, vê a cifra e ouve; "Nova",
+      "Editar", "Momentos da paróquia" e o histórico continuam só para editor e admin. Use "Ver como" no alto para
+      comparar.</p>
+    <div class="prosecontra">
+      <div class="cartao-doc"><b>Por que liberar</b>
+        <ul>
+          <li><b>Ensaiar.</b> Quem toca ou canta quer achar uma música pelo nome ou pelo autor e ver a cifra num tom, sem montar uma missa.</li>
+          <li><b>Hoje o caminho é longo:</b> escolher uma missa, abrir o momento certo e achar o canto, e só aparecem as músicas daquele momento.</li>
+          <li><b>Nada novo é exposto:</b> o banco já deixa o leitor ler todas as músicas, e o Montar já as mostra.</li>
+          <li><b>Some o "pisca" das abas:</b> hoje a aba Músicas depende do papel e só se acerta depois que o perfil carrega (CLAUDE.md, §11). Com as mesmas quatro abas para todos, isso deixa de existir.</li>
+        </ul>
+      </div>
+      <div class="cartao-doc"><b>Por que não</b>
+        <ul>
+          <li><b>Se os leitores só montam e geram o PDF</b> (não tocam nem ensaiam pelo app), a aba não acrescenta nada.</li>
+          <li><b>Uma aba a mais</b> na barra do leitor (de três para quatro).</li>
+          <li>A tela da música precisa esconder "Editar" e o histórico para ele (a RLS já impede o resto).</li>
+        </ul>
+      </div>
+    </div>
+    <p class="nota"><b>Depende de quem são os leitores na paróquia.</b> Se são os músicos e cantores, vale liberar. Se são só quem monta o repertório, não.</p>
+  </section>
+
+  <section class="secao" id="codigo">
+    <div class="sobretitulo">Para quem vai fazer</div>
+    <h2>O que muda no código</h2>
+    <ul>
+      <li><code>/musicas/[id]</code> passa a ser a tela da música (nova); o formulário vai para <code>/musicas/[id]/editar</code>. Salvar volta para <code>/musicas/[id]</code> com o recado.</li>
+      <li><code>HistoricoDaMusica</code> sai da edição e vai para a tela da música (só com <code>isEditor</code>: para o leitor, a RLS devolve a lista vazia, e a linha diria "sem registro").</li>
+      <li>Lista: autores e "o que tem" em texto; um <code>textoDosAutores()</code> só para a lista, o Montar e o PDF (igual ao do PDF, em <code>lib/itens-pdf.ts</code>).</li>
+      <li><code>navegacao.tsx</code>: sem abas em <code>/musicas/nova</code> e <code>/musicas/[id]/editar</code>; com abas na tela da música.</li>
+      <li>Montar: a montagem (missa, tempo, tipo, momentos, escolhidos, tons) vai para o <code>sessionStorage</code> e volta ao abrir a tela; "Cifra" em <code>canto.tsx</code> sem <code>target="_blank"</code>. A cifra já volta com <code>router.back()</code>.</li>
+      <li>Ouvir e os PDFs são de fora do app (YouTube, Storage): como abrem no app instalado depende do celular. Com a montagem guardada, voltar não perde nada; vale testar no seu aparelho antes de mudar o <code>target</code> deles.</li>
+      <li>Se o leitor ganhar a aba: <code>/musicas</code> e <code>/musicas/[id]</code> passam a leitor+; "Nova", "Editar", Momentos e o histórico continuam editor+.</li>
+    </ul>
+    <h3>Na revisão da tela da música</h3>
+    <ul>
+      <li><b>A letra:</b> a página passa a buscar <code>cifra_chordpro</code> (só desta música) e mostra as primeiras linhas no modo letra de <code>linhasDaCifra()</code> (<code>lib/cifra-linhas.ts</code>), carregado só quando há cifra, para não pesar a página das músicas sem ela.</li>
+      <li><b>O cadastro:</b> <code>HistoricoDaMusica</code> vira o quadro (título, "Histórico ›", as duas linhas em <code>&lt;dl&gt;</code>) e recebe o botão "Editar música" como filho.</li>
+      <li><b>A barra:</b> no <code>Cabecalho</code>, "Música" no celular e o nome no computador (o nome grande do corpo já é só do celular).</li>
+      <li><b>Cor e etiquetas:</b> <code>corDoTempo()</code>/<code>corDaMissa()</code> de <code>lib/missas.ts</code> com o <code>data-cor</code> que o Montar já usa; os momentos em etiquetas, na ordem da missa.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+/* ───────────── Dados do protótipo (os do banco de testes) ───────────── */
+const MUSICAS = [
+  {
+    id: "m1", titulo: "Vem, Senhor, não tardes", letra: "Ir. Clara Mendes", melodia: "Pe. Tiago Rocha, SJ",
+    momentos: ["Entrada"], onde: "1º Domingo do Advento — Advento", ondeRotulo: "Uma missa", cor: "roxo",
+    fontes: ["Hinário Litúrgico da CNBB · vol. 1", "Gradual Simples · Advento, Missa I"],
+    tom: "D", youtube: true, partitura: false, cifraPdf: false,
+    cifra: [
+      { marca: "R.", linhas: [["D      A         Bm", "Vem, Senhor, não tardes,"], ["G            A", "vem nos libertar!"]] },
+      { marca: "1.", linhas: [["D               G", "Vigilantes nós esperamos"], ["Em           A7", "tua luz a despontar."], ["D                G", "Nossas lâmpadas acesas"], ["Em      A         D", "vão teu povo iluminar."]] },
+    ],
+    cadastro: { quem: "Ana Admin", quando: "03/10/2026" }, edicao: { quem: "Ana Admin", quando: "30/11/2026" },
+    historico: [
+      { quem: "Ana Admin", acao: "editou", quando: "30/11/2026 às 11:37",
+        mud: [{ r: "De onde vem", entrou: "Gradual Simples · Advento, Missa I" }, { r: "Cifra digitada", nota: "Alterada · Ver o que mudou" }] },
+      { quem: "Edu Editor", acao: "editou", quando: "12/11/2026 às 11:37",
+        mud: [{ r: "Autor da melodia", de: "Pe. Tiago Rocha", para: "Pe. Tiago Rocha, SJ" }] },
+      { quem: "Ana Admin", acao: "cadastrou a música", quando: "03/10/2026 às 11:37", mud: [] },
+    ],
+  },
+  {
+    id: "m2", titulo: "Eu sou o pão vivo", letra: "Pe. Tiago Rocha", melodia: "Pe. Tiago Rocha",
+    momentos: ["Comunhão"], onde: "Todas as missas", ondeRotulo: "Todas", fontes: [],
+    tom: "G", youtube: true, partitura: false, cifraPdf: false, igual: true,
+    cifra: [
+      { marca: "R.", linhas: [["G          D/F#   Em", "Eu sou o pão vivo descido do céu,"], ["C            G       D", "quem come deste pão viverá."]] },
+      { marca: "1.", linhas: [["G            C", "Quem vem a mim não terá fome,"], ["Am           D", "quem crê em mim não terá sede."]] },
+    ],
+    cadastro: { quem: "Ana Admin", quando: "03/10/2026" }, edicao: null,
+    historico: [{ quem: "Ana Admin", acao: "cadastrou a música", quando: "03/10/2026 às 11:37", mud: [] }],
+  },
+  {
+    id: "m3", titulo: "Eu sou o pão vivo", letra: "Ir. Clara Mendes", melodia: "Frei Bento Lima",
+    momentos: ["Comunhão"], onde: "Todas as missas", ondeRotulo: "Todas", fontes: ["Hinário Litúrgico da CNBB · vol. 2"],
+    tom: null, youtube: false, partitura: true, cifraPdf: false, igual: true, cifra: null,
+    cadastro: { quem: "Ana Admin", quando: "03/10/2026" }, edicao: null,
+    historico: [{ quem: "Ana Admin", acao: "cadastrou a música", quando: "03/10/2026 às 11:37", mud: [] }],
+  },
+  {
+    id: "m4", titulo: "Preparai os caminhos", letra: "Frei Bento Lima", melodia: "Frei Bento Lima",
+    momentos: ["Entrada", "Final"], onde: "Advento, mais indicada da 1ª à 2ª semana", ondeRotulo: "Um tempo", cor: "roxo",
+    fontes: ["Gradual Simples · Advento, Missa I"],
+    tom: "G", youtube: true, partitura: true, cifraPdf: true,
+    cifra: [
+      { marca: "R.", linhas: [["G             C           G", "Preparai os caminhos do Senhor,"], ["Em          Am           D", "aplainai as veredas do amor!"]] },
+      { marca: "1.", linhas: [["G            D          Em", "Uma voz no deserto a clamar:"], ["C                D             G", "convertei-vos, o Reino vai chegar."]] },
+    ],
+    cadastro: { quem: "Ana Admin", quando: "03/10/2026" }, edicao: { quem: "Edu Editor", quando: "12/11/2026" },
+    historico: [
+      { quem: "Edu Editor", acao: "editou", quando: "12/11/2026 às 11:40",
+        mud: [{ r: "Semanas mais indicadas", de: "da 1ª à 3ª semana", para: "da 1ª à 2ª semana" }, { r: "Link do YouTube", de: null, para: "youtube.com/watch?v=…" }] },
+      { quem: "Edite Editora Inativa", acao: "editou", quando: "18/10/2026 às 11:37",
+        mud: [{ r: "Semanas mais indicadas", de: "da 1ª à 2ª semana", para: "da 1ª à 3ª semana" }] },
+      { quem: "Ana Admin", acao: "cadastrou a música", quando: "03/10/2026 às 11:37", mud: [] },
+    ],
+  },
+  {
+    id: "m5", titulo: "Maranatha (só YouTube)", letra: "Ministério Vem", melodia: "Ministério Vem",
+    momentos: ["Aclamação"], onde: "Advento", ondeRotulo: "Um tempo", cor: "roxo", fontes: [],
+    tom: null, youtube: true, partitura: false, cifraPdf: false, cifra: null,
+    cadastro: null, edicao: null, historico: [],
+  },
+  {
+    id: "m6", titulo: "Senhor, tende piedade (Advento)", letra: null, melodia: "Pe. Tiago Rocha",
+    momentos: ["Ato Penitencial"], onde: "Advento", ondeRotulo: "Um tempo", cor: "roxo", fontes: [],
+    tom: "Am", youtube: false, partitura: false, cifraPdf: false,
+    cifra: [{ marca: "", linhas: [["Am         G       Am", "Senhor, tende piedade de nós."], ["Dm        E7       Am", "Cristo, tende piedade de nós."]] }],
+    cadastro: { quem: "Ana Admin", quando: "03/10/2026" }, edicao: null,
+    historico: [{ quem: "Ana Admin", acao: "cadastrou a música", quando: "03/10/2026 às 11:37", mud: [] }],
+  },
+];
+const porId = (id) => MUSICAS.find((m) => m.id === id);
+
+/* Autores: o mesmo nome uma vez só; senão L: e M: (como no Montar). */
+function autores(m) {
+  if (m.letra && m.letra === m.melodia) return m.letra;
+  return [m.letra && "L: " + m.letra, m.melodia && "M: " + m.melodia].filter(Boolean).join(" · ") || "Sem autor";
+}
+function oQueTem(m) {
+  return [m.cifra || m.cifraPdf ? "cifra" : null, m.partitura ? "partitura" : null, m.youtube ? "vídeo" : null].filter(Boolean).join(", ");
+}
+
+/* Transposição simples (só para o protótipo). */
+const NOTAS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const EQUIV = { Db: "C#", "D#": "Eb", Gb: "F#", "G#": "Ab", "A#": "Bb" };
+function transpor(linha, passos) {
+  if (!passos) return linha;
+  return linha.replace(/([A-G])([#b]?)/g, (_, n, a) => {
+    const nota = EQUIV[n + a] || n + a;
+    const i = NOTAS.indexOf(nota);
+    return i < 0 ? n + a : NOTAS[(i + passos + 120) % 12];
+  });
+}
+const tomTransposto = (tom, passos) => (tom ? transpor(tom, passos) : null);
+
+const ic = (nome, cls = "") => `<svg class="i ${cls}"><use href="#i-${nome}"/></svg>`;
+
+/* ───────────── O celular navegável ───────────── */
+let perfil = "editor"; // editor | leitor | hoje
+const FONES = [];
+
+class Fone {
+  constructor(el) {
+    this.el = el;
+    // "atual": a tela da música como está no app; sem o atributo, a proposta.
+    this.versao = el.dataset.versao || "proposta";
+    const tela = el.dataset.inicio;
+    this.inicio = { tela: tela === "historico" ? "musica" : tela, id: el.dataset.id };
+    this.reiniciar();
+    el.addEventListener("click", (e) => this.clique(e));
+  }
+  reiniciar() {
+    this.pilha = [{ ...this.inicio }];
+    this.historicoAberto = this.el.dataset.inicio === "historico";
+    this.passos = 0; this.soLetra = false; this.fonte = 12; this.acesa = false; this.menu = false;
+    this.montagem = { aberto: "Entrada", escolhidos: new Set(["m1", "m6"]) };
+    this.render();
+  }
+  get atual() { return this.pilha[this.pilha.length - 1]; }
+  ir(tela, id) { this.pilha.push({ tela, id }); this.menu = false; this.passos = tela === "cifra" ? this.passosDoTom : 0; this.render(); this.el.querySelector(".f-tela")?.scrollTo(0, 0); }
+  voltar(aviso) {
+    // Na tela em que o celular começou, o voltar leva à de cima (a música volta para a lista).
+    const PAI = { musica: "lista", editar: "musica", cifra: "musica" };
+    if (this.pilha.length > 1) this.pilha.pop();
+    else if (PAI[this.atual.tela]) this.pilha = [{ tela: PAI[this.atual.tela], id: this.atual.id }];
+    this.historicoAberto = false;
+    this.menu = false; this.passos = 0; this.render();
+    if (aviso) this.aviso(aviso);
+  }
+  aba(tela) {
+    if (tela === "salvos" || tela === "conta") return this.aviso("Fora deste protótipo.");
+    this.pilha = [{ tela }]; this.historicoAberto = false; this.render();
+  }
+  aviso(texto) {
+    const t = this.el.querySelector(".f-toast");
+    t.textContent = texto; t.classList.add("visivel");
+    clearTimeout(this.tAviso); this.tAviso = setTimeout(() => t.classList.remove("visivel"), 2600);
+  }
+
+  clique(e) {
+    const alvo = e.target.closest("[data-acao]");
+    if (!alvo) { if (this.menu && !e.target.closest(".menu")) { this.menu = false; this.render(); } return; }
+    const { acao, id, valor } = alvo.dataset;
+    const editor = perfil === "editor";
+    switch (acao) {
+      case "voltar": return this.voltar();
+      case "aba": return this.aba(valor);
+      case "abrir": return this.ir("musica", id);
+      case "cifra": this.passosDoTom = 0; return this.ir("cifra", id);
+      case "cifra-montar": this.passosDoTom = Number(valor || 0); this.pilha.push({ tela: "cifra", id, deMontar: true }); this.passos = this.passosDoTom; this.render(); return;
+      case "voltar-montar": this.pilha.pop(); this.render(); return this.aviso("A montagem estava guardada: voltou como você deixou.");
+      case "fora": return this.aviso(valor === "video" ? "Abre o YouTube (fora do app). A montagem fica guardada." : "Abre o PDF (fora do app). Ao voltar, tudo continua aqui.");
+      case "editar": return editor && this.ir("editar", id);
+      case "salvar": return this.voltar(`"${porId(id).titulo}" salva.`);
+      case "cancelar": return this.voltar();
+      case "menu": this.menu = !this.menu; return this.render();
+      case "excluir": this.menu = false; this.render(); return this.aviso("Pede confirmação; depois volta para a lista (como hoje).");
+      case "historico": this.historicoAberto = true; return this.render();
+      case "fechar-historico": this.historicoAberto = false; return this.render();
+      case "tom": this.passos += Number(valor); return this.render();
+      case "letra": this.soLetra = !this.soLetra; return this.render();
+      case "fonte": this.fonte = Math.min(17, Math.max(10, this.fonte + Number(valor))); return this.render();
+      case "acesa": this.acesa = !this.acesa; this.render(); return this.aviso(this.acesa ? "Tela acesa enquanto a cifra estiver aberta." : "A tela volta a apagar sozinha.");
+      case "imprimir": return this.aviso("Imprime só a cifra (as barras somem).");
+      case "nova": return this.aviso("Abre o formulário vazio (Cadastrar música).");
+      case "momentos": return this.aviso("Momentos da paróquia (só editor e admin).");
+      case "momento": this.montagem.aberto = this.montagem.aberto === valor ? null : valor; return this.render();
+      case "marcar": {
+        const s = this.montagem.escolhidos;
+        s.has(id) ? s.delete(id) : s.add(id);
+        return this.render();
+      }
+      case "revisar": return this.aviso("Revisar e gerar (como hoje).");
+      case "trocar": return this.aviso("Escolher a missa (como hoje).");
+    }
+  }
+
+  render() {
+    const a = this.atual;
+    let html = `<div class="f-status"><span>9:41</span><i></i></div>`;
+    if (perfil === "hoje" && ["lista", "musica", "editar"].includes(a.tela)) html += this.semAba();
+    else if (a.tela === "editar" && perfil !== "editor") html += this.soEditor();
+    else if (a.tela === "lista") html += this.lista();
+    else if (a.tela === "musica") html += this.musica(porId(a.id));
+    else if (a.tela === "cifra") html += this.cifra(porId(a.id), a.deMontar);
+    else if (a.tela === "editar") html += this.editar(porId(a.id));
+    else if (a.tela === "montar") html += this.montar();
+    if (a.tela === "musica" && this.historicoAberto && perfil === "editor") html += this.historico(porId(a.id));
+    html += `<div class="f-toast" role="status"></div>`;
+    this.el.innerHTML = html;
+  }
+
+  abas(ativa) {
+    const lista = [["montar", "Montar", "montar"], ["salvos", "Salvos", "salvos"]];
+    if (perfil !== "hoje") lista.push(["lista", "Músicas", "cifra"]);
+    lista.push(["conta", "Conta", "conta"]);
+    return `<nav class="f-abas">${lista.map(([t, r, i]) =>
+      `<button class="f-aba ${t === ativa ? "ativa" : ""}" data-acao="aba" data-valor="${t}"><span class="pilula">${ic(i)}</span>${r}</button>`).join("")}</nav>`;
+  }
+
+  semAba() {
+    return `<div class="f-topo"><div class="tit"><h4>Músicas</h4></div></div>
+      <div class="f-tela"><div class="vazio"><b>Como é hoje para o leitor</b><br><br>Não há a aba Músicas: ele só chega a uma
+      cifra pelo Montar (escolher a missa, abrir o momento e achar o canto).<br><br>Veja o celular do Montar.</div></div>
+      ${this.abas("")}`;
+  }
+
+  soEditor() {
+    return `<div class="f-topo"><button class="ico-btn" data-acao="voltar" aria-label="Voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>Editar música</h4></div></div>
+      <div class="f-tela"><div class="vazio"><b>Só editor e admin editam</b><br><br>Para o leitor, a tela da música não
+      tem o botão "Editar" (nem o histórico). Toque em voltar para ver a música como ele vê.</div></div>`;
+  }
+
+  lista() {
+    const editor = perfil === "editor";
+    return `<div class="f-topo"><div class="tit"><h4>Músicas</h4></div>
+        ${editor ? `<button class="btn btn-pri btn-p" data-acao="nova">${ic("mais", "p")}Nova</button>` : ""}</div>
+      <div class="f-tela">
+        ${editor ? `<div class="seg"><span class="ativo">Músicas</span><span data-acao="momentos">Momentos da paróquia</span></div>` : ""}
+        <div class="busca">${ic("busca", "p")}Buscar por título ou autor</div>
+        <div class="filtros"><span class="chip">Momento ${ic("baixo", "p")}</span><span class="chip">Em quais missas ${ic("baixo", "p")}</span><span class="chip">Fonte ${ic("baixo", "p")}</span></div>
+        <ul class="lista">${MUSICAS.map((m) => `<li><button class="item ${m.igual ? "igual" : ""}" data-acao="abrir" data-id="${m.id}">
+            <span class="txt"><b>${m.titulo}</b><span class="aut">${autores(m)}</span>
+            <span class="onde">${m.momentos.join(", ")} · ${m.onde}${oQueTem(m) ? ` · <span class="tem">${oQueTem(m)}</span>` : ""}</span></span>
+            ${ic("direita", "p")}</button></li>`).join("")}</ul>
+      </div>${this.abas("lista")}`;
+  }
+
+  /* Os botões do que a música tem (iguais nas duas versões): duas colunas, a primeira em destaque. */
+  botoesDaMusica(m) {
+    const b = [];
+    if (m.cifra) b.push(["cifra", "", "cifra", "Cifra", `Tom ${m.tom}`]);
+    else if (m.cifraPdf) b.push(["fora", "pdf", "cifra", "Cifra", "PDF"]);
+    if (m.youtube) b.push(["fora", "video", "ouvir", "Ouvir", "YouTube"]);
+    if (m.partitura) b.push(["fora", "pdf", "partitura", "Partitura", "PDF"]);
+    if (m.cifra && m.cifraPdf) b.push(["fora", "pdf", "cifra", "Cifra", "Em PDF"]);
+    if (!b.length) return `<p class="rodape-hist">Sem cifra, partitura nem vídeo.</p>`;
+    return `<div class="m-acoes">${b.map(([acao, valor, icone, rotulo, detalhe], k) =>
+      `<button class="m-acao ${k === 0 ? "pri" : ""}" data-acao="${acao}" data-valor="${valor}" data-id="${m.id}">
+        <span class="m-ic">${ic(icone)}</span><span><b>${rotulo}</b><small>${detalhe}</small></span></button>`).join("")}</div>`;
+  }
+
+  fontesDaMusica(m) {
+    return m.fontes.length ? `<div class="bloco"><h5>De onde vem</h5><ul>${m.fontes.map((f) => `<li>${f}</li>`).join("")}</ul></div>` : "";
+  }
+
+  musica(m) {
+    return this.versao === "atual" ? this.musicaAtual(m) : this.musicaProposta(m);
+  }
+
+  /* Como está no app agora. */
+  musicaAtual(m) {
+    const editor = perfil === "editor";
+    const cadastro = !editor ? "" : `<div class="bloco"><p class="hist-texto">${m.cadastro ? `Cadastrada por ${m.cadastro.quem} em ${m.cadastro.quando}.` : "Sem registro de quem cadastrou."}${m.edicao ? ` Editada por ${m.edicao.quem} em ${m.edicao.quando}.` : ""}
+        ${m.historico.length ? `<button class="link" data-acao="historico">${ic("historico", "p")}Ver o histórico</button>` : ""}</p>
+        <button class="btn btn-sec botao-largo" data-acao="editar" data-id="${m.id}">${ic("lapis", "p")}Editar música</button></div>`;
+    return `<div class="f-topo"><button class="ico-btn" data-acao="voltar" aria-label="Voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>${m.titulo}</h4></div>
+        ${editor ? `<button class="btn btn-sec btn-p" data-acao="editar" data-id="${m.id}">${ic("lapis", "p")}Editar</button>` : ""}</div>
+      <div class="f-tela">
+        <div class="m-cab"><h3>${m.titulo}</h3><p>${autores(m)}</p></div>
+        ${this.botoesDaMusica(m)}
+        <div class="bloco"><h5>Quando cantar</h5><dl>
+          <dt>Momentos</dt><dd>${m.momentos.join(", ")}</dd>
+          <dt>Em quais missas</dt><dd>${m.onde}</dd></dl></div>
+        ${this.fontesDaMusica(m)}
+        ${cadastro}
+      </div>${this.abas("lista")}`;
+  }
+
+  /* A proposta: 1 a letra, 2 o quadro do cadastro, 3 "Música" na barra, 4 etiquetas e a cor litúrgica. */
+  musicaProposta(m) {
+    const editor = perfil === "editor";
+    // 1 · o começo da letra, sem acordes (as duas primeiras estrofes; o resto esmaece)
+    const letra = !m.cifra ? "" : `<button class="letra" data-acao="cifra" data-id="${m.id}">
+        <span class="tit-bloco">Letra</span>
+        <span class="letra-txt">${m.cifra.slice(0, 2).map((e) => `<span class="estrofe-l">${e.marca ? `<i>${e.marca}</i>` : ""}${e.linhas.map(([, l]) => `<span>${l}</span>`).join("")}</span>`).join("")}</span>
+        <span class="letra-mais">Ver a cifra completa ${ic("direita", "p")}</span></button>`;
+    // 2 · o quadro do cadastro, como os outros
+    const cadastro = !editor ? "" : `<div class="bloco">
+        <div class="bloco-cab"><h5>Cadastro</h5>${m.historico.length ? `<button class="link" data-acao="historico">${ic("historico", "p")}Histórico ${ic("direita", "p")}</button>` : ""}</div>
+        <dl class="empilhado">
+          <dt>Cadastrada</dt>${m.cadastro ? `<dd>${m.cadastro.quem} · ${m.cadastro.quando}</dd>` : `<dd class="apagado">antes do histórico</dd>`}
+          ${m.edicao ? `<dt>Editada</dt><dd>${m.edicao.quem} · ${m.edicao.quando}</dd>` : ""}
+        </dl>
+        <button class="btn btn-sec botao-largo" data-acao="editar" data-id="${m.id}">${ic("lapis", "p")}Editar música</button></div>`;
+    // 3 · "Música" na barra; o nome só no corpo
+    return `<div class="f-topo"><button class="ico-btn" data-acao="voltar" aria-label="Voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>Música</h4></div>
+        ${editor ? `<button class="btn btn-sec btn-p" data-acao="editar" data-id="${m.id}">${ic("lapis", "p")}Editar</button>` : ""}</div>
+      <div class="f-tela">
+        <div class="m-cab"><h3>${m.titulo}</h3><p>${autores(m)}</p></div>
+        ${this.botoesDaMusica(m)}
+        ${letra}
+        <div class="bloco"><h5>Quando cantar</h5><dl class="empilhado">
+          <dt>Momentos</dt><dd><span class="etiquetas">${m.momentos.map((x) => `<span class="etiqueta">${x}</span>`).join("")}</span></dd>
+          <dt>Em quais missas</dt><dd>${m.cor ? `<span class="ponto-cor" style="background:var(--${m.cor})"></span>` : ""}${m.onde}</dd></dl></div>
+        ${this.fontesDaMusica(m)}
+        ${cadastro}
+      </div>${this.abas("lista")}`;
+  }
+
+  cifra(m, deMontar) {
+    const tom = tomTransposto(m.tom, this.passos);
+    return `<div class="f-topo"><button class="ico-btn" data-acao="${deMontar ? "voltar-montar" : "voltar"}" aria-label="Voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>Cifra</h4><small>${m.titulo}</small></div>
+        <button class="ico-btn" data-acao="imprimir" aria-label="Imprimir">${ic("imprimir")}</button></div>
+      <div class="f-tela">
+        <div class="c-cab"><h3>${m.titulo}</h3><p>${autores(m)} · tom ${tom}${this.passos ? ` <button class="link" data-acao="tom" data-valor="${-this.passos}">voltar ao ${m.tom}</button>` : ""}</p></div>
+        <div class="cifra ${this.soLetra ? "so-letra" : ""}" style="font-size:${this.fonte - 1.5}px">
+          ${m.cifra.map((e) => `<div class="estrofe">${e.marca ? `<span class="marca">${e.marca}</span>` : ""}${e.linhas.map(([ac, le]) =>
+            `<span class="ac">${transpor(ac, this.passos)}</span><span class="le">${le}</span>`).join("")}</div>`).join("")}
+        </div>
+      </div>
+      <div class="f-barra ferramentas">
+        <span class="ferr"><button data-acao="tom" data-valor="-1" aria-label="Baixar o tom">${ic("menos", "p")}</button><b>${tom}</b><button data-acao="tom" data-valor="1" aria-label="Subir o tom">${ic("mais", "p")}</button></span>
+        <span class="ferr"><button data-acao="letra" class="${this.soLetra ? "" : "on"}">Cifra</button><button data-acao="letra" class="${this.soLetra ? "on" : ""}">Letra</button></span>
+        <span class="ferr"><button data-acao="fonte" data-valor="-1">A−</button><button data-acao="fonte" data-valor="1">A+</button></span>
+        <span class="ferr"><button data-acao="acesa" class="${this.acesa ? "on" : ""}" aria-label="Manter a tela acesa">${ic("sol", "p")}</button></span>
+      </div>`;
+  }
+
+  editar(m) {
+    return `<div class="f-topo"><button class="ico-btn" data-acao="voltar" aria-label="Voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>Editar música</h4><small>${m.titulo}</small></div>
+        <button class="ico-btn" data-acao="menu" aria-label="Mais ações">${ic("menu")}</button></div>
+      ${this.menu ? `<div class="menu"><button class="perigo" data-acao="excluir">${ic("lixo", "p")}Excluir música…</button></div>` : ""}
+      <div class="f-tela">
+        <div class="bloco"><h5>A música</h5>
+          <div class="campo"><label>Título *</label><span class="entrada">${m.titulo}</span></div>
+          <div class="campo"><label>Autor da letra</label><span class="entrada">${m.letra || "&nbsp;"}</span></div>
+          <div class="campo"><label>Autor da melodia</label><span class="entrada">${m.melodia || "&nbsp;"}</span></div></div>
+        <div class="bloco"><h5>Quando cantar</h5>
+          <div class="campo"><label>Momentos *</label>${m.momentos.map((x) => `<span class="chip marcado">${x} ×</span> `).join("")}<span class="chip tracejado">${ic("mais", "p")}Momento</span></div>
+          <div class="campo"><label>Em quais missas</label><div class="seg">${["Todas", "Um tempo", "Uma missa"].map((r) => `<span class="${r === m.ondeRotulo ? "ativo" : ""}">${r}</span>`).join("")}</div></div></div>
+        <div class="bloco"><h5>Arquivos</h5>
+          <div class="campo"><label>Cifra em PDF</label><span class="entrada">${m.cifraPdf ? "Enviado" : "Nenhum arquivo"}</span></div>
+          <div class="campo"><label>Partitura em PDF</label><span class="entrada">${m.partitura ? "Enviado" : "Nenhum arquivo"}</span></div></div>
+        ${m.cifra ? `<div class="bloco"><h5>Cifra digitada</h5><span class="entrada area">${m.cifra.flatMap((e) => e.linhas.flat()).join("\n")}</span></div>` : ""}
+      </div>
+      <div class="f-barra fim"><button class="btn btn-fant" data-acao="cancelar">Cancelar</button><button class="btn btn-pri btn-larga" data-acao="salvar" data-id="${m.id}">Salvar</button></div>`;
+  }
+
+  historico(m) {
+    return `<div class="janela" role="dialog" aria-label="Histórico">
+      <div class="j-cab"><div><h4>Histórico</h4><small>${m.titulo}</small></div><button class="ico-btn" data-acao="fechar-historico" aria-label="Fechar">${ic("fechar")}</button></div>
+      <ol>${m.historico.map((r) => `<li><div class="reg-quem"><b>${r.quem}</b> <span>${r.acao}</span></div><div class="reg-quando">${r.quando}</div>
+        ${r.mud.map((x) => `<div class="mud"><small>${x.r}</small>${x.entrou ? `<span class="mais">+ ${x.entrou}</span>` : x.nota ? x.nota : `${x.de ? `<s>${x.de}</s>` : "<em>vazio</em>"} → <b>${x.para}</b>`}</div>`).join("")}</li>`).join("")}</ol>
+      <div class="j-pe"><button class="btn btn-sec" style="width:100%" data-acao="fechar-historico">Fechar</button></div></div>`;
+  }
+
+  montar() {
+    const s = this.montagem.escolhidos;
+    const MOMENTOS = [
+      ["Entrada", ["m1", "m4"]], ["Ato Penitencial", ["m6"]], ["Salmo", []], ["Aclamação", ["m5"]],
+      ["Ofertório", []], ["Santo", []], ["Cordeiro", []], ["Comunhão", ["m2", "m3"]], ["Final", ["m4"]],
+    ];
+    const MOTIVO = { m1: "Própria", m4: "Indicada nesta semana", m6: "Do Advento", m5: "Do Advento" };
+    const canto = (m) => {
+      const links = [];
+      if (m.youtube) links.push(`<button class="btn btn-sec" data-acao="fora" data-valor="video">${ic("ouvir", "p")}Ouvir</button>`);
+      if (m.cifra) links.push(`<button class="btn btn-sec interno" data-acao="cifra-montar" data-id="${m.id}">${ic("cifra", "p")}Cifra · ${m.tom}</button>`);
+      if (m.partitura) links.push(`<button class="btn btn-sec" data-acao="fora" data-valor="pdf">${ic("partitura", "p")}Partitura</button>`);
+      return `<div class="canto"><button class="canto-sel" data-acao="marcar" data-id="${m.id}">
+          <span class="caixa ${s.has(m.id) ? "ok" : ""}">${s.has(m.id) ? ic("check", "p") : ""}</span>
+          <span><b>${m.titulo}</b><span class="a">${autores(m)}</span>${MOTIVO[m.id] ? `<span class="selo">${MOTIVO[m.id]}</span>` : ""}</span></button>
+        ${links.length ? `<div class="canto-links">${links.join("")}</div>` : ""}</div>`;
+    };
+    const total = MUSICAS.filter((m) => s.has(m.id)).length;
+    return `<div class="f-topo"><div class="tit"><h4>Montar</h4></div></div>
+      <div class="f-tela">
+        <div class="celebracao"><b>1º Domingo do Advento</b><small>Advento · Domingo, solenidade ou festa</small>
+          <button class="btn btn-sec btn-p" data-acao="trocar">Trocar</button></div>
+        ${MOMENTOS.map(([nome, ids]) => {
+          const escolhidos = ids.map(porId).filter((m) => s.has(m.id));
+          const aberto = this.montagem.aberto === nome;
+          return `<div class="momento"><button class="momento-cab" data-acao="momento" data-valor="${nome}">
+              <span class="ponto ${escolhidos.length ? "ok" : ""}"></span><b>${nome}</b>
+              <small>${escolhidos.map((m) => m.titulo).join(", ") || "—"}</small>${ic(aberto ? "baixo" : "direita", "p")}</button>
+            ${aberto ? ids.map((id) => canto(porId(id))).join("") || `<div class="canto"><p class="rodape-hist" style="padding:0 12px">Nenhuma música para este momento.</p></div>` : ""}</div>`;
+        }).join("")}
+      </div>
+      <div class="f-barra"><div class="resumo"><b>${total} ${total === 1 ? "canto" : "cantos"}</b><small>1º Domingo do Advento</small></div>
+        <button class="btn btn-pri" data-acao="revisar">Revisar e gerar</button></div>
+      ${this.abas("montar")}`;
+  }
+}
+
+/* O tom do repertório na cifra aberta pelo Montar: o do canto (aqui, o original). */
+Fone.prototype.passosDoTom = 0;
+
+document.querySelectorAll(".fone").forEach((el) => FONES.push(new Fone(el)));
+
+/* ───────────── Ver como / tema ───────────── */
+document.querySelectorAll("[data-perfil]").forEach((b) => b.addEventListener("click", () => {
+  perfil = b.dataset.perfil;
+  document.querySelectorAll("[data-perfil]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  FONES.forEach((f) => f.reiniciar());
+}));
+document.querySelectorAll("[data-tema]").forEach((b) => b.addEventListener("click", () => {
+  const t = b.dataset.tema;
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+}));
+</script>
+</body>
+</html>

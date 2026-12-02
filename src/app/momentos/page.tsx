@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
+import { AbasDeMusicas } from "@/components/abas-musicas";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -150,8 +151,9 @@ export default function MomentosPage() {
 
   return (
     <div>
-      <div className="mx-auto max-w-lg px-4 pb-8 sm:py-8">
-        <Cabecalho titulo="Momentos da paróquia" descricao="Os momentos próprios da paróquia, além dos da missa" />
+      <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+        <Cabecalho titulo="Músicas" descricao="Os momentos próprios da paróquia, além dos da missa" />
+        <AbasDeMusicas atual="momentos" />
 
         <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 

@@ -17,6 +17,28 @@ const ESTILO: Record<Mensagem["tipo"], string> = {
 
 const ICONE = { sucesso: CircleCheck, erro: CircleAlert, alerta: TriangleAlert };
 
+const CHAVE_DO_RECADO = "repertorio-recado";
+
+/** Deixa uma mensagem para a próxima tela ("Música salva", depois de voltar à lista). */
+export function deixarRecado(mensagem: Mensagem) {
+  try {
+    sessionStorage.setItem(CHAVE_DO_RECADO, JSON.stringify(mensagem));
+  } catch {
+    // Sem armazenamento: a próxima tela só não mostra o recado.
+  }
+}
+
+/** Pega (e apaga) a mensagem que a tela anterior deixou. */
+export function pegarRecado(): Mensagem | null {
+  try {
+    const valor = sessionStorage.getItem(CHAVE_DO_RECADO);
+    sessionStorage.removeItem(CHAVE_DO_RECADO);
+    return valor ? (JSON.parse(valor) as Mensagem) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A mensagem de sucesso, erro ou alerta (o bloco que antes cada tela copiava). `children` entra depois do
  * texto (um botão de "Remover", por exemplo); `aoFechar` mostra o X.

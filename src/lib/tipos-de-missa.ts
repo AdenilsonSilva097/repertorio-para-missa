@@ -71,13 +71,23 @@ export function tipoSugerido(missa: MissaComChave): TipoDeMissa {
   return "ferial";
 }
 
-/** Domingos do Advento e da Quaresma (e Ramos): não se canta o Glória. */
-export function semGloria(missa: MissaComChave): "Advento" | "Quaresma" | null {
+/**
+ * Domingos do Advento e da Quaresma (e Ramos) e as missas dos fiéis defuntos (Finados, mesmo num
+ * domingo, e Exéquias): não se canta o Glória.
+ */
+export function semGloria(missa: MissaComChave): "Advento" | "Quaresma" | "Defuntos" | null {
   const chave = missa.chave ?? "";
   if (/^tempo:advento-\d+$/.test(chave)) return "Advento";
   if (/^tempo:quaresma-\d+$/.test(chave) || chave === "tempo:ramos") return "Quaresma";
+  if (chave === "santo:11-02" || chave === "sacramento:exequias") return "Defuntos";
   return null;
 }
+
+const SEM_GLORIA: Record<"Advento" | "Quaresma" | "Defuntos", string> = {
+  Advento: "Nos domingos do Advento não se canta o Glória.",
+  Quaresma: "Nos domingos da Quaresma não se canta o Glória.",
+  Defuntos: "Na missa dos fiéis defuntos não se canta o Glória.",
+};
 
 /** Páscoa e Pentecostes: a Sequência, depois do salmo. */
 export const temSequencia = (missa: MissaComChave) =>
@@ -87,7 +97,7 @@ export const temSequencia = (missa: MissaComChave) =>
 export const semAleluia = (missa: MissaComChave, tempo: string | null) =>
   tempo === "Quaresma" || (tempo === "Tríduo Pascal" && missa.chave !== "tempo:vigilia-pascal");
 
-/** Os momentos do tipo para esta missa: sem o Glória nos domingos do Advento e da Quaresma; com a Sequência. */
+/** Os momentos do tipo para esta missa: sem o Glória quando não se canta (`semGloria`); com a Sequência. */
 export function momentosDoTipo(tipo: TipoDeMissa, missa: MissaComChave): string[] {
   return MOMENTOS_DO_TIPO[tipo].flatMap((m) => {
     if (m === "Glória" && semGloria(missa)) return [];
@@ -167,7 +177,8 @@ export function mover<T>(lista: T[], de: number, para: number): T[] {
 export type Aviso = { itemId: string; texto: string; remover?: boolean };
 
 /**
- * - Glória num domingo do Advento ou da Quaresma (incluído à mão): avisa e oferece remover;
+ * - Glória num domingo do Advento ou da Quaresma ou numa missa de defuntos (incluído à mão): avisa e
+ *   oferece remover;
  * - música com "Aleluia" no título na aclamação, na Quaresma e no Tríduo (menos na Vigília Pascal).
  */
 export function avisosDoRepertorio(
@@ -177,14 +188,10 @@ export function avisosDoRepertorio(
   tituloDe: (musicaId: string) => string | undefined,
 ): Aviso[] {
   const avisos: Aviso[] = [];
-  const domingoSemGloria = semGloria(missa);
+  const missaSemGloria = semGloria(missa);
   for (const item of itens) {
-    if (item.momento === "Glória" && domingoSemGloria)
-      avisos.push({
-        itemId: item.id,
-        texto: `Nos domingos ${domingoSemGloria === "Advento" ? "do Advento" : "da Quaresma"} não se canta o Glória.`,
-        remover: true,
-      });
+    if (item.momento === "Glória" && missaSemGloria)
+      avisos.push({ itemId: item.id, texto: SEM_GLORIA[missaSemGloria], remover: true });
     if (item.momento === "Aclamação" && semAleluia(missa, tempo)) {
       const comAleluia = item.musicas.some((id) => semAcento(tituloDe(id) ?? "").includes("aleluia"));
       if (comAleluia)

@@ -180,14 +180,28 @@ function moveis(ano: number): [number, Candidato][] {
 
 const ehMemoria = (c: Candidato) => c.grau === "memoria" || c.grau === "memoria_facultativa";
 
+/**
+ * O Imaculado Coração com outra memória obrigatória no mesmo dia: naquele ano as duas são facultativas
+ * (notificação da Congregação para o Culto Divino, 1998). Em 13/6/2026, Santo Antônio; em 5/6/2027, São Bonifácio.
+ */
+function coracaoComOutraMemoria(candidatos: Candidato[]): Candidato[] {
+  const coracao = candidatos.find((c) => c.chave === "tempo:imaculado-coracao");
+  if (!coracao || !candidatos.some((c) => c !== coracao && c.grau === "memoria")) return candidatos;
+  return candidatos.map((c) =>
+    c.grau === "memoria" ? { ...c, grau: "memoria_facultativa" as const, precedencia: 12 } : c,
+  );
+}
+
 function resolver(
   t: DiaDoTempo,
-  candidatos: Candidato[],
+  doDia: Candidato[],
   sabado: boolean,
 ): Resolvido & { impedidas: Candidato[] } {
   const proprio = doTempo(t);
+  const candidatos = coracaoComOutraMemoria(doDia);
   // Memória facultativa nunca é a celebração do dia: fica à escolha ao lado do dia de semana.
-  // Duas memórias obrigatórias no mesmo dia: vale a de Nossa Senhora (Imaculado Coração × Santo Antônio).
+  // Outras duas memórias obrigatórias no mesmo dia: vale a de Nossa Senhora (a Mãe da Igreja, pela
+  // notificação de 2018).
   const todos = [proprio, ...candidatos.filter((c) => c.grau !== "memoria_facultativa")].sort(
     (a, b) => a.precedencia - b.precedencia || a.ordem - b.ordem,
   );
@@ -296,6 +310,8 @@ function montar(n: number, r: Resolvido): DiaLiturgico {
   const termina = anoLiturgico(n);
   const solene = p.grau === "solenidade" || p.grau === "festa";
   const penitencial = ["advento", "quaresma", "semana_santa"].includes(t.tempo);
+  // Finados: a missa dos fiéis defuntos não tem Glória, nem no domingo (o Creio fica, Diretório 2025).
+  const defuntos = p.grau === "comemoracao";
 
   let votiva: Votiva;
   if (solene || domingo || p.precedencia <= 9 || t.precedencia <= 9) votiva = "proibida";
@@ -317,10 +333,11 @@ function montar(n: number, r: Resolvido): DiaLiturgico {
     salterio: t.salterio,
     preceito: domingo || Boolean(p.preceito),
     gloria:
-      solene ||
-      (domingo && !penitencial) ||
-      Boolean(t.oitavaNatal) ||
-      p.chave === "tempo:quinta-santa",
+      !defuntos &&
+      (solene ||
+        (domingo && !penitencial) ||
+        Boolean(t.oitavaNatal) ||
+        p.chave === "tempo:quinta-santa"),
     creio: domingo || (p.grau === "solenidade" && !t.oitavaPascal),
     votiva,
     opcoes: r.opcoes,

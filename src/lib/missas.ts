@@ -10,6 +10,7 @@
 import { celebracaoDoCatalogo, comunsDa, nomeCurto, pedeCantosProprios } from "./catalogo";
 import { indicacaoDaFonte, lerFontes } from "./fontes";
 import { TEMPOS_DAS_MISSAS } from "./constants";
+import type { CorLiturgica } from "./liturgia";
 
 /** Uma linha da tabela `missas` (a celebração). */
 export type MissaDoCadastro = {
@@ -145,6 +146,39 @@ export function gruposDasMissas<T extends MissaDoCadastro>(
     else grupos.push({ grupo: g.nome, missas: [m] });
   }
   return grupos;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Cor litúrgica (a faixa do cartão da missa, as marcas e os pontos do seletor)
+// ------------------------------------------------------------------------------------------------
+
+/** A cor de cada tempo (as fichas do seletor e as missas sem cor no catálogo). No Tríduo, a da Paixão. */
+const COR_DO_TEMPO: Record<string, CorLiturgica> = {
+  Advento: "roxo",
+  "Tempo do Natal": "branco",
+  Quaresma: "roxo",
+  "Tríduo Pascal": "vermelho",
+  "Tempo Pascal": "branco",
+  "Tempo Comum": "verde",
+};
+
+export const corDoTempo = (tempo: string | null): CorLiturgica | null =>
+  tempo ? (COR_DO_TEMPO[tempo] ?? null) : null;
+
+/**
+ * A cor litúrgica da missa: a do catálogo (o 3º Domingo do Advento é rosa; Santo André, vermelho); sem
+ * ela ("Dia de semana do Advento", as missas criadas à mão), a do tempo escolhido ou do tempo principal.
+ * Os sacramentos e os Comuns não têm cor própria.
+ */
+export function corDaMissa(
+  m: Pick<MissaDoCadastro, "chave" | "tempo">,
+  tempo: string | null,
+): CorLiturgica | null {
+  const chave = m.chave ?? "";
+  const doCatalogo = chave ? celebracaoDoCatalogo(chave)?.cor : null;
+  if (doCatalogo) return doCatalogo;
+  if (chave.startsWith("sacramento:") || chave.startsWith("comum:")) return null;
+  return corDoTempo(tempo || m.tempo);
 }
 
 // ------------------------------------------------------------------------------------------------

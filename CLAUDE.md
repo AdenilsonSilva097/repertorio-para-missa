@@ -21,7 +21,8 @@ Padrão **client-heavy / BaaS (Backend-as-a-Service)**.
 ```
 Navegador (PWA, React 19 Client Components)
   ├─ Páginas "use client" → falam DIRETO com o Supabase (supabase-js, chave anon)
-  ├─ Service Worker (public/sw.js) — só o próprio app: network-first p/ navegações, SWR p/ assets
+  ├─ Service Worker (public/sw.js, só em produção) — só o próprio app: network-first p/ navegações,
+  │    SWR p/ assets, trocas de tela (RSC) direto à rede; versão nova espera o "Atualizar"
   └─ POST /api/merge-pdfs → Route Handler (Node) baixa PDFs e mescla com pdf-lib
                 │
                 ▼
@@ -95,7 +96,7 @@ src/
 │   ├── formulario-musica.tsx     # Formulário da música (nova e editar), em blocos; PDFs valem ao salvar
 │   ├── abas-musicas.tsx          # Músicas | Momentos da paróquia
 │   ├── logo.tsx                  # Ícone do app em SVG (barra do alto, login); `centralizado` p/ dentro de círculo
-│   ├── sw-registrar.tsx          # Registra o service worker
+│   ├── sw-registrar.tsx          # Registra o service worker (só em produção) e o aviso "versão nova: Atualizar"
 │   ├── cifra.tsx                 # Desenha a cifra digitada (acorde sobre a sílaba, refrão, marcas "1." e "R.")
 │   ├── seletor-tom.tsx           # "− G +" (sem chordsheetjs: a home usa)
 │   ├── use-midia.ts              # useMidia(TELA.lg/xl): leiaute que muda com a largura (não só o estilo)
@@ -298,7 +299,9 @@ NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55421 NEXT_PUBLIC_SUPABASE_ANON_KEY=<A
 - **App Router** com Server/Client Components, Route Handlers e Middleware (Next.js 15).
 - **Context API** para estado de auth global (`AuthProvider` + `useAuth`).
 - **shadcn/ui** (Radix + Tailwind + CVA) para componentes.
-- **PWA** com manifest + service worker (network-first p/ navegações HTML; stale-while-revalidate p/ assets; bypass para outras origens — o Supabase — e para `/api/` e `/auth/`). **Nunca** guardar respostas do banco no SW: com stale-while-revalidate, a consulta seguinte voltava com a resposta anterior (cache `v3` desde a 011; o bypass antes era por "supabase" no endereço, que não pega um Supabase local).
+- **PWA** com manifest + service worker (network-first p/ navegações HTML; stale-while-revalidate p/ assets; bypass para outras origens — o Supabase —, para `/api/` e `/auth/` e para as trocas de tela do Next, RSC: `?_rsc=` ou o cabeçalho `RSC`). **Nunca** guardar respostas do banco nem as trocas de tela no SW: com stale-while-revalidate, a consulta seguinte voltava com a resposta anterior, e depois de um deploy a troca de tela podia mostrar a tela antiga (cache `v4`; o bypass antes era por "supabase" no endereço, que não pega um Supabase local).
+- **Versão nova** (como no Cantate): o SW novo não assume sozinho (sem `skipWaiting` no `install`); `sw-registrar.tsx` mostra "Há uma versão nova do app. [Depois] [Atualizar]", e o "Atualizar" manda `{ tipo: "ATUALIZAR" }` ao SW que espera e recarrega no `controllerchange`. Não recarrega sozinho para não cair no meio de uma celebração. Ao voltar para o app (`visibilitychange`), procura versão nova. Mudar o `sw.js` é o que dispara o aviso; ao mudar a estratégia de cache, troque também o `CACHE_NAME`.
+- **No `yarn dev` não há SW** (ele guardava o JavaScript antigo entre uma mudança e outra; o registrador desregistra o que houver). Para testar o SW e o aviso, use o build de produção (`yarn build && yarn start`), numa cópia à parte se o `yarn dev` estiver rodando (a `.next` é a mesma).
 - **Optimistic UI / re-fetch** — após mutações, re-busca a lista (ex.: `fetchMusicas()`), sem cache global de dados.
 
 ---

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { AvisoDePermissao } from "@/components/aviso-de-permissao";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,7 +75,7 @@ export default function EditarMusicasPage() {
   const [filtroFonte, setFiltroFonte] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
   // Edit state
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -398,30 +400,10 @@ export default function EditarMusicasPage() {
   if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <Pencil className="h-6 w-6 text-primary" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight">Editar Músicas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Visualize, edite ou exclua músicas cadastradas
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+      <Cabecalho titulo="Músicas" descricao="As músicas cadastradas, para editar ou excluir" />
 
-      {/* Mensagem */}
-      {mensagem && (
-        <div
-          className={`mb-6 rounded-md p-3 text-sm ${
-            mensagem.tipo === "sucesso"
-              ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
-          }`}
-        >
-          {mensagem.texto}
-        </div>
-      )}
+      <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
       {/* Filtros */}
       <div className="mb-6 space-y-3">

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { AvisoDePermissao } from "@/components/aviso-de-permissao";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Music, Upload, Loader2 } from "lucide-react";
+import { Upload, Loader2 } from "lucide-react";
 import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
@@ -35,7 +37,7 @@ export default function CadastroMusicaPage() {
   const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<Missa[]>([]);
   const [loading, setLoading] = useState(false);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
   // Form state
   const [abrangencia, setAbrangencia] = useState<"todas" | "tempo_liturgico" | "data_especifica">("data_especifica");
@@ -233,30 +235,10 @@ export default function CadastroMusicaPage() {
 
   return (
     <div>
-      <div className="mx-auto max-w-lg px-4 py-8">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Music className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Cadastro de Música</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Adicione uma nova música ao repertório da missa
-          </p>
-        </div>
+      <div className="mx-auto max-w-lg px-4 pb-8 sm:py-8">
+        <Cabecalho titulo="Nova música" descricao="Adicione uma música ao repertório da paróquia" voltar="/musicas" />
 
-        {/* Mensagem de feedback */}
-        {mensagem && (
-          <div
-            className={`mb-6 rounded-md p-3 text-sm ${
-              mensagem.tipo === "sucesso"
-                ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800"
-                : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
-            }`}
-          >
-            {mensagem.texto}
-          </div>
-        )}
+        <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
         {/* Formulário */}
         <form onSubmit={handleSubmit} onKeyDown={evitarEnterQueSalva} className="space-y-5">

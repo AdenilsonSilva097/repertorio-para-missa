@@ -34,7 +34,8 @@ import {
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { InstalarApp } from "@/components/instalar-app";
-import { Logo } from "@/components/logo";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -129,7 +130,7 @@ export default function Home() {
   const [personalizarAberto, setPersonalizarAberto] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
-  const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
   /* estado do modal de duplicidade */
   const [showDupModal, setShowDupModal] = useState(false);
@@ -530,17 +531,8 @@ export default function Home() {
 
   return (
     <div>
-      <div className="mx-auto max-w-lg px-4 py-6">
-        {/* Header */}
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Logo centralizado className="h-11 w-11" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Selecione a missa e monte seu repertório
-          </p>
-        </div>
+      <div className="mx-auto max-w-lg px-4 pb-6 sm:py-8">
+        <Cabecalho logo titulo="Montar repertório" descricao="Escolha a missa e os cantos de cada momento" />
 
         {/* Instalar o app (some quando instalado ou com "Agora não") */}
         <InstalarApp />
@@ -626,9 +618,7 @@ export default function Home() {
 
         {/* Mensagem de erro do carregamento */}
         {!carregando && mensagem && !missaSelecionada && (
-          <div className="mt-6 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
-            {mensagem.texto}
-          </div>
+          <Aviso mensagem={mensagem} className="mt-6" />
         )}
 
         {/* Momentos — Accordion guiado */}
@@ -1102,18 +1092,7 @@ export default function Home() {
                   )}
               </div>
 
-              {/* Mensagem de feedback */}
-              {mensagem && (
-                <div
-                  className={`rounded-md p-3 text-sm ${
-                    mensagem.tipo === "sucesso"
-                      ? "border border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
-                      : "border border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-                  }`}
-                >
-                  {mensagem.texto}
-                </div>
-              )}
+              <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} />
 
               <Button
                 className="w-full"

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import {
-  FolderOpen,
   Loader2,
   Trash2,
   FileDown,
@@ -44,7 +45,7 @@ export default function RepertoriosSalvosPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [gerandoId, setGerandoId] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
   async function fetchRepertorios() {
     setLoading(true);
@@ -169,30 +170,10 @@ export default function RepertoriosSalvosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <FolderOpen className="h-6 w-6 text-primary" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight">Repertórios Salvos</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Visualize e gere PDFs dos repertórios anteriores
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+      <Cabecalho titulo="Repertórios salvos" descricao="Gere de novo o PDF de um repertório já montado" />
 
-      {/* Mensagem */}
-      {mensagem && (
-        <div
-          className={`mb-6 rounded-md p-3 text-sm ${
-            mensagem.tipo === "sucesso"
-              ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
-          }`}
-        >
-          {mensagem.texto}
-        </div>
-      )}
+      <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
       {/* Loading */}
       {loading ? (

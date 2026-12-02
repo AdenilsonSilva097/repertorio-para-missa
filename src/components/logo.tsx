@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
  * O ícone do app (public/icons) em vetor, redesenhado sobre o PNG original.
  * A folha e a nota usam currentColor (azul-marinho; claro no modo escuro); a cruz é sempre dourada.
  *
- * - Sem `centralizado`: a caixa é justa no desenho, para ficar ao lado de um texto (navbar).
+ * - Sem `centralizado`: a caixa é justa no desenho, para ficar ao lado de um texto (a barra do alto).
  *   Dê a altura e deixe a largura automática: `className="h-7 w-auto"`.
  * - Com `centralizado`: caixa quadrada com o desenho no centro óptico (como nos ícones do app:
  *   um pouco à direita, porque a cruz e a cabeça da nota pesam à esquerda), para dentro de um círculo.

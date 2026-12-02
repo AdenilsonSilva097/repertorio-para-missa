@@ -84,7 +84,10 @@ function useTelaAcesa() {
   return { suportado, ligada, alternar: () => setLigada((v) => !v) };
 }
 
-/** A cifra em texto de uma música, no tom escolhido. `?tom=G` abre já nesse tom. */
+/**
+ * A cifra em texto de uma música, no tom escolhido. `?tom=G` abre já nesse tom; `?modo=letra` abre só a
+ * letra (o "Ver a letra completa" da página da música), e dá para passar para a cifra.
+ */
 export default function CifraPage() {
   return (
     <Suspense fallback={<Carregando />}>
@@ -113,7 +116,7 @@ function Conteudo() {
   const [musica, setMusica] = useState<MusicaComCifra | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [delta, setDelta] = useState(0);
-  const [modo, setModo] = useState<"cifra" | "letra">("cifra");
+  const [modo, setModo] = useState<"cifra" | "letra">(busca.get("modo") === "letra" ? "letra" : "cifra");
   const [tamanho, setTamanho] = useState(tamanhoGuardado);
   const telaAcesa = useTelaAcesa();
 
@@ -163,7 +166,8 @@ function Conteudo() {
     }
   }, [tamanho]);
 
-  // Aberta em outra aba (da montagem), não há para onde voltar: vai para o início.
+  // Volta para de onde veio (a montagem, que fica guardada, ou a música); aberta direto (link colado, outra
+  // aba), não há para onde voltar: vai para o início.
   const voltar = () => (window.history.length > 1 ? router.back() : router.push("/"));
 
   if (erro)

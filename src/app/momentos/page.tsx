@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
+import { useConfirmar } from "@/components/confirmacao";
 import { AbasDeMusicas } from "@/components/abas-musicas";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import {
 export default function MomentosPage() {
   const supabase = createSupabaseBrowser();
   const { isEditor, loading: carregandoPerfil } = useAuth();
+  const confirmar = useConfirmar();
   const { daParoquia, recarregar, criar } = useMomentosDaParoquia();
   const [usos, setUsos] = useState<Map<string, number> | null>(null);
   const [novo, setNovo] = useState("");
@@ -72,10 +74,12 @@ export default function MomentosPage() {
     try {
       const texto = await acao();
       setMensagem({ tipo: "sucesso", texto });
-      await Promise.all([recarregar(), contarUsos()]);
     } catch (e) {
       setMensagem({ tipo: "erro", texto: e instanceof Error ? e.message : "Erro inesperado." });
     } finally {
+      // Também depois de um erro: a lista e a contagem podem estar velhas (outra pessoa pôs o momento numa
+      // música depois que a tela abriu, e o banco recusou apagar).
+      await Promise.all([recarregar(), contarUsos()]);
       setOcupado(false);
     }
   }
@@ -117,12 +121,24 @@ export default function MomentosPage() {
     });
   }
 
-  function juntar(m: MomentoDaParoquia) {
+  async function juntar(m: MomentoDaParoquia) {
     if (!destino) return;
     const nomeDestino = destino.startsWith("p:")
       ? daParoquia.find((x) => valorDaParoquia(x.id) === destino)?.nome
       : destino;
-    if (!confirm(`Passar as músicas de "${m.nome}" para "${nomeDestino}" e apagar "${m.nome}"?`)) return;
+    const ok = await confirmar({
+      titulo: "Juntar momentos?",
+      texto: (
+        <>
+          As músicas de <strong className="font-semibold text-foreground">{m.nome}</strong> passarão para{" "}
+          <strong className="font-semibold text-foreground">{nomeDestino}</strong>, e{" "}
+          <strong className="font-semibold text-foreground">{m.nome}</strong> será apagado. Esta ação não pode ser
+          desfeita.
+        </>
+      ),
+      acao: "Juntar",
+    });
+    if (!ok) return;
     executar(async () => {
       const { error } = await supabase.rpc("juntar_momentos", { p_de: m.id, p_para: destino });
       if (error) throw new Error(`Erro ao juntar: ${error.message}`);
@@ -131,8 +147,18 @@ export default function MomentosPage() {
     });
   }
 
-  function apagar(m: MomentoDaParoquia) {
-    if (!confirm(`Apagar o momento "${m.nome}"?`)) return;
+  async function apagar(m: MomentoDaParoquia) {
+    const ok = await confirmar({
+      titulo: "Apagar momento?",
+      texto: (
+        <>
+          <strong className="font-semibold text-foreground">{m.nome}</strong> será apagado dos momentos da paróquia.
+        </>
+      ),
+      acao: "Apagar",
+      perigo: true,
+    });
+    if (!ok) return;
     executar(async () => {
       const { error } = await supabase.from("momentos_paroquia").delete().eq("id", m.id);
       if (error) throw new Error(`Erro ao apagar: ${error.message}`);

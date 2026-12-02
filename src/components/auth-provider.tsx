@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
+import { esquecerASessao } from "@/lib/sessao";
 import type { User } from "@supabase/supabase-js";
 
 type Perfil = {
@@ -79,6 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function signOut() {
+    // A montagem, os filtros da lista...: quem entrar depois nesta aba não vê o que ficou de quem saiu.
+    esquecerASessao();
     await supabase.auth.signOut();
     setUser(null);
     setPerfil(null);

@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { evitarEnterQueSalva } from "@/lib/formulario";
 import {
+  ABRANGENCIAS,
   aplicarIndicacao,
   indicacaoDaFonte,
   lerFontes,
@@ -52,12 +53,6 @@ export type MusicaDoFormulario = {
 export const COLUNAS_DO_FORMULARIO =
   "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, cifra_chordpro, tom_original";
 
-const ABRANGENCIAS: { valor: Abrangencia; rotulo: string }[] = [
-  { valor: "todas", rotulo: "Todas" },
-  { valor: "tempo_liturgico", rotulo: "Um tempo" },
-  { valor: "data_especifica", rotulo: "Uma missa" },
-];
-
 /** Um PDF da música (cifra ou partitura): ver, trocar, remover ou enviar; tudo vale ao salvar. */
 type EstadoDoPdf = { arquivo: File | null; remover: boolean };
 
@@ -73,11 +68,14 @@ export function FormularioMusica({
   musica,
   missas,
   aoSalvar,
+  aoCancelar,
 }: {
   musica: MusicaDoFormulario | null;
   missas: MissaDoCadastro[];
   /** Depois de salvar uma música que já existia (a de "Nova" fica no formulário, limpo, para a próxima). */
   aoSalvar?: (titulo: string) => void;
+  /** "Cancelar"/"Voltar" sem salvar; sem ele, vai para a lista. */
+  aoCancelar?: () => void;
 }) {
   const supabase = createSupabaseBrowser();
   const { daParoquia, criar: criarMomento } = useMomentosDaParoquia();
@@ -436,9 +434,15 @@ export function FormularioMusica({
         <div className="mx-auto max-w-2xl space-y-2 px-4 py-3">
           <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} />
           <div className="flex gap-2">
-            <Button asChild variant="ghost" size="lg">
-              <Link href="/musicas">{editando ? "Cancelar" : "Voltar"}</Link>
-            </Button>
+            {aoCancelar ? (
+              <Button type="button" variant="ghost" size="lg" onClick={aoCancelar}>
+                {editando ? "Cancelar" : "Voltar"}
+              </Button>
+            ) : (
+              <Button asChild variant="ghost" size="lg">
+                <Link href="/musicas">{editando ? "Cancelar" : "Voltar"}</Link>
+              </Button>
+            )}
             <Button type="submit" size="lg" className="flex-1" disabled={salvando}>
               {salvando ? (
                 <>

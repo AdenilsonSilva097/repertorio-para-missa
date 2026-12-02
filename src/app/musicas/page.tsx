@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, CirclePlay, FileMusic, Loader2, Music2, Plus, Search, X } from "lucide-react";
+import { ChevronRight, Loader2, Plus, Search, X } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { AbasDeMusicas } from "@/components/abas-musicas";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
-import { AvisoDePermissao } from "@/components/aviso-de-permissao";
 import { Cabecalho } from "@/components/cabecalho";
 import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
@@ -22,9 +21,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { COLUNAS_MISSA, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
+import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
 import { MOMENTOS_DA_MISSA, rotuloDoMomento, semAcento, valorDaParoquia } from "@/lib/momentos";
-import { LIVROS, lerFontes, textoIndicada } from "@/lib/fontes";
+import { LIVROS, lerFontes } from "@/lib/fontes";
+import { autoresCurtos, ondeVale, oQueTem } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 type Musica = {
@@ -52,8 +52,9 @@ const SEM_FILTROS: Filtros = { busca: "", momento: "", abrangencia: "", missa: "
 /** Valor do "qualquer um" nos seletores dos filtros (o Select não aceita valor vazio). */
 const QUALQUER = "__qualquer";
 
-/* Os filtros ficam guardados enquanto a aba estiver aberta: editar uma música e voltar não os perde. */
+/* Os filtros e a rolagem ficam guardados enquanto a aba estiver aberta: abrir uma música e voltar não os perde. */
 const CHAVE_DOS_FILTROS = "repertorio-filtros-musicas";
+const CHAVE_DA_ROLAGEM = "repertorio-rolagem-musicas";
 function filtrosGuardados(): Filtros {
   if (typeof window === "undefined") return SEM_FILTROS;
   try {
@@ -65,23 +66,14 @@ function filtrosGuardados(): Filtros {
 
 const ficha = "h-9 w-auto shrink-0 gap-1.5 rounded-full px-3.5 text-sm [&>span]:max-w-44 [&>span]:truncate";
 
-/** Onde a música vale: "Todas as missas", "Advento, 2ª semana" ou a missa. */
-function ondeVale(m: Musica): string {
-  if (m.abrangencia === "todas") return "Todas as missas";
-  if (m.abrangencia === "tempo_liturgico")
-    return [m.tempo_liturgico, textoIndicada(m.tempo_liturgico, m.semana_de, m.semana_ate)]
-      .filter(Boolean)
-      .join(", ");
-  return m.missas ? rotuloDaMissa(m.missas) : "—";
-}
-
 /**
- * As músicas (editor e admin): a busca, os filtros em fichas e a lista. Cada música abre a página de
- * editar; "Nova" abre a de cadastrar (o mesmo formulário).
+ * As músicas (todos): a busca, os filtros em fichas e a lista, com os autores (distinguem as de título
+ * igual) e o que cada uma tem. Cada música abre a sua página (ver, ouvir, a cifra); editar fica lá. "Nova"
+ * e a aba dos momentos da paróquia, só para editor e admin.
  */
 export default function MusicasPage() {
   const supabase = createSupabaseBrowser();
-  const { isEditor, loading: carregandoPerfil } = useAuth();
+  const { isEditor } = useAuth();
   const { daParoquia } = useMomentosDaParoquia();
   const [missas, setMissas] = useState<MissaDoCadastro[]>([]);
   const [musicas, setMusicas] = useState<Musica[] | null>(null);
@@ -109,6 +101,38 @@ export default function MusicasPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* Depois que a lista aparece, volta para onde estava; guarda a rolagem ao sair da tela. */
+  const carregou = musicas !== null;
+  const rolagem = useRef(0);
+  useEffect(() => {
+    if (!carregou) return;
+    let y = 0;
+    try {
+      y = Number(sessionStorage.getItem(CHAVE_DA_ROLAGEM)) || 0;
+    } catch {
+      // Sem armazenamento: a lista começa do alto.
+    }
+    rolagem.current = y;
+    if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+    const aoRolar = () => {
+      rolagem.current = window.scrollY;
+    };
+    const aoSair = () => {
+      try {
+        sessionStorage.setItem(CHAVE_DA_ROLAGEM, String(Math.round(rolagem.current)));
+      } catch {
+        // Sem armazenamento: a lista só não volta para onde estava.
+      }
+    };
+    window.addEventListener("scroll", aoRolar, { passive: true });
+    window.addEventListener("pagehide", aoSair);
+    return () => {
+      window.removeEventListener("scroll", aoRolar);
+      window.removeEventListener("pagehide", aoSair);
+      aoSair();
+    };
+  }, [carregou]);
 
   function guardar(f: Filtros) {
     try {
@@ -156,23 +180,23 @@ export default function MusicasPage() {
   const comFiltros = Object.values(filtros).some(Boolean);
   const marcada = (valor: string) => valor && "border-primary/40 bg-secondary text-secondary-foreground";
 
-  if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
-
   return (
     <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
       <Cabecalho
         titulo="Músicas"
-        descricao="As músicas da paróquia: toque numa para editar"
+        descricao="As músicas da paróquia: toque numa para ver a cifra e ouvir"
         acoes={
-          <Button asChild size="sm" className="h-9">
-            <Link href="/musicas/nova">
-              <Plus />
-              Nova
-            </Link>
-          </Button>
+          isEditor && (
+            <Button asChild size="sm" className="h-9">
+              <Link href="/musicas/nova">
+                <Plus />
+                Nova
+              </Link>
+            </Button>
+          )
         }
       />
-      <AbasDeMusicas atual="musicas" />
+      {isEditor && <AbasDeMusicas atual="musicas" />}
 
       <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-3" />
 
@@ -282,7 +306,8 @@ export default function MusicasPage() {
           {filtradas.map((m) => {
             const momentos =
               m.momentos.map((v) => rotuloDoMomento(v, daParoquia)).join(", ") || "Sem momento";
-            const temCifra = m.tem_cifra || Boolean(m.cifra_pdf_url);
+            const autores = autoresCurtos(m);
+            const tem = oQueTem(m);
             return (
               <li key={m.id}>
                 <Link
@@ -291,20 +316,17 @@ export default function MusicasPage() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{m.titulo}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {momentos} · {ondeVale(m)}
+                    <p className="truncate text-xs">{autores || "Sem autor"}</p>
+                    {/* O que a música tem fica sempre à vista; o "onde" comprido é que se corta. */}
+                    <p className="flex gap-1 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {momentos} · {ondeVale(m)}
+                      </span>
+                      {tem && (
+                        <span className="shrink-0 whitespace-nowrap font-medium text-dourado-texto">· {tem}</span>
+                      )}
                     </p>
                   </div>
-                  <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
-                    <Music2 className={cn("h-3.5 w-3.5", !temCifra && "opacity-20")} aria-hidden />
-                    <FileMusic className={cn("h-3.5 w-3.5", !m.partitura_pdf_url && "opacity-20")} aria-hidden />
-                    <CirclePlay className={cn("h-3.5 w-3.5", !m.youtube_url && "opacity-20")} aria-hidden />
-                    <span className="sr-only">
-                      {[temCifra && "tem cifra", m.partitura_pdf_url && "tem partitura", m.youtube_url && "tem vídeo"]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                  </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </Link>
               </li>

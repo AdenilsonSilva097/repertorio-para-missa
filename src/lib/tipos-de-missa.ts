@@ -127,6 +127,14 @@ export function novoItem(momento: string | null, rotulo: string): ItemDoRepertor
   return { id: `item-${sequencial}`, momento, rotulo, musicas: [] };
 }
 
+/** Depois de trazer de volta uma montagem guardada (a página recarregou): os novos não repetem os ids dela. */
+export function continuarNumeracao(itens: ItemDoRepertorio[]) {
+  for (const { id } of itens) {
+    const n = Number(id.replace(/^item-/, ""));
+    if (Number.isFinite(n) && n > sequencial) sequencial = n;
+  }
+}
+
 /**
  * Os momentos do tipo. Ao trocar de tipo, as músicas já escolhidas ficam no momento equivalente; os
  * momentos com música que não têm lugar no tipo novo vão para o fim (nada se perde).

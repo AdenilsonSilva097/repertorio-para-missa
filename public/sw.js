@@ -1,13 +1,18 @@
-// v3: deixa de guardar as respostas de outros endereços (o banco). Trocar o nome
-// apaga, na ativação, o cache antigo, que podia ter respostas velhas do banco.
-const CACHE_NAME = "repertorio-missa-v3";
+// v4: não guarda as trocas de tela (RSC) e não assume sozinho: a versão nova espera o "Atualizar" do
+// aviso (components/sw-registrar.tsx), para não recarregar o app no meio de uma celebração.
+// Trocar o nome apaga, na ativação, o cache antigo (que tinha as trocas de tela guardadas).
+const CACHE_NAME = "repertorio-missa-v4";
 const STATIC_ASSETS = ["/", "/login"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
-  self.skipWaiting();
+  // Sem skipWaiting aqui: com uma versão já no ar, a nova espera o pedido de atualizar (abaixo). Na
+  // primeira visita não há o que esperar, e ela assume direto.
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
+});
+
+self.addEventListener("message", (event) => {
+  // "Atualizar", no aviso de versão nova: a versão que estava esperando assume, e a tela recarrega.
+  if (event.data && event.data.tipo === "ATUALIZAR") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -32,12 +37,15 @@ self.addEventListener("fetch", (event) => {
   // PDFs) vão sempre direto à rede: guardados aqui, a consulta seguinte voltava
   // com a resposta anterior (o momento recém-criado não aparecia). Antes isso era
   // decidido por "supabase" no endereço, que não vale para um Supabase local.
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
   // Rotas de API e de login: sempre direto à rede.
-  if (request.url.includes("/api/") || request.url.includes("/auth/")) {
-    return;
-  }
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
+
+  // Trocas de tela do Next (RSC: "?_rsc=" ou o cabeçalho RSC): sempre direto à rede. Guardadas, depois de
+  // um deploy a troca de tela podia mostrar a tela antiga.
+  if (url.searchParams.has("_rsc") || request.headers.get("RSC") === "1") return;
 
   // Navegações (HTML): network-first. Garante que o usuário online sempre
   // receba a versão mais recente após um deploy (evita servir um shell antigo
@@ -60,7 +68,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Demais GET (assets estáticos do Next, com hash imutável no nome):
+  // Demais GET (assets estáticos do Next, com hash imutável no nome, e os ícones):
   // stale-while-revalidate.
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

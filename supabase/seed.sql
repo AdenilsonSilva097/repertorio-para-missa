@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–011 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–012 (as 312 missas já vêm da 009). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -21,6 +21,8 @@
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio.
+--  · histórico das músicas (012): cadastro, edições de pessoas diferentes (uma hoje inativa), edição
+--    sem login ("Sistema"), músicas de antes do histórico e uma música excluída.
 -- ============================================================================================
 
 -- --------------------------------------------------------------------------------------------
@@ -93,8 +95,11 @@ INSERT INTO missas (id, nome, tempo, tempos, ordem, chave) VALUES
    '{"Tempo Comum"}', 9999, NULL);
 
 -- --------------------------------------------------------------------------------------------
--- Músicas
+-- Músicas, cadastradas pela Ana Admin: com o "login" dela na sessão (request.jwt.claims), o
+-- auth.uid() a devolve e o histórico da 012 registra quem cadastrou. As datas vêm mais abaixo.
 -- --------------------------------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', false);
+
 INSERT INTO musicas (
   id, titulo, autor_letra, autor_melodia, momentos, abrangencia, tempo_liturgico, missa_id,
   semana_de, semana_ate, youtube_url, cifra_pdf_url, partitura_pdf_url, cifra_chordpro,
@@ -771,9 +776,66 @@ $c$[A]Graças te damos, Se[D]nhor,
 [E]por teu amor sem me[A]dida.$c$,
  'A', '[]');
 
--- O cadastro antigo (música 59) grava o enum; o trigger preenche `momentos`.
+-- O cadastro antigo (música 59) grava o enum; o trigger preenche `momentos`. Sem login na sessão:
+-- no histórico, quem editou é o "Sistema".
+SELECT set_config('request.jwt.claims', '', false);
 UPDATE musicas SET momento = 'Ação de Graças', momentos = '{}'
  WHERE id = 'a0000000-0000-4000-8000-000000000059';
+
+-- --------------------------------------------------------------------------------------------
+-- Histórico das músicas (migração 012). Quem edita é o "login" da sessão; depois de cada edição,
+-- a data do registro recua para o dia do caso.
+--  · todas: cadastradas pela Ana há 60 dias;
+--  · 01: o Edu muda o autor da melodia; a Ana põe uma fonte e troca um acorde da cifra;
+--  · 02: a Edite (hoje inativa) muda as semanas; o Edu as volta e põe o link do YouTube;
+--  · 50: o Edu põe mais um momento da paróquia;
+--  · 59: cadastro de antes do histórico (sem registro) e editada pelo "Sistema";
+--  · 03: de antes do histórico e nunca editada (sem registro nenhum);
+--  · 99: cadastrada e editada pelo Edu e excluída pela Ana (só no banco: a tela não a mostra).
+-- --------------------------------------------------------------------------------------------
+UPDATE musicas_historico SET em = now() - interval '60 days' WHERE operacao = 'criou';
+UPDATE musicas_historico SET em = now() - interval '30 days'
+ WHERE musica_id = 'a0000000-0000-4000-8000-000000000059' AND operacao = 'editou';
+DELETE FROM musicas_historico
+ WHERE musica_id = 'a0000000-0000-4000-8000-000000000003'
+    OR (musica_id = 'a0000000-0000-4000-8000-000000000059' AND operacao = 'criou');
+
+-- Edite (hoje inativa), há 45 dias.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000005","role":"authenticated"}', false);
+UPDATE musicas SET semana_ate = 3 WHERE id = 'a0000000-0000-4000-8000-000000000002';
+UPDATE musicas_historico SET em = now() - interval '45 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+
+-- Edu Editor, há 20, 15, 14 e 8 dias.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', false);
+UPDATE musicas SET autor_melodia = 'Pe. Tiago Rocha, SJ' WHERE id = 'a0000000-0000-4000-8000-000000000001';
+UPDATE musicas_historico SET em = now() - interval '20 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+UPDATE musicas SET semana_ate = 2, youtube_url = 'https://www.youtube.com/watch?v=teste000002'
+ WHERE id = 'a0000000-0000-4000-8000-000000000002';
+UPDATE musicas_historico SET em = now() - interval '20 days' + interval '3 minutes'
+ WHERE id = (SELECT max(id) FROM musicas_historico);
+INSERT INTO musicas (id, titulo, momentos, abrangencia)
+VALUES ('a0000000-0000-4000-8000-000000000099', 'Canto de teste (excluído)', '{Entrada}', 'todas');
+UPDATE musicas_historico SET em = now() - interval '15 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+UPDATE musicas SET abrangencia = 'tempo_liturgico', tempo_liturgico = 'Quaresma'
+ WHERE id = 'a0000000-0000-4000-8000-000000000099';
+UPDATE musicas_historico SET em = now() - interval '14 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+UPDATE musicas
+   SET momentos = '{p:b0000000-0000-4000-8000-000000000001,p:b0000000-0000-4000-8000-000000000002,Final}'
+ WHERE id = 'a0000000-0000-4000-8000-000000000050';
+UPDATE musicas_historico SET em = now() - interval '8 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+
+-- Ana Admin, há 3 e 2 dias.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', false);
+DELETE FROM musicas WHERE id = 'a0000000-0000-4000-8000-000000000099';
+UPDATE musicas_historico SET em = now() - interval '3 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+UPDATE musicas
+   SET fontes = fontes || '[{"livro":"gradual_simples","parte":"gs:advento-1","nome_livro":null,"volume":null}]',
+       cifra_chordpro = replace(cifra_chordpro, 'des[A]pontar', 'des[A7]pontar')
+ WHERE id = 'a0000000-0000-4000-8000-000000000001';
+UPDATE musicas_historico SET em = now() - interval '2 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+
+-- A sessão volta a ficar sem login.
+SELECT set_config('request.jwt.claims', '', false);
 
 -- --------------------------------------------------------------------------------------------
 -- Repertórios salvos

@@ -302,6 +302,13 @@ export function indicacaoDaFonte(f: Fonte): Indicacao {
 
 export type Abrangencia = "todas" | "tempo_liturgico" | "data_especifica";
 
+/** As abrangências na ordem do formulário, com o rótulo de "Em quais missas" (também no histórico). */
+export const ABRANGENCIAS: { valor: Abrangencia; rotulo: string }[] = [
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "tempo_liturgico", rotulo: "Um tempo" },
+  { valor: "data_especifica", rotulo: "Uma missa" },
+];
+
 /** Onde a música vale, como o formulário guarda (campos de `musicas`). */
 export type OndeVale = {
   abrangencia: Abrangencia;

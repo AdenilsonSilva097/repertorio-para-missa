@@ -1,10 +1,12 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, Info } from "lucide-react";
 import { Cifra } from "@/components/cifra";
+import { TELA, useMidia } from "@/components/use-midia";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -42,6 +44,10 @@ export type TextosDaMusica = { titulo: string; autorLetra: string; autorMelodia:
  * reconhece os acordes e o tom provável e mostra a prévia. Ao salvar, o texto vira ChordPro
  * (`prepararCifraParaSalvar`), que é o que permite mudar o tom depois. Com a letra em maiúsculas (comum
  * nas cifras da internet), oferece "Passar para minúsculas", que dá para desfazer.
+ *
+ * No computador largo (como no Cantate), a prévia fica sempre ao lado da cifra, e a caixa cresce com o
+ * texto: as duas descem juntas com a página. No celular e no tablet, a prévia fica embaixo, quando pedida.
+ * Quem usa deixa o bloco sair da coluna do formulário nessa largura (o formulário da música faz isso).
  */
 export function EditorDeCifra({
   id,
@@ -61,8 +67,21 @@ export function EditorDeCifra({
   textos?: TextosDaMusica;
   aoMudarTextos?: (textos: TextosDaMusica) => void;
 }) {
+  const ladoALado = useMidia(TELA.xl);
   const [verPrevia, setVerPrevia] = useState(false);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const adiada = useDeferredValue(cifra);
+
+  // Lado a lado, a caixa da cifra cresce com o texto, como a prévia: as duas descem juntas com a página, em
+  // vez de a caixa rolar por dentro e a prévia não. No celular fica do tamanho de sempre.
+  useLayoutEffect(() => {
+    const caixa = campo.current;
+    if (!caixa) return;
+    caixa.style.height = "";
+    // A altura conta as bordas e a barra de rolagem de lado (as linhas não quebram), que o scrollHeight não tem.
+    if (ladoALado && caixa.scrollHeight > caixa.clientHeight)
+      caixa.style.height = `${caixa.scrollHeight + caixa.offsetHeight - caixa.clientHeight}px`;
+  }, [cifra, ladoALado]);
   const analise = useMemo(() => {
     const chordpro = paraChordPro(adiada);
     return chordpro
@@ -89,14 +108,22 @@ export function EditorDeCifra({
     setAntes(null);
   }
 
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>Cifra em texto</Label>
-      <p className="text-xs text-muted-foreground">
-        Cole a cifra de qualquer site, com os acordes em cima da letra. Com ela dá para mudar o tom
-        na tela e no PDF do repertório.
-      </p>
+  const explicacao = (
+    <p className="text-xs text-muted-foreground">
+      Cole a cifra de qualquer site, com os acordes em cima da letra. Com ela dá para mudar o tom na tela
+      e no PDF do repertório.
+    </p>
+  );
+
+  const editor = (
+    <div className="min-w-0 space-y-2">
+      {/* Lado a lado, em bloco como o título "Prévia": a caixa e a prévia começam na mesma altura. */}
+      <Label htmlFor={id} className={cn(ladoALado && "block")}>
+        Cifra em texto
+      </Label>
+      {!ladoALado && explicacao}
       <Textarea
+        ref={campo}
         id={id}
         rows={10}
         spellCheck={false}
@@ -109,7 +136,8 @@ export function EditorDeCifra({
         // Sem quebrar as linhas (rola para o lado): quebradas, a linha de acordes e a da letra quebram
         // em pontos diferentes, e os acordes saem de cima das sílabas.
         wrap="off"
-        className="font-mono leading-snug"
+        // Lado a lado a altura acompanha o texto (acima); a alça de puxar só atrapalharia.
+        className={cn("font-mono leading-snug", ladoALado && "min-h-56 resize-none")}
       />
 
       {antes ? (
@@ -174,18 +202,22 @@ export function EditorDeCifra({
             ) : (
               "Nenhum acorde reconhecido: a música fica só com a letra."
             )}
-            {" · "}
-            <button
-              type="button"
-              className="font-semibold underline"
-              onClick={() => setVerPrevia((v) => !v)}
-            >
-              {verPrevia ? "esconder prévia" : "ver prévia"}
-            </button>
+            {!ladoALado && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  className="font-semibold underline"
+                  onClick={() => setVerPrevia((v) => !v)}
+                >
+                  {verPrevia ? "esconder prévia" : "ver prévia"}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
-      {analise && verPrevia && (
+      {!ladoALado && analise && verPrevia && (
         <div className="max-h-96 overflow-auto rounded-md border bg-background p-3">
           <Cifra musica={lerChordPro(analise.chordpro)} className="text-sm" />
         </div>
@@ -220,6 +252,33 @@ export function EditorDeCifra({
             </SelectGroup>
           </SelectContent>
         </Select>
+      </div>
+    </div>
+  );
+
+  if (!ladoALado) return editor;
+
+  return (
+    <div className="space-y-2">
+      {explicacao}
+      <div className="grid grid-cols-2 items-start gap-x-6">
+        {editor}
+        <section aria-labelledby={`${id}-previa`} className="min-w-0 space-y-2">
+          <h3 id={`${id}-previa`} className="text-sm font-medium leading-none">
+            Prévia
+          </h3>
+          {analise ? (
+            <div className="rounded-md border bg-background px-3 py-2">
+              {/* Em 15px, a linha da prévia tem quase a altura da linha da caixa ao lado: o trecho que se
+                  edita à esquerda fica na mesma altura à direita. */}
+              <Cifra musica={lerChordPro(analise.chordpro)} className="text-[15px]" />
+            </div>
+          ) : (
+            <div className="grid min-h-56 place-items-center rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+              Cole a cifra ao lado: aqui aparece como ela vai ficar.
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -29,9 +29,12 @@ export default function NovaMusicaPage() {
   if (!isEditor) return <AvisoDePermissao carregando={carregandoPerfil} />;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 sm:py-8">
-      <Cabecalho titulo="Nova música" descricao="Adicione uma música ao repertório da paróquia" voltar="/musicas" />
-      <Aviso mensagem={erro} className="mb-3" />
+    // Larga no computador largo só para a cifra ficar ao lado da prévia; o resto fica na coluna de 2xl.
+    <div className="mx-auto max-w-2xl px-4 sm:py-8 xl:max-w-6xl">
+      <div className="xl:mx-auto xl:max-w-2xl">
+        <Cabecalho titulo="Nova música" descricao="Adicione uma música ao repertório da paróquia" voltar="/musicas" />
+        <Aviso mensagem={erro} className="mb-3" />
+      </div>
       <FormularioMusica musica={null} missas={missas} />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ListChecks, Loader2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
@@ -9,6 +9,7 @@ import { InstalarApp } from "@/components/instalar-app";
 import { useSemAbas } from "@/components/navegacao";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
+import { TELA, useMidia } from "@/components/use-midia";
 import { BarraDaMontagem } from "@/components/montagem/barra";
 import { CartaoDaCelebracao, EscolhaAMissa } from "@/components/montagem/celebracao";
 import { IncluirMomento } from "@/components/montagem/incluir-momento";
@@ -47,15 +48,6 @@ type Missa = MissaDoCadastro;
 /** Marca, no `history.state`, a entrada que o passo "Revisar e gerar" pôs na história. */
 const NA_REVISAO = "revisarRepertorio";
 
-/** Computador: a montagem em duas colunas (os momentos à esquerda, os cantos do momento à direita). */
-const TELA_GRANDE = "(min-width: 1024px)";
-function assinarTela(aviso: () => void) {
-  const consulta = window.matchMedia(TELA_GRANDE);
-  consulta.addEventListener("change", aviso);
-  return () => consulta.removeEventListener("change", aviso);
-}
-const useTelaGrande = () =>
-  useSyncExternalStore(assinarTela, () => window.matchMedia(TELA_GRANDE).matches, () => false);
 
 /**
  * Montar o repertório (o fluxo central): a missa (no cartão da celebração), os cantos de cada momento e,
@@ -64,7 +56,8 @@ const useTelaGrande = () =>
 export default function Home() {
   const supabase = createSupabaseBrowser();
   const { daParoquia } = useMomentosDaParoquia();
-  const telaGrande = useTelaGrande();
+  // Computador: a montagem em duas colunas (os momentos à esquerda, os cantos do momento à direita).
+  const telaGrande = useMidia(TELA.lg);
   const [missas, setMissas] = useState<Missa[]>([]);
   // Todas as músicas, carregadas uma vez; as da missa são escolhidas aqui (`encaixe`).
   const [todasMusicas, setTodasMusicas] = useState<Musica[]>([]);
@@ -218,11 +211,17 @@ export default function Home() {
       const item = itens[idx];
       if (!item) return;
       const tinha = item.musicas.includes(musicaId);
+      // Decide pelo estado atual (não pelo da tela): dois toques seguidos não põem a música duas vezes.
       setItens((atuais) =>
         atuais.map((i) =>
           i.id !== itemId
             ? i
-            : { ...i, musicas: tinha ? i.musicas.filter((x) => x !== musicaId) : [...i.musicas, musicaId] }
+            : {
+                ...i,
+                musicas: i.musicas.includes(musicaId)
+                  ? i.musicas.filter((x) => x !== musicaId)
+                  : [...i.musicas, musicaId],
+              }
         )
       );
       // Primeira música do momento: avança para o próximo.
@@ -318,7 +317,11 @@ export default function Home() {
           tipoMissa={tipoMissa}
           escolhidas={escolhidas}
           formato={tipoExportacao}
-          aoMudarFormato={setTipoExportacao}
+          aoMudarFormato={(f) => {
+            // O formato do PDF vale para todos: desfaz o que foi escolhido canto a canto.
+            setTipoExportacao(f);
+            setTipoPorMusica({});
+          }}
           tipoPorMusica={tipoPorMusica}
           aoMudarTipoDaMusica={(id, f) => setTipoPorMusica((prev) => ({ ...prev, [id]: f }))}
           tomPorMusica={tomPorMusica}
@@ -360,7 +363,8 @@ export default function Home() {
   return (
     <div
       data-cor={cor ?? undefined}
-      className={cn("mx-auto max-w-lg px-4 sm:py-8 lg:max-w-5xl", missaSelecionada ? "pb-28 sm:pb-28" : "pb-8")}
+      // Com a missa, embaixo fica o espaço da barra fixa, também no computador (sm:pt, não sm:py).
+      className={cn("mx-auto max-w-lg px-4 sm:pt-8 lg:max-w-5xl", missaSelecionada ? "pb-28" : "pb-8")}
     >
       <Cabecalho logo titulo="Montar repertório" descricao="Escolha a missa e os cantos de cada momento" />
 

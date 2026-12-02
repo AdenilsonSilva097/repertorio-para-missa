@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { FileDown, FileMusic, Loader2, Music2 } from "lucide-react";
+import { FileDown, FileMusic, Loader2, Music2, RotateCcw } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
@@ -96,6 +96,21 @@ export function Revisar({
   const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
   const unicas = [...new Map(escolhidas.map(({ musica }) => [musica.id, musica])).values()];
   const comPdf = unicas.filter((m) => temFormato(m, tipoEfetivo(m))).length;
+
+  /* "3 em partitura · 7 em cifra · 1 sem PDF nem cifra": por que nem todo canto muda com o formato */
+  const porFormato = { cifra: 0, partitura: 0, nada: 0 };
+  for (const { musica: m } of escolhidas) {
+    if (!temFormato(m, "cifra") && !temFormato(m, "partitura")) porFormato.nada++;
+    else porFormato[tipoEfetivo(m)]++;
+  }
+  const outro: Formato = formato === "cifra" ? "partitura" : "cifra";
+  const contagem = [
+    porFormato[formato] && `${porFormato[formato]} em ${formato}`,
+    porFormato[outro] && `${porFormato[outro]} em ${outro}`,
+    porFormato.nada && `${porFormato.nada} sem PDF nem cifra`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   /* os itens do PDF na ordem dos momentos; os títulos sem nada no formato ficam de fora */
   async function montarItens(): Promise<{ itens: ItemPdf[]; ignoradas: string[] }> {
@@ -197,7 +212,8 @@ export function Revisar({
 
   return (
     <>
-      <div className="mx-auto max-w-lg px-4 pb-44 sm:py-8">
+      {/* Embaixo, o espaço da barra do "Gerar PDF" (com a mensagem); no computador também (sm:pt, não sm:py). */}
+      <div className="mx-auto max-w-lg px-4 pb-44 sm:pt-8">
         <Cabecalho
           titulo="Revisar e gerar"
           descricao="O formato e o tom de cada canto, e onde salvar o repertório"
@@ -232,8 +248,12 @@ export function Revisar({
               );
             })}
           </div>
-          <p className="mt-1.5 px-1 text-xs text-muted-foreground">
-            Cada canto pode ter o seu, abaixo. Na cifra, a digitada (que muda de tom) vale mais que o PDF.
+          <p className="mt-2 px-1 text-xs font-medium" aria-live="polite">
+            {contagem}
+          </p>
+          <p className="mt-0.5 px-1 text-xs text-muted-foreground">
+            Trocar aqui muda todos os cantos que têm o formato; depois, cada um pode ter o seu, abaixo. Na
+            cifra, a digitada (que muda de tom) vale mais que o PDF.
           </p>
         </Grupo>
 
@@ -253,7 +273,7 @@ export function Revisar({
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-muted-foreground">{item.rotulo}</p>
                     <p className="text-sm font-medium leading-snug">{m.titulo}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                       {!temCifra && !temPartitura ? (
                         <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
                           Sem PDF nem cifra: fica de fora
@@ -272,7 +292,7 @@ export function Revisar({
                                 onClick={() => aoMudarTipoDaMusica(m.id, tipo)}
                                 title={disponivel ? undefined : `Esta música não tem ${tipo}`}
                                 className={cn(
-                                  "h-8 px-3 text-xs font-medium transition-colors [&+&]:border-l",
+                                  "h-8 px-2.5 text-xs font-medium transition-colors [&+&]:border-l",
                                   ativo ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent",
                                   !disponivel && "cursor-not-allowed opacity-40 hover:bg-background"
                                 )}
@@ -284,18 +304,21 @@ export function Revisar({
                         </div>
                       )}
                       {mostraTom && tom && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">Tom</span>
+                        <div className="flex items-center gap-0.5">
                           <SeletorDeTom compacto tom={tom} aoMudar={(d) => aoMudarTom(m, d)} />
-                          {tomPorMusica[m.id] && (
-                            <button
-                              type="button"
-                              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                              onClick={() => aoVoltarAoTomOriginal(m.id)}
-                            >
-                              original ({m.tom_original})
-                            </button>
-                          )}
+                          {/* Sempre no lugar (invisível no tom original): mudar o tom não empurra a linha. */}
+                          <button
+                            type="button"
+                            className={cn(
+                              "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                              !tomPorMusica[m.id] && "invisible"
+                            )}
+                            onClick={() => aoVoltarAoTomOriginal(m.id)}
+                            aria-label={`Voltar ao tom original (${m.tom_original})`}
+                            title={`Voltar ao tom original (${m.tom_original})`}
+                          >
+                            <RotateCcw className="h-4 w-4" />
+                          </button>
                         </div>
                       )}
                     </div>

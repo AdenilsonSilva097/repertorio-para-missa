@@ -180,7 +180,13 @@ function Conteudo() {
   const temCifra = Boolean(chordpro.trim());
 
   return (
-    <div className={cn("mx-auto max-w-3xl px-4 sm:py-8 print:max-w-none print:p-0", temCifra && "pb-24")}>
+    // Com a cifra, embaixo fica o espaço da barra de ferramentas, também no computador (sm:pt, não sm:py).
+    <div
+      className={cn(
+        "mx-auto max-w-3xl px-4 print:max-w-none print:p-0",
+        temCifra ? "pb-24 sm:pt-8" : "sm:py-8"
+      )}
+    >
       <Cabecalho
         titulo={musica.titulo}
         descricao={[autores, ...fontes].filter(Boolean).join(" · ") || undefined}
@@ -215,22 +221,27 @@ function Conteudo() {
               {[autores, ...fontes].filter(Boolean).join(" · ")}
             </p>
           )}
-          {modo === "cifra" && (capo || delta !== 0) && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 print:hidden">
+          {/* Uma linha sempre do mesmo tamanho: mudar o tom (o capo aparece e some) não empurra a cifra. */}
+          {modo === "cifra" && base && (
+            <div className="mb-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
               {capo && (
-                <span className="rounded-lg bg-dourado-suave px-2.5 py-1 text-xs font-semibold text-dourado-texto">
-                  Violão: capotraste na {capo.casa}ª casa, formas de {capo.forma}
+                <span
+                  className="rounded-lg bg-dourado-suave px-2.5 py-1 text-xs font-semibold text-dourado-texto"
+                  title={`Violão: capotraste na ${capo.casa}ª casa, com as formas de ${capo.forma}`}
+                >
+                  Capo na {capo.casa}ª casa, formas de {capo.forma}
                 </span>
               )}
-              {delta !== 0 && (
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                  onClick={() => setDelta(0)}
-                >
-                  Voltar ao tom original ({base})
-                </button>
-              )}
+              <button
+                type="button"
+                className={cn(
+                  "text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground",
+                  delta === 0 && "invisible"
+                )}
+                onClick={() => setDelta(0)}
+              >
+                Tom original ({base})
+              </button>
             </div>
           )}
 

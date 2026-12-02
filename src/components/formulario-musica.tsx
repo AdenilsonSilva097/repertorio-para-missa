@@ -416,7 +416,7 @@ export function FormularioMusica({
         </div>
       </Bloco>
 
-      <Bloco>
+      <Bloco largo>
         <EditorDeCifra
           id="cifra-texto"
           cifra={cifraTexto}
@@ -458,9 +458,15 @@ export function FormularioMusica({
   );
 }
 
-function Bloco({ titulo, children }: { titulo?: string; children: ReactNode }) {
+/**
+ * Um bloco do formulário, na coluna do formulário. `largo`: no computador largo sai da coluna (a cifra,
+ * para ficar ao lado da prévia); a página dá a largura (`max-w-2xl xl:max-w-6xl`).
+ */
+function Bloco({ titulo, largo = false, children }: { titulo?: string; largo?: boolean; children: ReactNode }) {
   return (
-    <section className="space-y-3 rounded-2xl border bg-card p-4">
+    <section
+      className={cn("mx-auto w-full max-w-2xl space-y-3 rounded-2xl border bg-card p-4", largo && "xl:max-w-none")}
+    >
       {titulo && <h2 className="font-serif text-base font-semibold">{titulo}</h2>}
       {children}
     </section>

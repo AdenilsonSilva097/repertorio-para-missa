@@ -91,7 +91,7 @@ export function Cifra({
             <p className="flex break-inside-avoid flex-wrap items-end">
               {linha.pares.map((par, j) => (
                 <span key={j} className="inline-flex flex-col">
-                  <span className="min-h-[1.3em] pr-1 text-[0.9em] font-bold text-blue-700 dark:text-blue-400 print:text-black">
+                  <span className="min-h-[1.3em] pr-1 text-[0.9em] font-bold text-dourado-texto print:text-black">
                     {par.acorde || " "}
                   </span>
                   <span className="whitespace-pre">

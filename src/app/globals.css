@@ -3,50 +3,78 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Cores do app (docs/proposta-leiaute.html): as do ícone. Marinho (a folha e a nota) é a cor principal,
+ * dourado (a cruz) fica nos detalhes, e o fundo é cor de papel. A cor litúrgica da missa escolhida
+ * (`--liturgica`, por `data-cor`) só aparece em faixas, pontos e marcas, nunca em texto pequeno.
+ */
 :root {
-  --background: 0 0% 100%;
-  --foreground: 0 0% 3.9%;
+  --background: 43 41% 97%; /* papel #FAF8F3 */
+  --foreground: 220 28% 15%; /* tinta #1B2230 */
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 3.9%;
+  --card-foreground: 220 28% 15%;
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 3.9%;
-  --primary: 0 0% 9%;
-  --primary-foreground: 0 0% 98%;
-  --secondary: 0 0% 96.1%;
-  --secondary-foreground: 0 0% 9%;
-  --muted: 0 0% 96.1%;
-  --muted-foreground: 0 0% 45.1%;
-  --accent: 0 0% 96.1%;
-  --accent-foreground: 0 0% 9%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 89.8%;
-  --input: 0 0% 89.8%;
-  --ring: 0 0% 3.9%;
-  --radius: 0.5rem;
+  --popover-foreground: 220 28% 15%;
+  --primary: 210 100% 14%; /* marinho #002449 (o do ícone) */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 214 39% 93%; /* marinho suave #E6ECF4 */
+  --secondary-foreground: 210 100% 14%;
+  --muted: 42 35% 93%; /* #F3EFE6 */
+  --muted-foreground: 220 11% 42%; /* #5E6676 */
+  --accent: 42 35% 93%;
+  --accent-foreground: 220 28% 15%;
+  --destructive: 4 77% 40%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 41 27% 86%; /* linha #E5DFD2 */
+  --input: 41 27% 86%;
+  --ring: 37 69% 46%; /* dourado no foco */
+  --dourado: 37 69% 46%; /* #C78824 (a cruz do ícone) */
+  --dourado-suave: 39 65% 91%;
+  --dourado-texto: 36 80% 30%;
+  --radius: 0.625rem;
+
+  /* Cor litúrgica: sem missa escolhida (ou sem cor no catálogo), o dourado. */
+  --liturgica: var(--dourado);
+
+  /* Altura das abas de baixo (celular); 0 no computador e nas telas sem abas. */
+  --altura-abas: calc(3.75rem + env(safe-area-inset-bottom));
 }
 
 .dark {
-  --background: 222 15% 8%;
-  --foreground: 210 20% 90%;
-  --card: 222 15% 11%;
-  --card-foreground: 210 20% 90%;
-  --popover: 222 15% 11%;
-  --popover-foreground: 210 20% 90%;
-  --primary: 210 20% 90%;
-  --primary-foreground: 222 15% 8%;
-  --secondary: 220 14% 16%;
-  --secondary-foreground: 210 20% 90%;
-  --muted: 220 14% 16%;
-  --muted-foreground: 215 14% 55%;
-  --accent: 220 14% 16%;
-  --accent-foreground: 210 20% 90%;
-  --destructive: 0 62.8% 45%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 220 13% 18%;
-  --input: 220 13% 18%;
-  --ring: 215 20% 65%;
+  --background: 218 40% 8%; /* #0C121C */
+  --foreground: 218 30% 93%;
+  --card: 218 35% 12%; /* #141C2A */
+  --card-foreground: 218 30% 93%;
+  --popover: 218 35% 12%;
+  --popover-foreground: 218 30% 93%;
+  --primary: 216 43% 84%; /* #C5D3E8 (o do ícone no escuro) */
+  --primary-foreground: 218 40% 8%;
+  --secondary: 221 41% 18%;
+  --secondary-foreground: 216 43% 84%;
+  --muted: 218 32% 15%;
+  --muted-foreground: 219 16% 66%;
+  --accent: 218 32% 15%;
+  --accent-foreground: 218 30% 93%;
+  --destructive: 5 70% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 32% 22%;
+  --input: 220 32% 22%;
+  --ring: 37 73% 59%;
+  --dourado: 37 73% 59%;
+  --dourado-suave: 36 37% 13%;
+  --dourado-texto: 37 73% 66%;
 }
+
+/* Cor litúrgica da celebração (lib/missas.ts: corDaMissa). O branco aparece em dourado. */
+[data-cor="roxo"] { --liturgica: 268 44% 44%; }
+[data-cor="rosa"] { --liturgica: 336 47% 55%; }
+[data-cor="branco"] { --liturgica: var(--dourado); }
+[data-cor="verde"] { --liturgica: 145 46% 34%; }
+[data-cor="vermelho"] { --liturgica: 4 77% 40%; }
+.dark [data-cor="roxo"], .dark[data-cor="roxo"] { --liturgica: 265 57% 69%; }
+.dark [data-cor="rosa"], .dark[data-cor="rosa"] { --liturgica: 335 61% 76%; }
+.dark [data-cor="verde"], .dark[data-cor="verde"] { --liturgica: 146 38% 54%; }
+.dark [data-cor="vermelho"], .dark[data-cor="vermelho"] { --liturgica: 7 74% 60%; }
 
 @theme inline {
   --color-background: hsl(var(--background));
@@ -68,12 +96,17 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-dourado: hsl(var(--dourado));
+  --color-dourado-suave: hsl(var(--dourado-suave));
+  --color-dourado-texto: hsl(var(--dourado-texto));
+  --color-liturgica: hsl(var(--liturgica));
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-literata);
 }
 
 @layer base {
@@ -91,6 +124,19 @@
   }
 }
 
+/* Sem abas: no computador, nas telas de foco (revisar, editar música, cifra) e com o teclado aberto. */
+@media (min-width: 640px) {
+  :root { --altura-abas: 0px; }
+}
+html[data-sem-abas],
+html[data-teclado] {
+  --altura-abas: 0px;
+}
+html[data-sem-abas] [data-abas],
+html[data-teclado] [data-abas] {
+  display: none;
+}
+
 /* Impressão (cifra em texto): folha A4 e sempre as cores claras, mesmo no tema escuro. */
 @media print {
   @page {
@@ -106,5 +152,6 @@
     --muted-foreground: 0 0% 30%;
     --primary: 0 0% 20%;
     --border: 0 0% 80%;
+    --altura-abas: 0px;
   }
 }

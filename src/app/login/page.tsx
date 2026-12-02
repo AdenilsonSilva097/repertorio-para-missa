@@ -3,7 +3,52 @@
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { BANCO_LOCAL, SENHA_DE_TESTE, USUARIOS_DE_TESTE } from "@/lib/banco-local";
 import { useState } from "react";
+
+/** Só no banco local de testes (lib/banco-local.ts): entrar como um usuário do seed, sem Google. */
+function EntrarNoBancoLocal() {
+  const [entrando, setEntrando] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function entrar(email: string) {
+    setEntrando(email);
+    setErro(null);
+    const { error } = await createSupabaseBrowser().auth.signInWithPassword({
+      email,
+      password: SENHA_DE_TESTE,
+    });
+    if (error) {
+      setErro(error.message);
+      setEntrando(null);
+      return;
+    }
+    window.location.assign("/");
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950/40">
+      <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+        Banco local de testes: entrar como
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {USUARIOS_DE_TESTE.map((u) => (
+          <Button
+            key={u.email}
+            variant="outline"
+            size="sm"
+            onClick={() => entrar(u.email)}
+            disabled={entrando !== null}
+            title={`${u.nome} · ${u.email}`}
+          >
+            {entrando === u.email ? "Entrando..." : u.rotulo}
+          </Button>
+        ))}
+      </div>
+      {erro && <p className="text-xs text-red-700 dark:text-red-400">{erro}</p>}
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [loading, setLoading] = useState<string | null>(null);
@@ -24,14 +69,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-dvh items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-8">
         {/* Header */}
         <div className="text-center">
           <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
             <Logo centralizado className="h-14 w-14" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">Repertório para Missa</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Faça login para acessar o sistema
           </p>
@@ -92,7 +137,9 @@ export default function LoginPage() {
         <p className="text-center text-xs text-muted-foreground">
           Ao entrar, você será direcionado para a página de autenticação do provedor selecionado.
         </p>
+
+        {BANCO_LOCAL && <EntrarNoBancoLocal />}
       </div>
-    </main>
+    </div>
   );
 }

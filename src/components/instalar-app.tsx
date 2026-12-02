@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Download, EllipsisVertical, MonitorDown, Share, SquarePlus } from "lucide-react";
+import { CircleCheck, Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   assinarInstalacao,
   instalar,
@@ -19,11 +20,14 @@ const semAssinatura = () => () => {};
 const icone = "mx-0.5 inline h-4 w-4 -translate-y-px align-middle";
 
 /**
- * Início: "Instale o app" (como no Cantate). Com o aviso do navegador (Android, Chrome e Edge no
- * computador), o botão Instalar abre a janela de instalação; sem ele (iPhone, outros navegadores), "Como
- * fazer" mostra o passo a passo. Some quando o app está instalado; "Agora não" esconde por 7 dias.
+ * "Instale o app" (como no Cantate). Com o aviso do navegador (Android, Chrome e Edge no computador), o
+ * botão Instalar abre a janela de instalação; sem ele (iPhone, outros navegadores), "Como fazer" mostra o
+ * passo a passo.
+ *
+ * No Montar é uma faixa de uma linha: some quando o app está instalado, e o X ("Agora não") esconde por
+ * 7 dias. Na Conta (`naConta`) fica sempre, sem o X, e diz quando o app já está instalado.
  */
-export function InstalarApp() {
+export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
   const id = useId();
   const { podeInstalar, instalado } = useSyncExternalStore(
     assinarInstalacao,
@@ -49,33 +53,73 @@ export function InstalarApp() {
   const [fechado, setFechado] = useState(false);
   const [comoFazer, setComoFazer] = useState(false);
 
-  if (!plataforma || pausado || fechado || instalado) return null;
+  if (!plataforma) return null;
+  if (naConta && instalado)
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <CircleCheck className="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden />
+        O app já está instalado neste aparelho.
+      </p>
+    );
+  if (!naConta && (pausado || fechado || instalado)) return null;
   const computador = plataforma === "computador";
   const endereco = window.location.host;
 
   return (
     <section
       aria-labelledby={id}
-      className="mb-6 rounded-lg border border-primary/30 bg-primary/5 p-4"
+      className={cn(
+        "rounded-xl border",
+        naConta ? "bg-card p-3" : "mb-4 border-dourado/40 bg-dourado-suave/60 py-2 pl-3 pr-1.5"
+      )}
     >
-      <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-          <Download className="h-4 w-4 text-primary" aria-hidden />
+      <div className="flex items-center gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-dourado/15 text-dourado-texto">
+          <Download className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={id} className="text-sm font-semibold">
+          <h2 id={id} className="text-sm font-semibold leading-tight">
             Instale o app {computador ? "neste computador" : "neste celular"}
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {plataforma === "iphone" && !podeInstalar
-              ? "No Safari: Compartilhar › Adicionar à Tela de Início"
-              : "Fica com ícone na tela de início e abre em tela cheia, como um aplicativo."}
-          </p>
+          {naConta && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Fica com ícone na tela de início e abre em tela cheia, como um aplicativo.
+            </p>
+          )}
         </div>
+        {podeInstalar ? (
+          <Button type="button" size="sm" onClick={() => void instalar()}>
+            Instalar
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant={comoFazer ? "outline" : "default"}
+            aria-expanded={comoFazer}
+            onClick={() => setComoFazer((v) => !v)}
+          >
+            {comoFazer ? "Esconder" : "Como fazer"}
+          </Button>
+        )}
+        {!naConta && (
+          <button
+            type="button"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+            aria-label="Agora não"
+            title="Agora não (volta em 7 dias)"
+            onClick={() => {
+              pausarInstalar(Date.now());
+              setFechado(true);
+            }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {comoFazer && !podeInstalar && (
-        <div className="mt-3 space-y-3 border-t border-primary/15 pt-3">
+        <div className={cn("mt-3 space-y-3 border-t border-dourado/20 pt-3", !naConta && "mr-1.5")}>
           {embutido && (
             <p className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               Você abriu o app dentro de outro aplicativo (Instagram, Facebook...), que não deixa
@@ -137,37 +181,6 @@ export function InstalarApp() {
           )}
         </div>
       )}
-
-      <div className="mt-3 flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground"
-          onClick={() => {
-            pausarInstalar(Date.now());
-            setFechado(true);
-          }}
-        >
-          Agora não
-        </Button>
-        {podeInstalar ? (
-          <Button type="button" size="sm" onClick={() => void instalar()}>
-            <Download />
-            Instalar
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant={comoFazer ? "outline" : "default"}
-            aria-expanded={comoFazer}
-            onClick={() => setComoFazer((v) => !v)}
-          >
-            {comoFazer ? "Esconder" : "Como fazer"}
-          </Button>
-        )}
-      </div>
     </section>
   );
 }

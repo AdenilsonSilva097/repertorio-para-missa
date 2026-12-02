@@ -7,9 +7,10 @@
  * litúrgico, lib/liturgia); os sacramentos, em todos menos o Tríduo; os Comuns, em nenhum (servem só
  * para marcar músicas no cadastro).
  */
-import { celebracaoDoCatalogo, comunsDa, nomeCurto } from "./catalogo";
+import { celebracaoDoCatalogo, comunsDa, nomeCurto, pedeCantosProprios } from "./catalogo";
 import { indicacaoDaFonte, lerFontes } from "./fontes";
 import { TEMPOS_DAS_MISSAS } from "./constants";
+import type { CorLiturgica } from "./liturgia";
 
 /** Uma linha da tabela `missas` (a celebração). */
 export type MissaDoCadastro = {
@@ -148,6 +149,39 @@ export function gruposDasMissas<T extends MissaDoCadastro>(
 }
 
 // ------------------------------------------------------------------------------------------------
+// Cor litúrgica (a faixa do cartão da missa, as marcas e os pontos do seletor)
+// ------------------------------------------------------------------------------------------------
+
+/** A cor de cada tempo (as fichas do seletor e as missas sem cor no catálogo). No Tríduo, a da Paixão. */
+const COR_DO_TEMPO: Record<string, CorLiturgica> = {
+  Advento: "roxo",
+  "Tempo do Natal": "branco",
+  Quaresma: "roxo",
+  "Tríduo Pascal": "vermelho",
+  "Tempo Pascal": "branco",
+  "Tempo Comum": "verde",
+};
+
+export const corDoTempo = (tempo: string | null): CorLiturgica | null =>
+  tempo ? (COR_DO_TEMPO[tempo] ?? null) : null;
+
+/**
+ * A cor litúrgica da missa: a do catálogo (o 3º Domingo do Advento é rosa; Santo André, vermelho); sem
+ * ela ("Dia de semana do Advento", as missas criadas à mão), a do tempo escolhido ou do tempo principal.
+ * Os sacramentos e os Comuns não têm cor própria.
+ */
+export function corDaMissa(
+  m: Pick<MissaDoCadastro, "chave" | "tempo">,
+  tempo: string | null,
+): CorLiturgica | null {
+  const chave = m.chave ?? "";
+  const doCatalogo = chave ? celebracaoDoCatalogo(chave)?.cor : null;
+  if (doCatalogo) return doCatalogo;
+  if (chave.startsWith("sacramento:") || chave.startsWith("comum:")) return null;
+  return corDoTempo(tempo || m.tempo);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Contexto e sugestão das músicas
 // ------------------------------------------------------------------------------------------------
 
@@ -162,7 +196,21 @@ export type Contexto = {
   tempo: string | null;
   /** Semana do tempo, pelo número do domingo (0 na Quarta-feira de Cinzas); null nas demais missas. */
   semana: number | null;
+  /** A missa pede os seus cantos nos momentos próprios (`pedeCantosProprios`, fora das comemorações). */
+  cantosProprios: boolean;
 };
+
+/**
+ * Memória que, no tempo escolhido, é só comemoração: na Quaresma e de 17 a 31/12 (fim do Advento e oitava
+ * do Natal) a missa é a do dia, e do santo só se diz a coleta; os cantos são os do tempo.
+ */
+function soComemoracao(chave: string, tempo: string | null): boolean {
+  const grau = celebracaoDoCatalogo(chave)?.grau;
+  if (grau !== "memoria" && grau !== "memoria_facultativa") return false;
+  if (tempo === "Quaresma") return true;
+  const d = dataDaMissa({ chave });
+  return d !== null && d.mes === 12 && d.dia >= 17;
+}
 
 /** Semana pelo número do domingo da chave: "tempo:comum-15" → 15; "tempo:cinzas" → 0. */
 function semanaDaChave(chave: string | null): number | null {
@@ -173,18 +221,33 @@ function semanaDaChave(chave: string | null): number | null {
 
 /**
  * O tempo é o escolhido na tela (Santo André no Advento traz as músicas do Advento; no Tempo Comum, as
- * do Tempo Comum); sem tempo escolhido, o tempo principal da missa.
+ * do Tempo Comum); sem tempo escolhido, o tempo principal da missa. Mas numa solenidade, festa ou memória,
+ * as do tempo saem dos momentos próprios (`tempoForaDasSugestoes`).
  */
 export function contextoDaMissa(missa: MissaDoCadastro, tempo: string | null): Contexto {
   const comuns = missa.chave ? comunsDa(missa.chave).map((c) => `comum:${c}`) : [];
+  const doTempo = tempo || missa.tempo;
   return {
     missaId: missa.id,
     chave: missa.chave,
     comuns,
-    tempo: tempo || missa.tempo,
+    tempo: doTempo,
     semana: semanaDaChave(missa.chave),
+    cantosProprios: Boolean(
+      missa.chave && pedeCantosProprios(missa.chave) && !soComemoracao(missa.chave, doTempo)
+    ),
   };
 }
+
+/** Momentos em que a celebração pede os seus cantos; o Ordinário, o salmo e a aclamação ficam como estão. */
+const MOMENTOS_PROPRIOS = ["Entrada", "Ofertório", "Comunhão", "Pós-comunhão", "Final"];
+
+/**
+ * Numa solenidade, festa ou memória, as músicas do tempo saem da entrada, do ofertório, da comunhão, da
+ * pós-comunhão e do canto final (Corpus Christi não sugere as do Tempo Comum); quem monta pode mostrá-las.
+ */
+export const tempoForaDasSugestoes = (momento: string | null, ctx: Contexto | null) =>
+  Boolean(ctx?.cantosProprios && momento !== null && MOMENTOS_PROPRIOS.includes(momento));
 
 export type MusicaParaSugerir = {
   abrangencia: "todas" | "tempo_liturgico" | "data_especifica";

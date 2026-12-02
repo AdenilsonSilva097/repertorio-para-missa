@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { BookMarked, Plus, X } from "lucide-react";
-import { ItensDasMissas } from "@/components/itens-missas";
+import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -185,14 +185,14 @@ function NovaFonte({
           <Label htmlFor="fonte-celebracao">
             {livro === "missal_romano" ? "Celebração da antífona" : "Celebração do Gradual Romano"}
           </Label>
-          <Select value="" onValueChange={(v) => aoAdicionar({ ...vazia(livro), parte: v })}>
-            <SelectTrigger id="fonte-celebracao">
-              <SelectValue placeholder="Escolha a celebração..." />
-            </SelectTrigger>
-            <SelectContent>
-              <ItensDasMissas missas={celebracoes} valor="chave" />
-            </SelectContent>
-          </Select>
+          <SeletorDeMissa
+            id="fonte-celebracao"
+            missas={celebracoes}
+            campo="chave"
+            valor=""
+            aoEscolher={(v) => aoAdicionar({ ...vazia(livro), parte: v })}
+            placeholder="Escolha a celebração..."
+          />
         </div>
       )}
 

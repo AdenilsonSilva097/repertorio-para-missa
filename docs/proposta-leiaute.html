@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Proposta de leiaute</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores (as da proposta; o documento usa as mesmas) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --marca: light-dark(#002449, #C5D3E8);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#C78824, #E3AA4C);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --erro: light-dark(#B42318, #F08A7E);
+  --erro-suave: light-dark(#FDECEA, #3A1714);
+  --bezel: light-dark(#23262D, #000000);
+
+  /* Cores litúrgicas (o "branco" aparece em dourado: branco não se vê sobre o papel) */
+  --roxo: light-dark(#6E3FA3, #A983DD);
+  --rosa: light-dark(#C2557F, #E79BBB);
+  --branco: light-dark(#B8862B, #E3AA4C);
+  --verde: light-dark(#2E7D4F, #5CB683);
+  --vermelho: light-dark(#B42318, #E5604F);
+  --lit: var(--roxo);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+.c-roxo { --c: var(--roxo); }
+.c-rosa { --c: var(--rosa); }
+.c-branco { --c: var(--branco); }
+.c-verde { --c: var(--verde); }
+.c-vermelho { --c: var(--vermelho); }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 16px/1.6 var(--sans);
+}
+a { color: var(--primaria); }
+code, .codigo { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1120px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-marca { display: flex; align-items: center; gap: 12px; }
+.doc-marca .logo { height: 40px; }
+.doc-marca small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-marca b { font: 600 15px var(--sans); }
+.tema { display: inline-flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.tema button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.tema button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 46px)/1.1 var(--serif); margin: 40px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 760px; margin: 0; }
+h2 { font: 600 clamp(24px, 3.5vw, 30px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 19px/1.3 var(--serif); margin: 32px 0 8px; }
+.secao { padding-top: 64px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 780px; }
+.sumario { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
+.sumario a { display: inline-block; padding: 5px 12px; border: 1px solid var(--linha); border-radius: 999px; text-decoration: none; color: var(--tinta); font-size: 14px; background: var(--superficie); }
+.sumario a:hover { border-color: var(--primaria); }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+
+.tabela-rolagem { overflow-x: auto; margin-top: 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+th { font-weight: 600; background: var(--superficie-2); font-size: 13px; color: var(--tinta-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 500; }
+.plano td:first-child { white-space: nowrap; }
+.cartoes.cinco { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+td .codigo { white-space: nowrap; }
+
+.principios { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 24px; padding: 0; list-style: none; margin-top: 16px; max-width: none !important; }
+.principios li { padding-left: 28px; position: relative; }
+.principios li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 10px; height: 10px; border-radius: 3px; background: var(--dourado); transform: rotate(45deg); }
+.principios b { font-weight: 600; }
+.principios span { color: var(--tinta-2); }
+
+.amostras { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+.amostra { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.amostra > span { display: block; height: 56px; border-bottom: 1px solid var(--linha); }
+.amostra div { padding: 10px 12px; }
+.amostra b { font-weight: 600; }
+.amostra small { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--tinta-2); }
+.amostra p { margin: 6px 0 0; font-size: 13.5px; color: var(--tinta-2); line-height: 1.45; }
+
+.liturgicas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+.tipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 16px; }
+.tipo-amostra { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; }
+.tipo-amostra .g-serif { font: 600 26px/1.2 var(--serif); }
+.tipo-amostra .g-sans { font: 500 20px/1.3 var(--sans); }
+.tipo-amostra small { display: block; color: var(--tinta-2); font-size: 13px; margin-top: 6px; }
+
+pre.bloco-codigo { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 12.5px/1.55 var(--mono); margin: 16px 0 0; }
+pre.bloco-codigo .com { color: var(--tinta-2); }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 780px; }
+.nota b { color: var(--dourado-texto); }
+
+/* ───────────── Galeria de telas ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 36px 32px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 318px; max-width: 100%; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--tinta-2); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tinta-2); }
+.rotulo.novo { color: var(--primaria); }
+.rotulo.novo::before { background: var(--dourado); }
+figcaption { font-size: 14px; line-height: 1.5; color: var(--tinta-2); margin-top: 14px; }
+figcaption b { color: var(--tinta); font-weight: 600; }
+figcaption ul, figcaption ol { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+figcaption ol li::marker { color: #D93025; font-weight: 700; }
+
+/* ───────────── O celular ───────────── */
+.fone {
+  width: 318px; max-width: 100%; height: 640px;
+  border: 9px solid var(--bezel); border-radius: 42px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 12.5px/1.4 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 32px -12px rgb(0 0 0 / .25);
+  user-select: none;
+}
+.fone button { font: inherit; color: inherit; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.i-p { width: 13px; height: 13px; }
+.i-pp { width: 11px; height: 11px; stroke-width: 3; }
+.logo { height: 22px; width: auto; aspect-ratio: 574 / 725; color: var(--marca); flex-shrink: 0; }
+
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 22px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 22px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo h4 { font: 600 16px/1.2 var(--serif); margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-topo .logo { height: 20px; }
+.ico-btn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: none; color: var(--tinta-2); cursor: pointer; flex-shrink: 0; }
+.ico-btn.ativo { background: var(--dourado-suave); color: var(--dourado-texto); }
+.f-tela { flex: 1; overflow-y: auto; padding: 12px; position: relative; scrollbar-width: none; }
+.f-tela::-webkit-scrollbar { display: none; }
+.f-tela.sem-pad { padding: 0; }
+.f-abas { display: flex; background: var(--superficie); border-top: 1px solid var(--linha); padding: 6px 2px 14px; flex-shrink: 0; }
+.f-aba { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--tinta-2); }
+.f-aba .pilula { display: grid; place-items: center; width: 50px; height: 26px; border-radius: 13px; }
+.f-aba.ativa { color: var(--tinta); font-weight: 600; }
+.f-aba.ativa .pilula { background: var(--primaria-suave); color: var(--primaria); }
+.f-barra { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.f-barra .resumo { flex: 1; min-width: 0; }
+.f-barra .resumo b { display: block; font-size: 13px; }
+.f-barra .resumo small { color: var(--tinta-2); font-size: 11px; }
+.f-barra.so-botao { padding-bottom: 18px; }
+.f-busca { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; height: 36px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie); color: var(--tinta-2); flex-shrink: 0; }
+.fichas { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px; flex-shrink: 0; scrollbar-width: none; }
+.fichas::-webkit-scrollbar { display: none; }
+.fichas-inline { display: flex; flex-wrap: wrap; gap: 6px; }
+.f-toast { position: absolute; left: 12px; right: 12px; bottom: 132px; background: var(--tinta); color: var(--papel); border-radius: 10px; padding: 9px 12px; font-size: 11.5px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 5; }
+.f-toast.visivel { opacity: 1; transform: none; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 11px; font: 600 12.5px var(--sans) !important; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-pri:disabled { opacity: .45; cursor: default; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta); }
+.btn-fant { background: none; color: var(--tinta-2) !important; }
+.btn-p { height: 30px; padding: 0 10px; border-radius: 9px; font-size: 11.5px !important; }
+.largo { width: 100%; }
+.flex1 { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid var(--linha); background: var(--superficie); font-size: 11.5px; font-weight: 500; white-space: nowrap; color: var(--tinta); }
+.chip.ativo { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
+.chip.tracejado { border-style: dashed; color: var(--tinta-2); background: none; }
+.ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--lit)); flex-shrink: 0; display: inline-block; }
+.chip.ativo .ponto { box-shadow: 0 0 0 1.5px var(--primaria-texto); }
+.seg { display: inline-flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg button { border: 0; background: none; padding: 0 11px; height: 30px; font-size: 11.5px; font-weight: 500; color: var(--tinta-2); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.seg button + button { border-left: 1px solid var(--linha); }
+.seg button.ativo { background: var(--primaria); color: var(--primaria-texto); }
+.seg button:disabled { opacity: .35; cursor: default; }
+.seg button small { opacity: .7; font-size: 10px; }
+.seg-cheio { display: flex; }
+.seg-cheio button { flex: 1; justify-content: center; height: 34px; }
+.seg-mini button { height: 26px; padding: 0 8px; font-size: 10.5px; }
+.tom { display: inline-flex; align-items: center; border: 1px solid var(--linha); border-radius: 9px; overflow: hidden; background: var(--superficie); }
+.tom button { width: 28px; height: 26px; border: 0; background: none; cursor: pointer; color: var(--tinta-2); font-size: 14px !important; }
+.tom b { min-width: 24px; text-align: center; font-size: 12px; font-family: var(--mono); }
+.grupo-titulo { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 16px 2px 7px; }
+.grupo-titulo:first-child { margin-top: 2px; }
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--primaria); color: var(--primaria-texto); font-weight: 600; flex-shrink: 0; }
+
+/* Cartão da celebração (faixa na cor litúrgica) */
+.celebracao { position: relative; background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 11px 12px 11px 19px; overflow: hidden; }
+.celebracao::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--c, var(--lit)); }
+.sobre { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--tinta-2); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.nome-missa { font: 600 17px/1.25 var(--serif); margin: 3px 0 9px; }
+.celebracao .linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.link-btn { border: 0; background: none; color: var(--primaria) !important; font-weight: 600 !important; font-size: 12px; cursor: pointer; padding: 4px 2px; margin-left: auto; }
+.sobre .link-btn { text-transform: none; letter-spacing: 0; padding: 0 0 0 8px; font: 600 12px var(--sans) !important; }
+
+/* Momentos (exemplo que funciona) */
+.momentos { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.momento { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.momento.aberto { border-color: color-mix(in srgb, var(--primaria) 40%, var(--linha)); box-shadow: 0 4px 14px -8px rgb(0 0 0 / .25); }
+.m-cab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px 9px 12px; background: none; border: 0; text-align: left; cursor: pointer; min-height: 44px; }
+.m-marca { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--linha); display: grid; place-items: center; flex-shrink: 0; color: #fff; }
+.momento.feito .m-marca { background: var(--lit); border-color: var(--lit); }
+.m-txt { flex: 1; min-width: 0; }
+.m-txt b { display: block; font-weight: 600; font-size: 13px; }
+.m-txt small { display: block; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.m-seta { color: var(--tinta-2); transition: transform .2s; }
+.momento.aberto .m-seta { transform: rotate(180deg); }
+.cantos { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 5px; }
+.canto { display: flex; align-items: center; gap: 2px; border-radius: 10px; border: 1px solid var(--linha); background: var(--papel); }
+.canto.sel { border-color: var(--lit); background: color-mix(in srgb, var(--lit) 9%, var(--superficie)); }
+.c-sel { flex: 1; display: flex; align-items: flex-start; gap: 10px; padding: 9px 4px 9px 10px; background: none; border: 0; text-align: left; cursor: pointer; min-width: 0; }
+.caixa { width: 19px; height: 19px; border-radius: 6px; border: 1.5px solid var(--tinta-2); display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; color: #fff; }
+.canto.sel .caixa { background: var(--lit); border-color: var(--lit); }
+.c-txt { min-width: 0; }
+.c-txt b { display: block; font-weight: 600; font-size: 12.5px; line-height: 1.3; }
+.c-txt small { display: block; color: var(--tinta-2); font-size: 11px; }
+.motivo { display: inline-block; white-space: nowrap; margin-top: 4px; font-size: 10px; font-weight: 600; padding: 1px 8px; border-radius: 9px; background: var(--dourado-suave); color: var(--dourado-texto); }
+.c-acoes { display: flex; gap: 4px; padding-right: 7px; }
+.mini { height: 32px; min-width: 32px; border-radius: 9px; border: 1px solid var(--linha); background: var(--superficie); display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 600 !important; font-size: 10.5px !important; color: var(--tinta-2) !important; padding: 0 8px; cursor: pointer; }
+.m-mais { display: flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tinta-2) !important; font-size: 11.5px !important; padding: 6px 4px 0; cursor: pointer; }
+.incluir { margin-top: 8px; width: 100%; height: 40px; border: 1.5px dashed var(--linha); border-radius: 12px; background: none; color: var(--tinta-2) !important; font-weight: 600 !important; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+
+/* Escolher a missa */
+.g-titulo { position: sticky; top: 0; background: var(--papel); padding: 12px 14px 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); z-index: 1; }
+.opcao { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 42px; border-bottom: 1px solid color-mix(in srgb, var(--linha) 55%, transparent); }
+.opcao > span:not(.ponto):not(.data) { flex: 1; }
+.opcao .data { font-family: var(--mono); font-size: 11px; color: var(--tinta-2); white-space: nowrap; }
+.opcao.escolhida { background: var(--primaria-suave); font-weight: 600; }
+.opcao.escolhida .i { color: var(--primaria); }
+
+/* Revisar */
+.resumo-missa { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; }
+.resumo-missa b { font: 600 13.5px var(--serif); flex: 1; }
+.resumo-missa small { color: var(--tinta-2); font-size: 11px; }
+.folha { list-style: none; padding: 0; margin: 0; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; }
+.folha li { display: flex; gap: 10px; padding: 9px 10px; border-bottom: 1px solid var(--linha); }
+.folha li:last-child { border-bottom: 0; }
+.folha .n { width: 20px; height: 20px; border-radius: 50%; background: var(--superficie-2); display: grid; place-items: center; font-size: 10.5px; font-weight: 600; color: var(--tinta-2); flex-shrink: 0; }
+.folha-txt { flex: 1; min-width: 0; }
+.folha-txt small { color: var(--tinta-2); font-size: 10.5px; }
+.folha-txt b { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ajustes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.radios { display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; }
+.radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+.radio:last-child { border-bottom: 0; }
+.bolinha { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--tinta-2); flex-shrink: 0; margin-top: 1px; }
+.radio.ativo .bolinha { border: 5px solid var(--primaria); }
+.radio b { display: block; font-size: 12.5px; font-weight: 600; }
+.radio small { color: var(--tinta-2); font-size: 11px; }
+
+/* Salvos */
+.g-titulo2 { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 14px 2px 7px; }
+.g-titulo2:first-child { margin-top: 0; }
+.salvo { position: relative; display: flex; gap: 8px; align-items: center; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 6px 10px 17px; margin-bottom: 7px; }
+.salvo::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); border-radius: 12px 0 0 12px; }
+.salvo-txt { flex: 1; min-width: 0; }
+.salvo-txt b { display: block; font: 600 13.5px/1.3 var(--serif); }
+.salvo-txt small { display: block; color: var(--tinta-2); font-size: 11px; }
+.salvo-acoes { display: flex; align-items: center; gap: 2px; }
+.menu-pop { position: absolute; right: 8px; top: 46px; z-index: 3; width: 170px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; box-shadow: 0 10px 30px -10px rgb(0 0 0 / .35); padding: 4px; }
+.menu-pop a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: var(--tinta); text-decoration: none; font-size: 12px; }
+.menu-pop a:first-child { background: var(--superficie-2); }
+.menu-pop a.perigo { color: var(--erro); }
+.menu-pop hr { border: 0; border-top: 1px solid var(--linha); margin: 4px 0; }
+
+/* Músicas */
+.f-sub { padding: 10px 12px 0; flex-shrink: 0; }
+.musica-linha { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--linha); background: var(--superficie); }
+.musica-linha div { flex: 1; min-width: 0; }
+.musica-linha b { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.musica-linha small { display: block; color: var(--tinta-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tem { display: flex; gap: 5px; color: var(--tinta-2); }
+.tem .apagado { opacity: .22; }
+.contagem { padding: 8px 14px; font-size: 11px; color: var(--tinta-2); }
+
+/* Editar música */
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+.bloco-t { font: 600 13.5px var(--serif); margin-bottom: 9px; display: flex; align-items: center; gap: 8px; }
+.tag { font: 600 10px var(--sans); background: var(--superficie-2); color: var(--tinta-2); padding: 2px 7px; border-radius: 8px; }
+.campo { display: block; margin-bottom: 8px; }
+.campo > span, .mini-rot { display: block; font-size: 11px; font-weight: 500; color: var(--tinta-2); margin-bottom: 4px; }
+.mini-rot { margin-top: 10px; }
+.input { height: 34px; border: 1px solid var(--linha); border-radius: 9px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; background: var(--papel); font-size: 12.5px; }
+.input.vazio { color: var(--tinta-2); }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.arquivo { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linha); }
+.arquivo:first-of-type { border-top: 0; padding-top: 0; }
+.arquivo div { flex: 1; min-width: 0; }
+.arquivo b { display: block; font-size: 12px; font-weight: 600; }
+.arquivo small { color: var(--tinta-2); font-size: 11px; }
+.arquivo .i { color: var(--tinta-2); }
+.arquivo .link-btn { margin-left: 0; }
+.cifra-mini { margin: 0 0 10px; font: 11px/1.35 var(--mono); background: var(--papel); border: 1px solid var(--linha); border-radius: 9px; padding: 8px 10px; white-space: pre; overflow: hidden; }
+.acorde { color: var(--primaria); font-weight: 600; }
+
+/* Cifra */
+.cifra-meta { color: var(--tinta-2); font-size: 11px; margin: 0 2px 10px; }
+.capo { display: inline-flex; align-items: center; gap: 6px; background: var(--dourado-suave); color: var(--dourado-texto); font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 9px; margin-bottom: 12px; }
+.cifra { font: 13.5px/1.35 var(--mono); white-space: pre; margin: 0; }
+.cifra .marca-r { font-weight: 700; }
+.f-proximo { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--linha); background: var(--superficie-2); flex-shrink: 0; font-size: 11px; color: var(--tinta-2); }
+.f-proximo > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.f-proximo button { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--primaria) !important; font-weight: 600 !important; font-size: 11.5px !important; padding: 4px; cursor: pointer; }
+.f-proximo button:disabled { color: var(--tinta-2) !important; opacity: .4; }
+.f-ferramentas { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px 16px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.ideia { font: 600 9px var(--sans); letter-spacing: .08em; text-transform: uppercase; background: var(--dourado-suave); color: var(--dourado-texto); padding: 1px 6px; border-radius: 6px; }
+
+/* Conta */
+.conta-cab { display: flex; align-items: center; gap: 12px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 12px; }
+.conta-cab b { display: block; font-size: 13.5px; }
+.conta-cab small { color: var(--tinta-2); font-size: 11px; }
+.lista-menu { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.lista-menu div { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 44px; border-bottom: 1px solid var(--linha); }
+.lista-menu div:last-child { border-bottom: 0; }
+.lista-menu span { flex: 1; }
+.lista-menu .i { color: var(--tinta-2); }
+.lista-menu small { color: var(--tinta-2); font-size: 10.5px; }
+
+/* ───────────── O app de hoje (cinza do shadcn) ───────────── */
+.antes {
+  --papel: light-dark(#FFFFFF, #11141A);
+  --superficie: light-dark(#FFFFFF, #171B22);
+  --superficie-2: light-dark(#F5F5F5, #23272F);
+  --tinta: light-dark(#0A0A0A, #E2E6EA);
+  --tinta-2: light-dark(#737373, #7F8A9B);
+  --linha: light-dark(#E5E5E5, #282C34);
+  --primaria: light-dark(#171717, #E2E6EA);
+  --primaria-texto: light-dark(#FAFAFA, #11141A);
+}
+.a-topo { gap: 8px; height: 50px; }
+.a-nomeapp { flex: 1; font-weight: 600; font-size: 14px; }
+.a-cabecalho { text-align: center; padding: 8px 0 18px; position: relative; }
+.a-circulo { width: 56px; height: 56px; border-radius: 50%; background: color-mix(in srgb, var(--primaria) 10%, transparent); display: grid; place-items: center; margin: 0 auto 10px; }
+.a-circulo .logo { height: 34px; }
+.a-h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.a-sub { color: var(--tinta-2); font-size: 12px; margin-top: 2px; }
+.a-rotulo { font-weight: 500; font-size: 12px; margin: 12px 0 5px; display: flex; align-items: center; gap: 6px; }
+.a-select { height: 34px; border: 1px solid var(--linha); border-radius: 7px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; }
+.a-link { font-size: 11px; color: var(--tinta-2); text-decoration: underline; margin-top: 5px; }
+.a-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.a-chip { border: 1px solid var(--linha); border-radius: 999px; padding: 3px 9px; font-size: 10.5px; color: var(--tinta-2); }
+.a-chip.ativo { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
+.a-progresso { margin: 18px 0 10px; }
+.a-progresso div { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--tinta-2); margin-bottom: 4px; }
+.a-progresso i { display: block; height: 5px; border-radius: 3px; background: var(--superficie-2); overflow: hidden; }
+.a-progresso i b { display: block; height: 100%; background: var(--primaria); border-radius: 3px; }
+.a-item { border: 1px solid var(--linha); border-radius: 8px; margin-bottom: 6px; }
+.a-item.verde { border-color: light-dark(#BBF7D0, #166534); background: light-dark(#F0FDF480, #05260F80); }
+.a-item-cab { display: flex; align-items: center; gap: 9px; padding: 9px 11px; font-size: 12px; }
+.a-item-cab b { flex: 1; font-weight: 500; }
+.a-item-cab small { color: var(--tinta-2); font-size: 10.5px; }
+.a-ok { width: 16px; height: 16px; border-radius: 50%; background: #22C55E; color: #fff; display: grid; place-items: center; }
+.a-vazio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--tinta-2) 40%, transparent); }
+.a-musica { display: flex; align-items: center; gap: 8px; margin: 0 8px 6px; border: 1px solid var(--linha); border-radius: 8px; padding: 8px; background: var(--papel); }
+.a-musica div { flex: 1; min-width: 0; }
+.a-musica b { display: block; font-size: 11.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-musica small { display: block; color: var(--tinta-2); font-size: 10px; }
+.a-musica em { display: inline-block; font-style: normal; font-size: 9.5px; background: color-mix(in srgb, var(--primaria) 10%, transparent); border-radius: 8px; padding: 0 6px; margin-top: 2px; }
+.a-check { width: 14px; height: 14px; border: 1px solid var(--tinta-2); border-radius: 3px; flex-shrink: 0; }
+.a-check.marcado { background: var(--primaria); border-color: var(--primaria); }
+.a-icones { display: flex; align-items: center; gap: 5px; color: var(--tinta-2); }
+.a-icones .i { width: 12px; height: 12px; }
+.a-dobra { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 14px 14px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--papel) 34%); font-size: 11.5px; color: var(--tinta-2); display: flex; gap: 8px; align-items: flex-start; }
+.a-dobra b { color: var(--tinta); }
+.a-veu { position: absolute; inset: 0; background: rgb(0 0 0 / .42); }
+.a-gaveta { position: absolute; top: 0; right: 0; bottom: 0; width: 74%; background: var(--papel); border-left: 1px solid var(--linha); display: flex; flex-direction: column; box-shadow: -10px 0 30px rgb(0 0 0 / .25); }
+.a-gaveta-cab { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 56px; padding: 26px 8px 0 14px; box-sizing: content-box; border-bottom: 1px solid var(--linha); }
+.a-gaveta-cab b { display: block; font-size: 12.5px; }
+.a-gaveta-cab small { color: var(--tinta-2); font-size: 10.5px; }
+.a-gaveta-links { flex: 1; padding: 8px; }
+.a-gaveta-links div, .a-gaveta-pe div { display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--tinta-2); }
+.a-gaveta-links div.ativo { background: var(--primaria); color: var(--primaria-texto); }
+.a-gaveta-pe { border-top: 1px solid var(--linha); padding: 8px 8px 16px; }
+.marcador { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #D93025; color: #fff !important; font: 700 10.5px/1 var(--sans); flex-shrink: 0; box-shadow: 0 0 0 2px var(--papel); }
+.m-abs { position: absolute; z-index: 4; }
+
+/* ───────────── Computador ───────────── */
+.desk-rolagem { overflow-x: auto; margin-top: 24px; padding-bottom: 6px; }
+.desk { min-width: 860px; height: 470px; border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; background: var(--papel); display: flex; flex-direction: column; font: 13px/1.4 var(--sans); box-shadow: 0 12px 32px -14px rgb(0 0 0 / .25); }
+.d-janela { display: flex; gap: 6px; padding: 9px 12px; background: var(--superficie-2); border-bottom: 1px solid var(--linha); }
+.d-janela i { width: 10px; height: 10px; border-radius: 50%; background: var(--linha); }
+.d-topo { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 20px; background: var(--superficie); border-bottom: 1px solid var(--linha); }
+.d-topo b { font: 600 15px var(--serif); margin-right: 20px; }
+.d-abas { display: flex; gap: 4px; flex: 1; }
+.d-abas span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 9px; color: var(--tinta-2); font-weight: 500; }
+.d-abas span.ativa { background: var(--primaria-suave); color: var(--primaria); font-weight: 600; }
+.d-corpo { flex: 1; display: grid; grid-template-columns: 330px 1fr; min-height: 0; }
+.d-esq { border-right: 1px solid var(--linha); padding: 16px; overflow: hidden; }
+.d-esq .momentos { gap: 4px; }
+.d-esq .m-cab { min-height: 38px; padding: 6px 10px; }
+.d-esq .momento.atual { border-color: var(--primaria); background: var(--primaria-suave); }
+.d-dir { display: flex; flex-direction: column; min-height: 0; }
+.d-dir-cab { padding: 18px 24px 10px; }
+.d-dir-cab h5 { font: 600 20px var(--serif); margin: 0; }
+.d-dir-cab small { color: var(--tinta-2); }
+.d-cantos { flex: 1; padding: 0 24px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.d-cantos .canto { max-width: 640px; }
+.d-barra { display: flex; align-items: center; gap: 14px; padding: 12px 24px; border-top: 1px solid var(--linha); background: var(--superficie); }
+.d-barra div { flex: 1; }
+.d-barra small { color: var(--tinta-2); }
+
+@media (max-width: 720px) {
+  .pagina { padding-top: 16px; }
+  h1 { margin-top: 28px; }
+  .lede { font-size: 16.5px; }
+  .secao { padding-top: 48px; }
+  th, td { padding: 9px 11px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Ícones (os mesmos do lucide-react, que o app já usa) e o logo do app (components/logo.tsx) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="25 15 574 725">
+    <path d="M221 603.5V161.5A23.5 23.5 0 0 1 268 161.5V579.2A115.3 95.8 -16.9 0 0 221 603.5Z" fill="#C78824"/>
+    <path d="M139.5 286.5H353.5" stroke="#C78824" stroke-width="47" stroke-linecap="round"/>
+    <path d="M170 638H125A80.5 80.5 0 0 1 44.5 557.5V95.5A60.5 60.5 0 0 1 105 35H391.2A20 20 0 0 1 405.4 40.9L573.1 208.6A20 20 0 0 1 579 222.8V571A70.5 70.5 0 0 1 508.5 641.5H442M409 47V182.5A40.5 40.5 0 0 0 449.5 223H579" fill="none" stroke="currentColor" stroke-width="38.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="294.1" cy="671.4" rx="85.3" ry="65.8" transform="rotate(-16.9 294.1 671.4)" fill="currentColor"/>
+    <path d="M356 662V399Q356 389 366 389H378C382.6 391.5 396.3 398.8 405.7 404C415.2 409.2 425.9 414.7 434.7 420C443.5 425.3 451.5 430.7 458.3 436C465.1 441.3 470.6 446.7 475.5 452C480.4 457.3 484.2 462.7 487.6 468C491 473.3 493.7 478.7 495.9 484C498.2 489.3 499.7 493.3 501.1 500C502.5 506.7 503.9 517.3 504.2 524C504.5 530.7 503.9 534.7 503.1 540C502.4 545.3 501.3 550.7 499.7 556C498.2 561.3 496.4 566.7 493.8 572C491.2 577.3 486.9 584.6 484.3 588C481.7 591.4 479.1 591.8 478 592.5C476.9 591.8 472.6 590.1 471.3 588C470 585.9 470.1 584.7 470.4 580C470.7 575.3 473.3 567.3 473.1 560C472.9 552.7 471.1 542.7 469 536C466.9 529.3 464.4 525.3 460.4 520C456.4 514.7 452 509.3 445.1 504C438.2 498.7 426.8 492 419.1 488C411.4 484 405.1 482.3 398.9 480C392.7 477.7 384.8 475 382 474V662Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-montar" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+  <symbol id="i-pasta" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-nota" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-musica2" viewBox="0 0 24 24"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></symbol>
+  <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-direita" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-esquerda" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+  <symbol id="i-livro" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="i-pontos" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-impressora" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-celular" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+</svg>
+
+<div class="pagina">
+
+  <header class="doc-topo">
+    <div class="doc-marca">
+      <svg class="logo"><use href="#logo"/></svg>
+      <div>
+        <b>Repertório para Missa</b>
+        <small>Proposta de leiaute · 01/12/2026 · a partir do código da branch <span class="codigo">feature/motor-liturgico-cifras-fontes</span></small>
+      </div>
+    </div>
+    <div class="tema" role="group" aria-label="Tema desta página">
+      <button type="button" data-tema="light"><svg class="i i-p"><use href="#i-sol"/></svg>Claro</button>
+      <button type="button" data-tema="dark"><svg class="i i-p"><use href="#i-lua"/></svg>Escuro</button>
+      <button type="button" data-tema="sistema">Sistema</button>
+    </div>
+  </header>
+
+  <h1>Um app de missa com cara de missa</h1>
+  <p class="lede">A lógica do app está boa: o motor litúrgico, o encaixe das músicas, os tipos de missa. O que pesa é a casca: um cinza genérico, cabeçalhos grandes, navegação escondida e a ação principal no fim da página. A proposta mexe só no leiaute, sem tocar no banco nem nas regras.</p>
+
+  <ul class="sumario" aria-label="Seções">
+    <li><a href="#resumo">Resumo</a></li>
+    <li><a href="#hoje">O que incomoda hoje</a></li>
+    <li><a href="#principios">Princípios</a></li>
+    <li><a href="#identidade">Cores e letras</a></li>
+    <li><a href="#navegacao">Navegação</a></li>
+    <li><a href="#montar">Montar o repertório</a></li>
+    <li><a href="#outras">Salvos, músicas e cifra</a></li>
+    <li><a href="#computador">No computador</a></li>
+    <li><a href="#plano">Plano em fases</a></li>
+    <li><a href="#decidir">Decisões</a></li>
+  </ul>
+
+  <!-- ───────────────────────── RESUMO ───────────────────────── -->
+  <section class="secao" id="resumo">
+    <div class="sobretitulo">Em uma olhada</div>
+    <h2>Cinco mudanças</h2>
+    <div class="cartoes cinco">
+      <div class="cartao-doc"><span class="num">1</span><b>As cores do próprio ícone</b><p>Azul-marinho e dourado (já estão no logo) no lugar do cinza do shadcn, sobre um fundo cor de papel. A cor litúrgica da missa aparece em faixas e marcas.</p></div>
+      <div class="cartao-doc"><span class="num">2</span><b>Abas embaixo, no polegar</b><p>Montar · Salvos · Músicas · Conta. Sem menu ☰ e sem menus suspensos. No computador, as mesmas abas ficam no alto.</p></div>
+      <div class="cartao-doc"><span class="num">3</span><b>A ação principal sempre à vista</b><p>Uma barra fixa embaixo mostra quantos cantos já foram escolhidos e leva a "Revisar e gerar". Ninguém precisa rolar até o fim para achar o PDF.</p></div>
+      <div class="cartao-doc"><span class="num">4</span><b>Montar em três passos claros</b><p>Celebração → cantos → revisar. O formato, o tom e o "salvar como" (hoje escondidos ou num modal) ficam juntos na revisão.</p></div>
+      <div class="cartao-doc"><span class="num">5</span><b>Menos enfeite, mais conteúdo</b><p>Sai o cabeçalho grande de cada tela (cerca de 180 px no celular); o título vai para a barra do alto. Botões com texto e com área de toque de 44 px.</p></div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── HOJE ───────────────────────── -->
+  <section class="secao" id="hoje">
+    <div class="sobretitulo">Diagnóstico</div>
+    <h2>O que incomoda hoje</h2>
+    <p>Li as telas e a navbar. Estes são os pontos que pesam no uso, do mais visível ao mais escondido.</p>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th>O quê</th><th>Onde</th><th>Por que atrapalha</th></tr></thead>
+        <tbody>
+          <tr><td>Visual cinza, o padrão do shadcn. O ícone tem azul-marinho e dourado, mas a interface não usa nenhum dos dois.</td><td><span class="codigo">globals.css</span> (<span class="codigo">--primary: 0 0% 9%</span>), <span class="codigo">layout.tsx</span> (<span class="codigo">theme-color #0a0a0a</span>)</td><td>Parece um painel administrativo qualquer. Nada lembra a liturgia, e a cor não ajuda a se localizar.</td></tr>
+          <tr><td>Cabeçalho grande e centralizado em toda tela: ícone num círculo, título e subtítulo. Na tela inicial, o nome do app aparece duas vezes (na barra e no título).</td><td><span class="codigo">page.tsx:513</span>, <span class="codigo">musicas/page.tsx:403</span>, <span class="codigo">repertorios/page.tsx:174</span>, <span class="codigo">cadastro/musica/page.tsx:238</span></td><td>Gasta cerca de 180 px do celular antes do conteúdo.</td></tr>
+          <tr><td>No celular, toda a navegação fica atrás do ☰, numa gaveta à direita.</td><td><span class="codigo">navbar.tsx:246</span></td><td>Ir de "Repertório" a "Salvos" custa dois toques e uma gaveta. No PWA, o celular é o uso principal.</td></tr>
+          <tr><td>No computador, "Músicas" é um menu suspenso (Cadastrar, Editar, Momentos), e o tema e os usuários ficam no menu do avatar.</td><td><span class="codigo">navbar.tsx:136</span>, <span class="codigo">:176</span></td><td>Três níveis de menu para um app de seis telas.</td></tr>
+          <tr><td>A tela inicial é um formulário comprido: o "Gerar PDF Unificado" fica no fim, depois de todos os momentos.</td><td><span class="codigo">page.tsx:1081</span></td><td>A ação principal some. É preciso rolar tudo para achá-la.</td></tr>
+          <tr><td>Tempo e missa são dois campos separados, e o "Limpar filtro" é um link miúdo.</td><td><span class="codigo">page.tsx:527-567</span></td><td>Um passo a mais na decisão mais comum: qual é a missa.</td></tr>
+          <tr><td>Formato e tom por música ficam atrás de um ícone de controles ao lado de "Tipo de repertório".</td><td><span class="codigo">page.tsx:954</span></td><td>Quase ninguém descobre, e é ali que se escolhe o tom.</td></tr>
+          <tr><td>Cada música tem até quatro ícones de 16 px (cifra em texto, cifra em PDF, partitura, YouTube). <span class="codigo">Music2</span> e <span class="codigo">BookOpen</span> se confundem.</td><td><span class="codigo">page.tsx:750-801</span></td><td>Alvos pequenos para o dedo e ícones sem texto.</td></tr>
+          <tr><td>O aviso de repertório repetido abre num modal depois do clique em "Gerar".</td><td><span class="codigo">page.tsx:1109</span></td><td>Uma decisão inesperada no meio da ação.</td></tr>
+          <tr><td>Em "Repertórios salvos", a lixeira fica colada no botão do PDF, e os dois só têm ícone.</td><td><span class="codigo">repertorios/page.tsx:230</span></td><td>Fácil apagar sem querer.</td></tr>
+          <tr><td>Editar uma música abre o formulário dentro do cartão da lista. O do cadastro é outro formulário, quase igual.</td><td><span class="codigo">musicas/page.tsx</span> (900 linhas), <span class="codigo">cadastro/musica/page.tsx</span></td><td>A lista "pula" e há duas versões do mesmo formulário para manter.</td></tr>
+          <tr><td>A mensagem de sucesso ou erro é um bloco copiado em cinco telas, no alto ou no fim da página.</td><td><span class="codigo">page.tsx:1069</span>, músicas, cadastro, repertórios, cifra</td><td>Muitas vezes aparece fora da vista.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── PRINCÍPIOS ───────────────────────── -->
+  <section class="secao" id="principios">
+    <div class="sobretitulo">O que guia a proposta</div>
+    <h2>Princípios</h2>
+    <ul class="principios">
+      <li><b>Uma tela, uma tarefa.</b> <span>Montar, consultar os salvos, cuidar das músicas. Nada de menus dentro de menus.</span></li>
+      <li><b>A ação principal no polegar.</b> <span>O botão que importa fica fixo embaixo, sempre visível.</span></li>
+      <li><b>A liturgia dá a cor.</b> <span>Roxo no Advento, verde no Tempo Comum. A cor mostra onde se está, sem precisar ler.</span></li>
+      <li><b>Texto antes de ícone.</b> <span>"Cifra", "PDF", "Ouvir". Ícone sozinho só onde é óbvio (fechar, voltar).</span></li>
+      <li><b>Toque confortável.</b> <span>44 px de altura mínima e 16 px de letra nos campos (no iPhone, menos que isso dá zoom).</span></li>
+      <li><b>Leitura no ensaio e na missa.</b> <span>Cifra grande, tom à mão e tela acesa.</span></li>
+    </ul>
+  </section>
+
+  <!-- ───────────────────────── IDENTIDADE ───────────────────────── -->
+  <section class="secao" id="identidade">
+    <div class="sobretitulo">Identidade visual</div>
+    <h2>Cores e letras</h2>
+    <p>As cores saem do ícone do app (<span class="codigo">components/logo.tsx</span>): a folha e a nota em azul-marinho, a cruz em dourado. Use o botão "Escuro", no alto, para ver o tema escuro.</p>
+
+    <h3>Cores da casa</h3>
+    <div class="amostras">
+      <div class="amostra"><span style="background:var(--primaria)"></span><div><b>Marinho</b><small>#002449 · escuro #C5D3E8</small><p>Botão principal e aba ativa. É a cor da folha e da nota do ícone.</p></div></div>
+      <div class="amostra"><span style="background:var(--dourado)"></span><div><b>Dourado</b><small>#C78824 · escuro #E3AA4C</small><p>Detalhes: o anel de foco, a etiqueta "Própria", a cruz. Sempre pouco e pequeno.</p></div></div>
+      <div class="amostra"><span style="background:var(--papel)"></span><div><b>Papel</b><small>#FAF8F3 · escuro #0C121C</small><p>Fundo. Um branco quente, de folha de missal, no lugar do branco puro.</p></div></div>
+      <div class="amostra"><span style="background:var(--tinta)"></span><div><b>Tinta</b><small>#1B2230 · escuro #E7EBF2</small><p>Texto. Um quase-preto azulado, que combina com o marinho.</p></div></div>
+      <div class="amostra"><span style="background:var(--linha)"></span><div><b>Linha</b><small>#E5DFD2 · escuro #26324A</small><p>Bordas e divisórias.</p></div></div>
+    </div>
+
+    <h3>A cor litúrgica da missa</h3>
+    <p>O catálogo já sabe a cor de cada celebração (<span class="codigo">cor</span> em <span class="codigo">lib/catalogo.ts</span>, pela <span class="codigo">missas.chave</span>). Ela entra só em três lugares: a faixa do cartão da celebração, as marcas de "escolhido" e o ponto ao lado de cada missa no seletor. Nunca em texto pequeno, porque o rosa e o dourado não têm contraste para isso. Não precisa de migração.</p>
+    <div class="liturgicas">
+      <div class="celebracao c-roxo"><div class="sobre"><span class="ponto"></span>Advento · roxo</div><div class="nome-missa" style="margin-bottom:0">2º Domingo do Advento</div></div>
+      <div class="celebracao c-rosa"><div class="sobre"><span class="ponto"></span>Advento · rosa</div><div class="nome-missa" style="margin-bottom:0">3º Domingo do Advento</div></div>
+      <div class="celebracao c-branco"><div class="sobre"><span class="ponto"></span>Natal · branco</div><div class="nome-missa" style="margin-bottom:0">Natal do Senhor</div></div>
+      <div class="celebracao c-verde"><div class="sobre"><span class="ponto"></span>Tempo Comum · verde</div><div class="nome-missa" style="margin-bottom:0">15º Domingo do Tempo Comum</div></div>
+      <div class="celebracao c-vermelho"><div class="sobre"><span class="ponto"></span>Tempo Pascal · vermelho</div><div class="nome-missa" style="margin-bottom:0">Domingo de Pentecostes</div></div>
+    </div>
+    <p style="font-size:14px;color:var(--tinta-2);margin-top:10px">O branco aparece em dourado: uma faixa branca não se vê sobre o papel.</p>
+
+    <h3>Letras</h3>
+    <div class="tipos">
+      <div class="tipo-amostra"><div class="g-serif">2º Domingo do Advento</div><small><b>Literata</b> (Google Fonts, via <span class="codigo">next/font</span>): títulos das telas, nome da missa e título do canto na cifra. Dá o ar de livro litúrgico.</small></div>
+      <div class="tipo-amostra"><div class="g-sans">7 cantos · 7 de 11 momentos</div><small><b>Geist</b> (já está no app): todo o resto, como botões, listas e campos. A cifra continua em Geist Mono.</small></div>
+    </div>
+
+    <h3>Como fica no <span class="codigo">globals.css</span></h3>
+    <p>Mesmo formato de hoje (HSL nas variáveis do shadcn). Os componentes de <span class="codigo">components/ui</span> não mudam.</p>
+<pre class="bloco-codigo"><span class="com">/* :root — claro */</span>
+--background: 43 41% 97%;        <span class="com">/* papel   #FAF8F3 */</span>
+--foreground: 220 28% 15%;       <span class="com">/* tinta   #1B2230 */</span>
+--card: 0 0% 100%;
+--primary: 210 100% 14%;         <span class="com">/* marinho #002449 (o do ícone) */</span>
+--primary-foreground: 0 0% 100%;
+--secondary: 214 39% 93%;        <span class="com">/* marinho suave #E6ECF4 */</span>
+--muted: 42 35% 93%;             <span class="com">/* #F3EFE6 */</span>
+--muted-foreground: 220 11% 42%; <span class="com">/* #5E6676 */</span>
+--accent: 42 35% 93%;
+--border: 41 27% 86%;            <span class="com">/* linha   #E5DFD2 */</span>
+--ring: 37 69% 46%;              <span class="com">/* dourado #C78824 no foco */</span>
+--dourado: 37 69% 46%;
+--dourado-suave: 39 65% 91%;
+
+<span class="com">/* .dark */</span>
+--background: 218 40% 8%;   --card: 218 35% 12%;   --foreground: 218 30% 93%;
+--primary: 216 43% 84%;     --primary-foreground: 218 40% 8%;
+--muted: 218 32% 15%;       --muted-foreground: 219 16% 66%;
+--border: 220 32% 22%;      --ring: 37 73% 59%;    --dourado: 37 73% 59%;
+
+<span class="com">/* cor litúrgica: data-cor no contêiner da montagem (vem de corDaMissa(chave)) */</span>
+[data-cor="roxo"]     { --liturgica: 268 44% 44%; }
+[data-cor="rosa"]     { --liturgica: 336 47% 55%; }
+[data-cor="branco"]   { --liturgica: 37 69% 46%; }   <span class="com">/* = dourado */</span>
+[data-cor="verde"]    { --liturgica: 145 46% 34%; }
+[data-cor="vermelho"] { --liturgica: 4 77% 40%; }
+<span class="com">/* no escuro, a mesma cor um pouco mais clara (ex.: roxo 265 57% 69%) */</span></pre>
+    <p style="font-size:14px;color:var(--tinta-2)">E também: <span class="codigo">theme-color</span> do <span class="codigo">layout.tsx</span> e do <span class="codigo">manifest.ts</span> passa a ser <span class="codigo">#002449</span> (a barra do celular fica marinho no PWA), e a <span class="codigo">NextTopLoader</span> fica dourada.</p>
+  </section>
+
+  <!-- ───────────────────────── NAVEGAÇÃO ───────────────────────── -->
+  <section class="secao" id="navegacao">
+    <div class="sobretitulo">Casca do app</div>
+    <h2>Navegação: abas no lugar do ☰</h2>
+    <p>Com seis telas, cabem todas em quatro abas. "Cadastrar" e "Editar" viram uma tela só ("Músicas"), e "Momentos" vira uma aba dentro dela. O que é da pessoa (tema, sair, instalar) e da administração (usuários) vai para "Conta".</p>
+
+    <div class="tabela-rolagem" style="max-width:640px">
+      <table>
+        <thead><tr><th>Papel</th><th>Abas</th></tr></thead>
+        <tbody>
+          <tr><td>Leitor</td><td>Montar · Salvos · Conta</td></tr>
+          <tr><td>Editor</td><td>Montar · Salvos · Músicas · Conta</td></tr>
+          <tr><td>Admin</td><td>Igual ao editor. "Usuários" fica em Conta.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Hoje</div>
+        <div class="fone antes">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo a-topo">
+            <svg class="logo"><use href="#logo"/></svg><span class="a-nomeapp">Repertório para Missa</span>
+            <span class="ico-btn"><svg class="i"><use href="#i-menu"/></svg></span>
+          </div>
+          <div class="f-tela">
+            <div class="a-cabecalho"><div class="a-circulo"><svg class="logo"><use href="#logo"/></svg></div><div class="a-h1">Repertório para Missa</div><div class="a-sub">Selecione a missa e monte seu repertório</div></div>
+            <div class="a-rotulo">Tempo Litúrgico</div><div class="a-select">Advento <svg class="i i-p"><use href="#i-seta"/></svg></div>
+            <div class="a-rotulo">Missa</div><div class="a-select">2º Domingo do Advento <svg class="i i-p"><use href="#i-seta"/></svg></div>
+          </div>
+          <div class="a-veu"></div>
+          <div class="a-gaveta">
+            <div class="a-gaveta-cab"><div><b>Ana Paula</b><small>ana@exemplo.com</small></div><span class="ico-btn"><svg class="i"><use href="#i-x"/></svg></span></div>
+            <div class="a-gaveta-links">
+              <div class="ativo"><svg class="i i-p"><use href="#i-livro"/></svg>Repertório</div>
+              <div><svg class="i i-p"><use href="#i-nota"/></svg>Cadastrar Música <span class="marcador" style="margin-left:auto">2</span></div>
+              <div><svg class="i i-p"><use href="#i-lapis"/></svg>Editar Músicas</div>
+              <div><svg class="i i-p"><use href="#i-lista"/></svg>Momentos da Missa</div>
+              <div><svg class="i i-p"><use href="#i-pasta"/></svg>Repertórios Salvos</div>
+              <div><svg class="i i-p"><use href="#i-escudo"/></svg>Usuários</div>
+            </div>
+            <div class="a-gaveta-pe">
+              <div><svg class="i i-p"><use href="#i-lua"/></svg>Tema escuro <span class="marcador" style="margin-left:auto">3</span></div>
+              <div><svg class="i i-p"><use href="#i-sair"/></svg>Sair</div>
+            </div>
+          </div>
+          <span class="marcador m-abs" style="top:46px;left:8px">1</span>
+        </div>
+        <figcaption>
+          <ol>
+            <li>Toda a navegação fica atrás do ☰: dois toques para trocar de tela.</li>
+            <li>"Cadastrar" e "Editar" são duas telas para a mesma coisa (as músicas).</li>
+            <li>Tema e Sair dividem a gaveta com as telas do app.</li>
+          </ol>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo novo">Proposta</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><h4>Conta</h4></div>
+          <div class="f-tela">
+            <div class="conta-cab"><span class="avatar">A</span><div><b>Ana Paula</b><small>ana@exemplo.com · editora</small></div></div>
+            <div class="grupo-titulo" style="margin-top:16px">Aparência</div>
+            <div class="seg seg-cheio"><button type="button">Claro</button><button type="button">Escuro</button><button type="button" class="ativo">Sistema</button></div>
+            <div class="grupo-titulo">Paróquia</div>
+            <div class="lista-menu">
+              <div><svg class="i i-p"><use href="#i-escudo"/></svg><span>Usuários e papéis</span><small>admin</small><svg class="i i-p"><use href="#i-direita"/></svg></div>
+            </div>
+            <div class="grupo-titulo">Aplicativo</div>
+            <div class="lista-menu">
+              <div><svg class="i i-p"><use href="#i-celular"/></svg><span>Instalar o app</span><svg class="i i-p"><use href="#i-direita"/></svg></div>
+              <div><svg class="i i-p"><use href="#i-livro"/></svg><span>Sobre</span><small>versão 0.2.0</small></div>
+            </div>
+            <button type="button" class="btn btn-sec largo" style="margin-top:16px"><svg class="i i-p"><use href="#i-sair"/></svg>Sair</button>
+          </div>
+          <nav class="f-abas" data-abas="conta"></nav>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Abas fixas embaixo</b>: um toque para qualquer tela. A aba ativa fica marcada com uma pílula marinho.</li>
+            <li><b>Conta</b> junta o que é da pessoa: tema (com "Sistema"), instalar o app, usuários (só admin) e sair.</li>
+            <li>No computador não há abas embaixo: elas sobem para a barra do alto (veja <a href="#computador">mais abaixo</a>).</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── MONTAR ───────────────────────── -->
+  <section class="secao" id="montar">
+    <div class="sobretitulo">O fluxo central</div>
+    <h2>Montar o repertório</h2>
+    <p>A mesma lógica de hoje (encaixe, tipos de missa, avisos, avanço automático), arrumada em três passos: <b>a celebração</b>, <b>os cantos</b> de cada momento e <b>revisar e gerar</b>. A tela de antes está ao lado da proposta. A proposta funciona: toque nos momentos e nos cantos.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Hoje</div>
+        <div class="fone antes">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo a-topo">
+            <svg class="logo"><use href="#logo"/></svg><span class="a-nomeapp">Repertório para Missa</span>
+            <span class="ico-btn"><svg class="i"><use href="#i-menu"/></svg></span>
+          </div>
+          <div class="f-tela">
+            <div class="a-cabecalho"><span class="marcador m-abs" style="top:4px;left:0">1</span><div class="a-circulo"><svg class="logo"><use href="#logo"/></svg></div><div class="a-h1">Repertório para Missa</div><div class="a-sub">Selecione a missa e monte seu repertório</div></div>
+            <div class="a-rotulo"><span class="marcador">2</span>Tempo Litúrgico</div>
+            <div class="a-select">Advento <svg class="i i-p"><use href="#i-seta"/></svg></div>
+            <div class="a-link">Limpar filtro</div>
+            <div class="a-rotulo">Missa</div>
+            <div class="a-select">2º Domingo do Advento <svg class="i i-p"><use href="#i-seta"/></svg></div>
+            <div class="a-rotulo">Tipo de missa</div>
+            <div class="a-chips"><span class="a-chip ativo">Domingo, solenidade ou festa</span><span class="a-chip">Ferial (dia de semana)</span><span class="a-chip">Livre</span></div>
+            <div class="a-progresso"><div><span>7 de 11 momentos com música</span><span>7 músicas</span></div><i><b style="width:64%"></b></i></div>
+            <div class="a-item verde">
+              <div class="a-item-cab"><span class="a-ok"><svg class="i i-pp"><use href="#i-check"/></svg></span><b>Entrada</b><small>3</small><svg class="i i-p"><use href="#i-seta"/></svg></div>
+              <div class="a-musica"><span class="a-check"></span><div><b>Povo de Sião, eis que vem o Senhor</b><small>Missal</small><em>Própria</em></div><span class="a-icones"><svg class="i"><use href="#i-livro"/></svg><svg class="i"><use href="#i-pdf"/></svg></span></div>
+              <div class="a-musica"><span class="a-check marcado"></span><div><b>Preparai o caminho do Senhor</b><small>Hinário Litúrgico · v. 1</small><em>Indicada nesta semana</em></div><span class="a-icones"><span class="marcador">3</span><svg class="i"><use href="#i-musica2"/></svg><svg class="i"><use href="#i-livro"/></svg><svg class="i"><use href="#i-pdf"/></svg><svg class="i"><use href="#i-play"/></svg></span></div>
+              <div class="a-musica"><span class="a-check"></span><div><b>Ó vem, ó vem, Emanuel</b><small>Hinário Litúrgico · v. 1</small></div><span class="a-icones"><svg class="i"><use href="#i-musica2"/></svg><svg class="i"><use href="#i-play"/></svg></span></div>
+            </div>
+            <div class="a-item verde"><div class="a-item-cab"><span class="a-ok"><svg class="i i-pp"><use href="#i-check"/></svg></span><b>Ato Penitencial</b><small>1</small><svg class="i i-p"><use href="#i-seta"/></svg></div></div>
+            <div class="a-item"><div class="a-item-cab"><span class="a-vazio"></span><b>Kyrie</b><small>2</small><svg class="i i-p"><use href="#i-seta"/></svg></div></div>
+          </div>
+          <div class="a-dobra"><span class="marcador">4</span><span>"Tipo de repertório", o botão <svg class="i i-p" style="vertical-align:-2px"><use href="#i-sliders"/></svg> de formato e tom e o <b>Gerar PDF Unificado</b> ficam lá embaixo, depois dos 11 momentos.</span></div>
+        </div>
+        <figcaption>
+          <ol>
+            <li>O nome do app aparece duas vezes, e o cabeçalho ocupa o topo da tela.</li>
+            <li>Tempo e missa: dois campos para uma escolha só.</li>
+            <li>Até quatro ícones pequenos e parecidos por música.</li>
+            <li>A ação principal fica fora da vista.</li>
+          </ol>
+          <p style="margin:6px 0 0">Dá para rolar dentro da tela para ver as músicas.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo novo">Proposta · toque para testar</div>
+        <div class="fone" id="fone-montar">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><svg class="logo"><use href="#logo"/></svg><h4>Montar repertório</h4></div>
+          <div class="f-tela" id="montar-tela">
+            <div class="celebracao c-roxo">
+              <div class="sobre"><span class="ponto"></span>Advento · Domingo<button type="button" class="link-btn" data-ir="fig-missa">Trocar</button></div>
+              <div class="nome-missa">2º Domingo do Advento</div>
+              <div class="linha">
+                <span class="chip">Domingo, solenidade ou festa <svg class="i i-p"><use href="#i-seta"/></svg></span>
+              </div>
+            </div>
+            <ol class="momentos" id="montar-lista" aria-label="Momentos do repertório"></ol>
+            <button type="button" class="incluir"><svg class="i i-p"><use href="#i-mais"/></svg>Incluir momento</button>
+          </div>
+          <div class="f-toast" id="montar-toast" role="status"></div>
+          <div class="f-barra" id="montar-barra"></div>
+          <nav class="f-abas" data-abas="montar"></nav>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Cartão da celebração</b> no lugar dos campos de tempo e missa. A faixa e as marcas usam a cor litúrgica.</li>
+            <li><b>Tocar no canto</b> marca e desmarca. Do lado ficam só dois botões, com texto: <b>▶</b> (ouvir) e <b>Cifra</b>.</li>
+            <li><b>Barra fixa</b> com a contagem e "Revisar". Escolher o primeiro canto de um momento abre o próximo, como hoje.</li>
+            <li>"Mover ou remover" fica no pé do momento aberto.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura" id="fig-missa">
+        <div class="rotulo novo">Proposta · escolher a missa</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><h4>Escolher a missa</h4><span class="ico-btn"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="f-busca"><svg class="i i-p"><use href="#i-busca"/></svg>Buscar pelo nome ou pela data (08/12)</div>
+          <div class="fichas">
+            <span class="chip">Todos</span>
+            <span class="chip ativo c-roxo"><span class="ponto"></span>Advento</span>
+            <span class="chip c-branco"><span class="ponto"></span>Natal</span>
+            <span class="chip c-roxo"><span class="ponto"></span>Quaresma</span>
+            <span class="chip c-vermelho"><span class="ponto"></span>Tríduo</span>
+            <span class="chip c-branco"><span class="ponto"></span>Páscoa</span>
+            <span class="chip c-verde"><span class="ponto"></span>Comum</span>
+          </div>
+          <div class="f-tela sem-pad">
+            <div class="g-titulo">Domingos e solenidades</div>
+            <div class="opcao c-roxo"><span class="ponto"></span><span>1º Domingo do Advento</span></div>
+            <div class="opcao escolhida c-roxo"><span class="ponto"></span><span>2º Domingo do Advento</span><svg class="i"><use href="#i-check"/></svg></div>
+            <div class="opcao c-rosa"><span class="ponto"></span><span>3º Domingo do Advento</span></div>
+            <div class="opcao c-roxo"><span class="ponto"></span><span>4º Domingo do Advento</span></div>
+            <div class="opcao c-branco"><span class="ponto"></span><span>Imaculada Conceição</span><span class="data">08/12</span></div>
+            <div class="g-titulo">Nossa Senhora</div>
+            <div class="opcao c-branco"><span class="ponto"></span><span>Nossa Senhora de Guadalupe</span><span class="data">12/12</span></div>
+            <div class="g-titulo">Santos · Novembro</div>
+            <div class="opcao c-vermelho"><span class="ponto"></span><span>Santo André</span><span class="data">30/11</span></div>
+            <div class="g-titulo">Santos · Dezembro</div>
+            <div class="opcao c-branco"><span class="ponto"></span><span>São Francisco Xavier</span><span class="data">03/12</span></div>
+            <div class="opcao c-vermelho"><span class="ponto"></span><span>Santa Luzia</span><span class="data">13/12</span></div>
+            <div class="opcao c-branco"><span class="ponto"></span><span>São João da Cruz</span><span class="data">14/12</span></div>
+            <div class="g-titulo">Dia de semana</div>
+            <div class="opcao c-roxo"><span class="ponto"></span><span>Dia de semana do Advento</span></div>
+          </div>
+        </div>
+        <figcaption>
+          <ul>
+            <li>É o <span class="codigo">SeletorDeMissa</span> de hoje (busca, grupos, tela cheia no celular), com os <b>tempos em fichas</b> no alto.</li>
+            <li>A ficha escolhida é o tempo das músicas, como hoje (Santo André no Advento traz as do Advento). "Todos" é o "Limpar filtro".</li>
+            <li>Cada missa traz o <b>ponto da cor litúrgica</b>.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura" id="fig-revisar">
+        <div class="rotulo novo">Proposta · revisar e gerar</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><span class="ico-btn"><svg class="i"><use href="#i-voltar"/></svg></span><h4>Revisar e gerar</h4></div>
+          <div class="f-tela">
+            <div class="resumo-missa c-roxo"><span class="ponto"></span><b>2º Domingo do Advento</b><small>Domingo</small></div>
+            <div class="grupo-titulo">Formato do PDF</div>
+            <div class="seg seg-cheio"><button type="button" class="ativo"><svg class="i i-p"><use href="#i-musica2"/></svg>Cifras</button><button type="button"><svg class="i i-p"><use href="#i-pdf"/></svg>Partituras</button></div>
+            <div class="grupo-titulo">Na ordem da missa</div>
+            <ol class="folha">
+              <li><span class="n">1</span><div class="folha-txt"><small>Entrada</small><b>Preparai o caminho do Senhor</b><div class="ajustes"><span class="seg seg-mini"><button type="button" class="ativo">Cifra</button><button type="button">Partitura</button></span><span class="tom"><button type="button">−</button><b>D</b><button type="button">+</button></span></div></div></li>
+              <li><span class="n">2</span><div class="folha-txt"><small>Ato Penitencial</small><b>Senhor, que viestes salvar</b><div class="ajustes"><span class="seg seg-mini"><button type="button" class="ativo">Cifra</button><button type="button" disabled>Partitura</button></span></div></div></li>
+              <li><span class="n">3</span><div class="folha-txt"><small>Salmo</small><b>Sl 84 · Mostrai-nos, ó Senhor, vossa bondade</b><div class="ajustes"><span class="seg seg-mini"><button type="button" disabled>Cifra</button><button type="button" class="ativo">Partitura</button></span></div></div></li>
+              <li><span class="n">4</span><div class="folha-txt"><small>Aclamação</small><b>Aleluia · Preparai o caminho</b><div class="ajustes"><span class="seg seg-mini"><button type="button" class="ativo">Cifra</button><button type="button">Partitura</button></span><span class="tom"><button type="button">−</button><b>G</b><button type="button">+</button></span></div></div></li>
+              <li><span class="n">5</span><div class="folha-txt"><small>Santo</small><b>Santo (Missa Popular)</b><div class="ajustes"><span class="seg seg-mini"><button type="button" class="ativo">Cifra</button><button type="button">Partitura</button></span></div></div></li>
+              <li><span class="n">6</span><div class="folha-txt"><small>Cordeiro</small><b>Cordeiro de Deus</b><div class="ajustes"><span class="seg seg-mini"><button type="button" class="ativo">Cifra</button><button type="button" disabled>Partitura</button></span></div></div></li>
+              <li><span class="n">7</span><div class="folha-txt"><small>Comunhão</small><b>Jerusalém, levanta-te</b><div class="ajustes"><span class="seg seg-mini"><button type="button">Cifra</button><button type="button" class="ativo">Partitura</button></span></div></div></li>
+            </ol>
+            <div class="grupo-titulo">Salvar como</div>
+            <div class="radios">
+              <div class="radio ativo"><span class="bolinha"></span><div><b>Atualizar o que já existe</b><small>"2º Domingo do Advento", salvo em 28/11</small></div></div>
+              <div class="radio"><span class="bolinha"></span><div><b>Novo repertório</b><small>Com outro nome</small></div></div>
+              <div class="radio"><span class="bolinha"></span><div><b>Só gerar o PDF</b><small>Sem salvar</small></div></div>
+            </div>
+          </div>
+          <div class="f-barra so-botao"><button type="button" class="btn btn-pri largo"><svg class="i i-p"><use href="#i-pdf"/></svg>Gerar PDF · 7 cantos</button></div>
+        </div>
+        <figcaption>
+          <ul>
+            <li>O que hoje está escondido (formato, tom, o painel <svg class="i i-p" style="vertical-align:-2px"><use href="#i-sliders"/></svg>) vira uma <b>lista na ordem da missa</b>. O tom só aparece na cifra digitada.</li>
+            <li><b>"Salvar como" antes de gerar</b>: some o modal de repertório repetido. Se já existe um, "Atualizar" vem marcado.</li>
+            <li>Sem as abas: é um passo da montagem, e o "voltar" do celular volta para os cantos.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── OUTRAS TELAS ───────────────────────── -->
+  <section class="secao" id="outras">
+    <div class="sobretitulo">As outras telas</div>
+    <h2>Salvos, músicas e cifra</h2>
+    <p>As mesmas peças (cartão com faixa, fichas, barra fixa, título na barra do alto) em todas as telas. Quem aprende uma, sabe usar as outras.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo novo">Proposta · salvos</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><h4>Repertórios salvos</h4><span class="ico-btn"><svg class="i"><use href="#i-busca"/></svg></span></div>
+          <div class="fichas"><span class="chip ativo">Todos</span><span class="chip">Advento</span><span class="chip">Tempo Comum</span><span class="chip">Sacramentos</span></div>
+          <div class="f-tela" style="padding-top:2px">
+            <div class="g-titulo2">Advento</div>
+            <div class="salvo c-roxo"><div class="salvo-txt"><b>2º Domingo do Advento</b><small>Domingo · 7 cantos · Cifras</small><small>Atualizado em 28/11</small></div><div class="salvo-acoes"><button type="button" class="btn btn-sec btn-p"><svg class="i i-p"><use href="#i-baixar"/></svg>PDF</button><span class="ico-btn"><svg class="i"><use href="#i-pontos"/></svg></span></div></div>
+            <div class="salvo c-roxo"><div class="salvo-txt"><b>1º Domingo do Advento</b><small>Domingo · 8 cantos · Misto</small><small>Atualizado em 26/11</small></div><div class="salvo-acoes"><button type="button" class="btn btn-sec btn-p"><svg class="i i-p"><use href="#i-baixar"/></svg>PDF</button><span class="ico-btn ativo"><svg class="i"><use href="#i-pontos"/></svg></span></div>
+              <div class="menu-pop"><a><svg class="i i-p"><use href="#i-lapis"/></svg>Abrir para editar</a><a><svg class="i i-p"><use href="#i-copiar"/></svg>Duplicar</a><hr><a class="perigo"><svg class="i i-p"><use href="#i-lixo"/></svg>Excluir…</a></div>
+            </div>
+            <div class="g-titulo2">Tempo Comum</div>
+            <div class="salvo c-branco"><div class="salvo-txt"><b>Cristo Rei do Universo</b><small>Solenidade · 9 cantos · Cifras</small><small>Atualizado em 20/11</small></div><div class="salvo-acoes"><button type="button" class="btn btn-sec btn-p"><svg class="i i-p"><use href="#i-baixar"/></svg>PDF</button><span class="ico-btn"><svg class="i"><use href="#i-pontos"/></svg></span></div></div>
+            <div class="salvo c-verde"><div class="salvo-txt"><b>33º Domingo do Tempo Comum</b><small>Domingo · 8 cantos · Partituras</small><small>Atualizado em 13/11</small></div><div class="salvo-acoes"><button type="button" class="btn btn-sec btn-p"><svg class="i i-p"><use href="#i-baixar"/></svg>PDF</button><span class="ico-btn"><svg class="i"><use href="#i-pontos"/></svg></span></div></div>
+            <div class="g-titulo2">Sacramentos</div>
+            <div class="salvo c-branco"><div class="salvo-txt"><b>Casamento</b><small>Livre · 6 cantos · Cifras</small><small>Atualizado em 02/11</small></div><div class="salvo-acoes"><button type="button" class="btn btn-sec btn-p"><svg class="i i-p"><use href="#i-baixar"/></svg>PDF</button><span class="ico-btn"><svg class="i"><use href="#i-pontos"/></svg></span></div></div>
+          </div>
+          <nav class="f-abas" data-abas="salvos"></nav>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Agrupados por tempo</b>, com a faixa da cor da celebração.</li>
+            <li><b>"PDF" com texto</b>. Excluir vai para o menu <svg class="i i-p" style="vertical-align:-2px"><use href="#i-pontos"/></svg>, longe do dedo, e pede confirmação.</li>
+            <li><b>"Abrir para editar"</b> (novo) leva o repertório de volta para Montar, com os cantos, a ordem e os tons.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo novo">Proposta · músicas (editor)</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><h4>Músicas</h4><button type="button" class="btn btn-pri btn-p"><svg class="i i-p"><use href="#i-mais"/></svg>Nova</button></div>
+          <div class="f-sub"><div class="seg seg-cheio"><button type="button" class="ativo">Músicas <small>312</small></button><button type="button">Momentos <small>4</small></button></div></div>
+          <div class="f-busca"><svg class="i i-p"><use href="#i-busca"/></svg>Buscar por título ou autor</div>
+          <div class="fichas"><span class="chip">Momento <svg class="i i-p"><use href="#i-seta"/></svg></span><span class="chip ativo">Advento <svg class="i i-p"><use href="#i-x"/></svg></span><span class="chip">Missa <svg class="i i-p"><use href="#i-seta"/></svg></span><span class="chip">Fonte <svg class="i i-p"><use href="#i-seta"/></svg></span></div>
+          <div class="f-tela sem-pad">
+            <div class="contagem">18 músicas no Advento</div>
+            <div class="musica-linha"><div><b>Preparai o caminho do Senhor</b><small>Entrada, Aclamação · Advento · 2ª semana</small></div><span class="tem"><svg class="i i-p"><use href="#i-musica2"/></svg><svg class="i i-p"><use href="#i-pdf"/></svg><svg class="i i-p"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Povo de Sião, eis que vem o Senhor</b><small>Entrada · 2º Domingo do Advento</small></div><span class="tem"><svg class="i i-p apagado"><use href="#i-musica2"/></svg><svg class="i i-p"><use href="#i-pdf"/></svg><svg class="i i-p apagado"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Ó vem, ó vem, Emanuel</b><small>Entrada, Final · Advento</small></div><span class="tem"><svg class="i i-p"><use href="#i-musica2"/></svg><svg class="i i-p apagado"><use href="#i-pdf"/></svg><svg class="i i-p"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Sl 84 · Mostrai-nos, ó Senhor</b><small>Salmo · 2º Domingo do Advento</small></div><span class="tem"><svg class="i i-p apagado"><use href="#i-musica2"/></svg><svg class="i i-p"><use href="#i-pdf"/></svg><svg class="i i-p apagado"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Jerusalém, levanta-te</b><small>Comunhão · 2º Domingo do Advento</small></div><span class="tem"><svg class="i i-p apagado"><use href="#i-musica2"/></svg><svg class="i i-p"><use href="#i-pdf"/></svg><svg class="i i-p"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Senhora do Advento</b><small>Final · Advento</small></div><span class="tem"><svg class="i i-p"><use href="#i-musica2"/></svg><svg class="i i-p apagado"><use href="#i-pdf"/></svg><svg class="i i-p"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+            <div class="musica-linha"><div><b>Vem, Senhor Jesus</b><small>Comunhão · Advento · 3ª e 4ª semanas</small></div><span class="tem"><svg class="i i-p"><use href="#i-musica2"/></svg><svg class="i i-p"><use href="#i-pdf"/></svg><svg class="i i-p apagado"><use href="#i-play"/></svg></span><svg class="i i-p" style="color:var(--tinta-2)"><use href="#i-direita"/></svg></div>
+          </div>
+          <nav class="f-abas" data-abas="musicas"></nav>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Cadastrar e Editar viram uma tela</b>: a lista, com "Nova" no alto.</li>
+            <li><b>Momentos da paróquia</b> vira a segunda aba daqui (a rota <span class="codigo">/momentos</span> continua).</li>
+            <li>Filtros em <b>fichas numa linha</b> (no celular hoje ficam atrás de um botão). Cada linha mostra o que a música tem: cifra digitada, PDF, vídeo.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo novo">Proposta · editar música</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><span class="ico-btn"><svg class="i"><use href="#i-voltar"/></svg></span><h4>Editar música</h4><span class="ico-btn"><svg class="i"><use href="#i-pontos"/></svg></span></div>
+          <div class="f-tela">
+            <section class="bloco"><div class="bloco-t">A música</div>
+              <label class="campo"><span>Título</span><div class="input">Preparai o caminho do Senhor</div></label>
+              <div class="duas"><label class="campo"><span>Letra</span><div class="input vazio">Autor da letra</div></label><label class="campo"><span>Melodia</span><div class="input vazio">Autor da melodia</div></label></div>
+            </section>
+            <section class="bloco"><div class="bloco-t">Quando cantar</div>
+              <span class="mini-rot" style="margin-top:0">Momentos</span>
+              <div class="fichas-inline"><span class="chip ativo">Entrada <svg class="i i-p"><use href="#i-x"/></svg></span><span class="chip ativo">Aclamação <svg class="i i-p"><use href="#i-x"/></svg></span><span class="chip tracejado"><svg class="i i-p"><use href="#i-mais"/></svg>Momento</span></div>
+              <span class="mini-rot">Em quais missas</span>
+              <div class="seg seg-cheio"><button type="button">Todas</button><button type="button" class="ativo">Um tempo</button><button type="button">Uma missa</button></div>
+              <div class="input" style="margin-top:8px">Advento <svg class="i i-p"><use href="#i-seta"/></svg></div>
+              <span class="mini-rot">Mais indicada na 2ª semana</span>
+            </section>
+            <section class="bloco"><div class="bloco-t">De onde vem</div>
+              <div class="fichas-inline"><span class="chip">Hinário Litúrgico · v. 1 <svg class="i i-p"><use href="#i-x"/></svg></span><span class="chip tracejado"><svg class="i i-p"><use href="#i-mais"/></svg>Fonte</span></div>
+            </section>
+            <section class="bloco"><div class="bloco-t">Arquivos</div>
+              <div class="arquivo"><svg class="i"><use href="#i-pdf"/></svg><div><b>Cifra em PDF</b><small>preparai-o-caminho.pdf</small></div><button type="button" class="link-btn">Trocar</button></div>
+              <div class="arquivo"><svg class="i"><use href="#i-pdf"/></svg><div><b>Partitura em PDF</b><small>Nenhum arquivo</small></div><button type="button" class="link-btn">Enviar</button></div>
+              <div class="arquivo"><svg class="i"><use href="#i-play"/></svg><div><b>YouTube</b><small>youtube.com/watch?v=…</small></div><button type="button" class="link-btn">Trocar</button></div>
+            </section>
+            <section class="bloco"><div class="bloco-t">Cifra digitada <span class="tag">Tom D</span></div>
+<pre class="cifra-mini"><span class="acorde">  D              G      D</span>
+Preparai o caminho do Senhor,
+<span class="acorde">         Bm       E7      A</span>
+endireitai as suas veredas!</pre>
+              <button type="button" class="btn btn-sec largo"><svg class="i i-p"><use href="#i-lapis"/></svg>Editar a cifra</button>
+            </section>
+          </div>
+          <div class="f-barra so-botao"><button type="button" class="btn btn-fant">Cancelar</button><button type="button" class="btn btn-pri flex1">Salvar</button></div>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Página própria</b> (<span class="codigo">/musicas/[id]</span>), com o <b>mesmo formulário</b> de "Nova". Acaba a edição dentro do cartão da lista.</li>
+            <li><b>Em blocos</b>: a música, quando cantar, de onde vem, arquivos, cifra. A abrangência vira três botões no lugar de um select.</li>
+            <li>"Salvar" fixo embaixo. As abas somem enquanto se edita. Excluir fica no <svg class="i i-p" style="vertical-align:-2px"><use href="#i-pontos"/></svg>.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo novo">Proposta · cifra</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><i></i></div>
+          <div class="f-topo"><span class="ico-btn"><svg class="i"><use href="#i-voltar"/></svg></span><h4>Preparai o caminho do Senhor</h4><span class="ico-btn"><svg class="i"><use href="#i-impressora"/></svg></span></div>
+          <div class="f-tela">
+            <div class="cifra-meta">Hinário Litúrgico · v. 1</div>
+            <div class="capo">Violão: capotraste na 2ª casa, formas de C</div>
+<pre class="cifra"><span class="marca-r">R.</span>
+<span class="acorde">  D              G      D</span>
+Preparai o caminho do Senhor,
+<span class="acorde">         Bm       E7      A</span>
+endireitai as suas veredas!
+
+<span class="marca-r">1.</span>
+<span class="acorde">  D             A</span>
+Toda a terra verá
+<span class="acorde">    G            D</span>
+a salvação do nosso Deus.
+<span class="acorde">  Bm           F#m</span>
+Todo vale será aterrado,
+<span class="acorde">   G       A        D</span>
+todo monte será rebaixado.</pre>
+          </div>
+          <div class="f-proximo"><button type="button" disabled><svg class="i i-p"><use href="#i-esquerda"/></svg>Anterior</button><span>1 de 7 <span class="ideia">ideia</span></span><button type="button">Ato Penitencial<svg class="i i-p"><use href="#i-direita"/></svg></button></div>
+          <div class="f-ferramentas">
+            <span class="tom"><button type="button">−</button><b>D</b><button type="button">+</button></span>
+            <span class="seg"><button type="button" class="ativo">Cifra</button><button type="button">Letra</button></span>
+            <span class="seg"><button type="button">A−</button><button type="button">A+</button></span>
+            <span class="ico-btn ativo" title="Manter a tela acesa"><svg class="i"><use href="#i-sol"/></svg></span>
+          </div>
+        </div>
+        <figcaption>
+          <ul>
+            <li><b>Ferramentas embaixo</b>, no polegar: tom, cifra/letra e <b>tamanho da letra</b> (novo).</li>
+            <li><b>Manter a tela acesa</b> (Screen Wake Lock, nos navegadores que têm): a tela não apaga no meio do canto.</li>
+            <li><b>Ideia</b>: aberta a partir de um repertório, passar para o próximo canto sem voltar à lista.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── COMPUTADOR ───────────────────────── -->
+  <section class="secao" id="computador">
+    <div class="sobretitulo">Tela grande</div>
+    <h2>No computador</h2>
+    <p>As mesmas abas sobem para a barra do alto, sem menus suspensos. Montar ganha duas colunas: os momentos à esquerda e os cantos do momento à direita, com a barra de "Revisar e gerar" fixa embaixo.</p>
+    <div class="desk-rolagem">
+      <div class="desk">
+        <div class="d-janela"><i></i><i></i><i></i></div>
+        <div class="d-topo">
+          <svg class="logo" style="height:26px"><use href="#logo"/></svg><b>Repertório para Missa</b>
+          <div class="d-abas">
+            <span class="ativa"><svg class="i i-p"><use href="#i-montar"/></svg>Montar</span>
+            <span><svg class="i i-p"><use href="#i-pasta"/></svg>Salvos</span>
+            <span><svg class="i i-p"><use href="#i-nota"/></svg>Músicas</span>
+          </div>
+          <span class="avatar" style="width:30px;height:30px;font-size:12px">A</span>
+        </div>
+        <div class="d-corpo">
+          <aside class="d-esq">
+            <div class="celebracao c-roxo">
+              <div class="sobre"><span class="ponto"></span>Advento · Domingo<button type="button" class="link-btn">Trocar</button></div>
+              <div class="nome-missa">2º Domingo do Advento</div>
+              <div class="linha"><span class="chip">Domingo, solenidade ou festa <svg class="i i-p"><use href="#i-seta"/></svg></span></div>
+            </div>
+            <ol class="momentos">
+              <li class="momento feito atual"><div class="m-cab"><span class="m-marca"><svg class="i i-pp"><use href="#i-check"/></svg></span><span class="m-txt"><b>Entrada</b><small>Preparai o caminho do Senhor</small></span></div></li>
+              <li class="momento feito"><div class="m-cab"><span class="m-marca"><svg class="i i-pp"><use href="#i-check"/></svg></span><span class="m-txt"><b>Ato Penitencial</b><small>Senhor, que viestes salvar</small></span></div></li>
+              <li class="momento"><div class="m-cab"><span class="m-marca"></span><span class="m-txt"><b>Kyrie</b><small>2 cantos</small></span></div></li>
+              <li class="momento feito"><div class="m-cab"><span class="m-marca"><svg class="i i-pp"><use href="#i-check"/></svg></span><span class="m-txt"><b>Salmo</b><small>Sl 84 · Mostrai-nos, ó Senhor</small></span></div></li>
+              <li class="momento feito"><div class="m-cab"><span class="m-marca"><svg class="i i-pp"><use href="#i-check"/></svg></span><span class="m-txt"><b>Aclamação</b><small>Aleluia · Preparai o caminho</small></span></div></li>
+            </ol>
+          </aside>
+          <section class="d-dir">
+            <div class="d-dir-cab"><h5>Entrada</h5><small>3 cantos para esta missa · 1 escolhido</small></div>
+            <div class="d-cantos">
+              <div class="canto"><div class="c-sel"><span class="caixa"></span><span class="c-txt"><b>Povo de Sião, eis que vem o Senhor</b><small>Missal</small><span class="motivo">Própria</span></span></div><div class="c-acoes"><span class="mini">Cifra</span></div></div>
+              <div class="canto sel"><div class="c-sel"><span class="caixa"><svg class="i i-pp"><use href="#i-check"/></svg></span><span class="c-txt"><b>Preparai o caminho do Senhor</b><small>Hinário Litúrgico · v. 1</small><span class="motivo">Indicada nesta semana</span></span></div><div class="c-acoes"><span class="mini"><svg class="i i-p"><use href="#i-play"/></svg>Ouvir</span><span class="mini">Cifra</span></div></div>
+              <div class="canto"><div class="c-sel"><span class="caixa"></span><span class="c-txt"><b>Ó vem, ó vem, Emanuel</b><small>Hinário Litúrgico · v. 1</small></span></div><div class="c-acoes"><span class="mini"><svg class="i i-p"><use href="#i-play"/></svg>Ouvir</span><span class="mini">Cifra</span></div></div>
+            </div>
+            <div class="d-barra"><div><b>7 cantos</b> <small>· 7 de 11 momentos</small></div><button type="button" class="btn btn-pri">Revisar e gerar <svg class="i i-p"><use href="#i-direita"/></svg></button></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── PLANO ───────────────────────── -->
+  <section class="secao" id="plano">
+    <div class="sobretitulo">Como fazer</div>
+    <h2>Plano em fases</h2>
+    <p>Cada fase é um PR que se publica sozinho. As fases 1 e 2 já mudam a cara do app inteiro com pouco risco; a 3 é a que mais ajuda no uso.</p>
+    <div class="tabela-rolagem">
+      <table class="plano">
+        <thead><tr><th>Fase</th><th>O que muda</th><th>Arquivos</th><th>Tamanho</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Pele</td><td>Cores da casa e litúrgica, Literata nos títulos, cabeçalho compacto (o título vai para a barra do alto), um componente só para as mensagens.</td><td><span class="codigo">globals.css</span>, <span class="codigo">layout.tsx</span>, <span class="codigo">manifest.ts</span>; novos <span class="codigo">components/cabecalho.tsx</span> e <span class="codigo">components/aviso.tsx</span>; troca do cabeçalho e da mensagem nas seis páginas.</td><td>Pequeno</td></tr>
+          <tr><td>2 · Navegação</td><td>Abas embaixo no celular e no alto no computador; a tela Conta; "Instale o app" vira uma faixa de uma linha (e fica também em Conta).</td><td><span class="codigo">navbar.tsx</span> → <span class="codigo">components/navegacao.tsx</span> (barra do alto + abas); nova <span class="codigo">app/conta/page.tsx</span>; <span class="codigo">layout.tsx</span> (espaço das abas e <span class="codigo">safe-area</span>).</td><td>Médio</td></tr>
+          <tr><td>3 · Montar</td><td>Cartão da celebração, linha de canto nova, barra fixa, passo "Revisar e gerar" (no lugar do painel de formato/tom e do modal de repetido), fichas de tempo no seletor, cor litúrgica.</td><td><span class="codigo">app/page.tsx</span> (1150 linhas) dividido em <span class="codigo">components/montagem/</span>: <span class="codigo">celebracao.tsx</span>, <span class="codigo">momento.tsx</span>, <span class="codigo">canto.tsx</span>, <span class="codigo">barra.tsx</span>, <span class="codigo">revisar.tsx</span>; <span class="codigo">seletor-de-missa.tsx</span>; <span class="codigo">corDaMissa()</span> em <span class="codigo">lib/catalogo.ts</span>.</td><td>Grande</td></tr>
+          <tr><td>4 · Músicas</td><td>Uma tela com a lista e "Nova"; edição em página própria; Momentos como aba.</td><td>Novo <span class="codigo">components/formulario-musica.tsx</span> (sai de <span class="codigo">cadastro/musica</span> e do modo edição de <span class="codigo">musicas</span>); <span class="codigo">app/musicas/nova</span> e <span class="codigo">app/musicas/[id]</span>; <span class="codigo">/cadastro/musica</span> redireciona.</td><td>Grande</td></tr>
+          <tr><td>5 · Cifra</td><td>Ferramentas embaixo, tamanho da letra (guardado no aparelho), tela acesa. Depois, se quiser: próximo canto do repertório.</td><td><span class="codigo">app/cifra/[id]/page.tsx</span>, <span class="codigo">components/seletor-tom.tsx</span>.</td><td>Pequeno</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>O que não muda</h3>
+    <p>Supabase, RLS, a RPC <span class="codigo">salvar_repertorio</span>, a <span class="codigo">/api/merge-pdfs</span>, as regras (<span class="codigo">encaixe()</span>, tipos de missa, avisos do Glória e do Aleluia), o service worker e os componentes de <span class="codigo">components/ui</span>. <b>Nenhuma migração.</b> A única exceção é o "Abrir para editar" dos salvos, que é tela nova lendo dados que já existem.</p>
+
+    <h3>Cuidados</h3>
+    <ul>
+      <li><b>Abas por papel</b>: a aba "Músicas" do editor só aparece depois que o perfil carrega, o mesmo "flash" do §11 do CLAUDE.md. Reservar o lugar resolve por enquanto; a auth via SSR resolve de vez.</li>
+      <li><b>iPhone</b>: <span class="codigo">env(safe-area-inset-bottom)</span> nas abas e nas barras fixas. Nos formulários, esconder as abas quando o teclado abre.</li>
+      <li><b>Impressão</b>: abas e barras com <span class="codigo">print:hidden</span> (a cifra imprime).</li>
+      <li><b>"Revisar" com o voltar do celular</b>: entrar no passo com <span class="codigo">history.pushState</span>, como o <span class="codigo">SeletorDeMissa</span> já faz para fechar.</li>
+      <li><b>Rótulos curtos só na tela</b>: "Páscoa", "Natal" e "Comum" nas fichas, mas o valor continua o de <span class="codigo">TEMPOS_DAS_MISSAS</span> (<span class="codigo">'Tempo Pascal'</span>).</li>
+      <li><b>Contraste</b>: a cor litúrgica só em faixas, pontos e marcas. Rosa e dourado não servem para texto pequeno.</li>
+    </ul>
+  </section>
+
+  <!-- ───────────────────────── DECIDIR ───────────────────────── -->
+  <section class="secao" id="decidir">
+    <div class="sobretitulo">Decidido em 01/12/2026</div>
+    <h2>Decisões</h2>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">1</span><b>Literata nos títulos: sim</b><p>Literata nos títulos, no nome da missa e no título do canto na cifra; Geist no resto.</p></div>
+      <div class="cartao-doc"><span class="num">2</span><b>"Revisar e gerar" como passo próprio: sim</b><p>Substitui o painel de formato e tom e o modal de repertório repetido.</p></div>
+      <div class="cartao-doc"><span class="num">3</span><b>"Abrir para editar": depois</b><p>Fica para quando vier o plano de repertórios por usuário. Não atrapalha o resto.</p></div>
+      <div class="cartao-doc"><span class="num">4</span><b>Começo: fases 1 e 2 juntas</b><p>Pele e navegação no primeiro PR, na branch <span class="codigo">feature/refatoracao-leiaute</span> (a partir da <span class="codigo">develop</span>). Depois a 3.</p></div>
+    </div>
+    <div class="nota"><b>Nota:</b> os nomes dos cantos e as pessoas das telas de exemplo são ilustrativos. Os momentos, os grupos do seletor, os motivos ("Própria", "Indicada nesta semana") e os tipos de missa são os do app.</div>
+  </section>
+
+</div>
+
+<script>
+// ─── Tema desta página ───
+(function () {
+  const raiz = document.documentElement;
+  const botoes = document.querySelectorAll("[data-tema]");
+  function aplicar(tema) {
+    if (tema === "light" || tema === "dark") raiz.dataset.theme = tema;
+    else delete raiz.dataset.theme;
+    botoes.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tema === tema)));
+    try { localStorage.setItem("proposta-leiaute-tema", tema); } catch (e) {}
+  }
+  let salvo = "sistema";
+  try { salvo = localStorage.getItem("proposta-leiaute-tema") || "sistema"; } catch (e) {}
+  aplicar(salvo);
+  botoes.forEach((b) => b.addEventListener("click", () => aplicar(b.dataset.tema)));
+})();
+
+// ─── Abas dos celulares ───
+const ABAS = [
+  ["montar", "Montar", "i-montar"],
+  ["salvos", "Salvos", "i-pasta"],
+  ["musicas", "Músicas", "i-nota"],
+  ["conta", "Conta", "i-pessoa"],
+];
+document.querySelectorAll("[data-abas]").forEach((nav) => {
+  const ativa = nav.dataset.abas;
+  nav.innerHTML = ABAS.map(([id, rotulo, icone]) =>
+    `<span class="f-aba${id === ativa ? " ativa" : ""}"><span class="pilula"><svg class="i"><use href="#${icone}"/></svg></span>${rotulo}</span>`
+  ).join("");
+});
+
+// ─── Montar (exemplo que funciona) ───
+const MOMENTOS = [
+  { nome: "Entrada", sel: [1], cantos: [
+    { t: "Povo de Sião, eis que vem o Senhor", f: "Missal", motivo: "Própria", cifra: true },
+    { t: "Preparai o caminho do Senhor", f: "Hinário Litúrgico · v. 1", motivo: "Indicada nesta semana", cifra: true, yt: true },
+    { t: "Ó vem, ó vem, Emanuel", f: "Hinário Litúrgico · v. 1", cifra: true, yt: true },
+  ]},
+  { nome: "Ato Penitencial", sel: [0], cantos: [
+    { t: "Senhor, que viestes salvar", f: "Missal", cifra: true },
+  ]},
+  { nome: "Kyrie", sel: [], cantos: [
+    { t: "Kyrie (Missa XVII)", f: "Gradual Romano", yt: true },
+    { t: "Senhor, tende piedade", f: "", cifra: true },
+  ]},
+  { nome: "Salmo", sel: [0], cantos: [
+    { t: "Sl 84 · Mostrai-nos, ó Senhor, vossa bondade", f: "Gradual Simples", motivo: "Própria" },
+  ]},
+  { nome: "Aclamação", sel: [0], cantos: [
+    { t: "Aleluia · Preparai o caminho", f: "", motivo: "Própria", cifra: true, yt: true },
+  ]},
+  { nome: "Ofertório", sel: [], cantos: [
+    { t: "Bendito sejas, Senhor", f: "", cifra: true, yt: true },
+    { t: "Os dons que trazemos", f: "", cifra: true },
+  ]},
+  { nome: "Santo", sel: [0], cantos: [
+    { t: "Santo (Missa Popular)", f: "", cifra: true },
+  ]},
+  { nome: "Cordeiro", sel: [0], cantos: [
+    { t: "Cordeiro de Deus", f: "", cifra: true, yt: true },
+  ]},
+  { nome: "Comunhão", sel: [0], cantos: [
+    { t: "Jerusalém, levanta-te", f: "Missal", motivo: "Própria", yt: true },
+    { t: "Eis que a Virgem conceberá", f: "Hinário Litúrgico · v. 1", cifra: true },
+    { t: "Vem, Senhor Jesus", f: "", cifra: true },
+  ]},
+  { nome: "Pós-comunhão", sel: [], cantos: [
+    { t: "Magnificat", f: "", cifra: true, yt: true },
+  ]},
+  { nome: "Final", sel: [], cantos: [
+    { t: "Senhora do Advento", f: "", cifra: true, yt: true },
+    { t: "Ó vem, ó vem, Emanuel", f: "Hinário Litúrgico · v. 1", cifra: true, yt: true },
+  ]},
+];
+
+const lista = document.getElementById("montar-lista");
+const tela = document.getElementById("montar-tela");
+const barra = document.getElementById("montar-barra");
+const toast = document.getElementById("montar-toast");
+let aberto = 0;
+let toastTimer;
+
+const icone = (id, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+function render() {
+  lista.innerHTML = MOMENTOS.map((m, i) => {
+    const feito = m.sel.length > 0;
+    const estaAberto = aberto === i;
+    const sub = feito
+      ? m.sel.map((k) => m.cantos[k].t).join(", ")
+      : `${m.cantos.length} ${m.cantos.length === 1 ? "canto" : "cantos"}`;
+    let corpo = "";
+    if (estaAberto) {
+      corpo = `<div class="cantos">${m.cantos.map((c, k) => {
+        const sel = m.sel.includes(k);
+        return `<div class="canto${sel ? " sel" : ""}">
+          <button type="button" class="c-sel" data-m="${i}" data-k="${k}" aria-pressed="${sel}">
+            <span class="caixa">${sel ? icone("i-check", "i i-pp") : ""}</span>
+            <span class="c-txt"><b>${c.t}</b>${c.f ? `<small>${c.f}</small>` : ""}${c.motivo ? `<span class="motivo">${c.motivo}</span>` : ""}</span>
+          </button>
+          <span class="c-acoes">
+            ${c.yt ? `<button type="button" class="mini" data-acao="Abre o vídeo no YouTube" aria-label="Ouvir">${icone("i-play", "i i-p")}</button>` : ""}
+            ${c.cifra ? `<button type="button" class="mini" data-acao="Abre a cifra no tom escolhido">Cifra</button>` : `<button type="button" class="mini" data-acao="Abre o PDF">PDF</button>`}
+          </span>
+        </div>`;
+      }).join("")}
+      <button type="button" class="m-mais" data-acao="Mover para outra posição ou remover o momento">${icone("i-pontos", "i i-p")}Mover ou remover</button></div>`;
+    }
+    return `<li class="momento${feito ? " feito" : ""}${estaAberto ? " aberto" : ""}" data-li="${i}">
+      <button type="button" class="m-cab" data-abrir="${i}" aria-expanded="${estaAberto}">
+        <span class="m-marca">${feito ? icone("i-check", "i i-pp") : ""}</span>
+        <span class="m-txt"><b>${m.nome}</b><small>${sub}</small></span>
+        ${icone("i-seta", "i m-seta")}
+      </button>${corpo}</li>`;
+  }).join("");
+
+  const total = MOMENTOS.reduce((s, m) => s + m.sel.length, 0);
+  const comCanto = MOMENTOS.filter((m) => m.sel.length > 0).length;
+  barra.innerHTML = `<div class="resumo"><b>${total} ${total === 1 ? "canto" : "cantos"}</b><small>${comCanto} de ${MOMENTOS.length} momentos</small></div>
+    <button type="button" class="btn btn-pri" data-ir="fig-revisar"${total === 0 ? " disabled" : ""}>Revisar ${icone("i-direita", "i i-p")}</button>`;
+}
+
+function rolarAte(i) {
+  const li = lista.querySelector(`[data-li="${i}"]`);
+  if (li) tela.scrollTo({ top: li.offsetTop - 10, behavior: "smooth" });
+}
+
+function avisar(texto) {
+  toast.textContent = `No app: ${texto}.`;
+  toast.classList.add("visivel");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visivel"), 1800);
+}
+
+document.getElementById("fone-montar").addEventListener("click", (e) => {
+  const abrir = e.target.closest("[data-abrir]");
+  if (abrir) {
+    const i = Number(abrir.dataset.abrir);
+    aberto = aberto === i ? -1 : i;
+    render();
+    if (aberto >= 0) rolarAte(aberto);
+    return;
+  }
+  const sel = e.target.closest(".c-sel");
+  if (sel) {
+    const i = Number(sel.dataset.m), k = Number(sel.dataset.k);
+    const m = MOMENTOS[i];
+    const estavaVazio = m.sel.length === 0;
+    const p = m.sel.indexOf(k);
+    if (p >= 0) m.sel.splice(p, 1); else m.sel.push(k);
+    render();
+    // Avanço automático, como hoje: o primeiro canto de um momento abre o próximo sem canto.
+    if (estavaVazio && m.sel.length === 1) {
+      setTimeout(() => {
+        const prox = MOMENTOS.findIndex((x, j) => j > i && x.sel.length === 0);
+        aberto = prox;
+        render();
+        if (prox >= 0) rolarAte(prox);
+      }, 380);
+    }
+    return;
+  }
+  const acao = e.target.closest("[data-acao]");
+  if (acao) { avisar(acao.dataset.acao); return; }
+  const ir = e.target.closest("[data-ir]");
+  if (ir) {
+    document.getElementById(ir.dataset.ir)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+
+render();
+</script>
+</body>
+</html>

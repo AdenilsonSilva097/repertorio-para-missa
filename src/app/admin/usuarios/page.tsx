@@ -11,7 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Shield, Loader2, UserX, UserCheck } from "lucide-react";
+import { Loader2, UserX, UserCheck } from "lucide-react";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import { useRouter } from "next/navigation";
 
 type PerfilUsuario = {
@@ -27,7 +29,7 @@ export default function AdminUsuariosPage() {
   const { isAdmin, loading: authLoading, perfil } = useAuth();
   const [usuarios, setUsuarios] = useState<PerfilUsuario[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const supabase = createSupabaseBrowser();
   const router = useRouter();
 
@@ -97,28 +99,10 @@ export default function AdminUsuariosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <Shield className="h-6 w-6 text-primary" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight">Gerenciar Usuários</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Controle permissões e status dos usuários
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+      <Cabecalho titulo="Usuários" descricao="Papéis e acesso de quem usa o app" voltar="/conta" />
 
-      {mensagem && (
-        <div
-          className={`mb-6 rounded-md p-3 text-sm ${
-            mensagem.tipo === "sucesso"
-              ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
-          }`}
-        >
-          {mensagem.texto}
-        </div>
-      )}
+      <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
@@ -131,8 +115,8 @@ export default function AdminUsuariosPage() {
               key={u.id}
               className={`rounded-lg border bg-card p-4 ${!u.ativo ? "opacity-60" : ""}`}
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-56">
                   <h3 className="font-medium">
                     {u.nome || "Sem nome"}
                     {u.id === perfil?.id && (
@@ -166,9 +150,10 @@ export default function AdminUsuariosPage() {
                     onClick={() => handleToggleAtivo(u)}
                     disabled={u.id === perfil?.id}
                     title={u.ativo ? "Desativar usuário" : "Ativar usuário"}
-                    className={u.ativo ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-600"}
+                    className={u.ativo ? "text-destructive hover:text-destructive" : "text-green-700 hover:text-green-700 dark:text-green-400"}
                   >
                     {u.ativo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+                    {u.ativo ? "Desativar" : "Ativar"}
                   </Button>
                 </div>
               </div>

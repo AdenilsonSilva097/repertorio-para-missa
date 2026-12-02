@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Literata } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/navbar";
+import { Navegacao } from "@/components/navegacao";
 import { AuthProvider } from "@/components/auth-provider";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 import NextTopLoader from "nextjs-toploader";
@@ -17,9 +17,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/* Títulos: o nome da tela, da missa e do canto (o ar de livro litúrgico). */
+const literata = Literata({
+  variable: "--font-literata",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Repertório para Missa",
   description: "Gerenciador de repertório musical para missas católicas",
+  applicationName: "Repertório para Missa",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -30,6 +37,12 @@ export const metadata: Metadata = {
   },
 };
 
+/* A barra do celular no PWA: marinho, a cor do ícone. */
+export const viewport: Viewport = {
+  themeColor: "#002449",
+  viewportFit: "cover",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -38,16 +51,14 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${literata.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
-        <meta name="application-name" content="Repertório para Missa" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Repertório" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="theme-color" content="#0a0a0a" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -55,10 +66,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <NextTopLoader color="hsl(0 0% 9%)" showSpinner={false} height={2} />
+          <NextTopLoader color="#C78824" showSpinner={false} height={2} />
           <AuthProvider>
-            <Navbar />
-            <main className="flex-1">{children}</main>
+            <Navegacao />
+            {/* O espaço das abas de baixo (celular): o conteúdo não fica atrás delas. */}
+            <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
           </AuthProvider>
           <ServiceWorkerRegistrar />
         </ThemeProvider>

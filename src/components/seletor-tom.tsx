@@ -32,7 +32,7 @@ export function SeletorDeTom({
         role="status"
         aria-label="Tom"
         className={cn(
-          "min-w-10 text-center font-bold text-blue-700 dark:text-blue-400",
+          "min-w-10 text-center font-mono font-bold text-primary",
           compacto ? "text-sm" : "text-lg"
         )}
       >

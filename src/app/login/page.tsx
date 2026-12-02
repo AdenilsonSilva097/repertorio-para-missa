@@ -76,7 +76,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
             <Logo centralizado className="h-14 w-14" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Repertório para Missa</h1>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">Repertório para Missa</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Faça login para acessar o sistema
           </p>

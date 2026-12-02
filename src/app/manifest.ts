@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Gerenciador de repertório musical para missas católicas",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#0a0a0a",
+    background_color: "#FAF8F3",
+    theme_color: "#002449",
     orientation: "portrait-primary",
     categories: ["music", "utilities"],
     icons: [

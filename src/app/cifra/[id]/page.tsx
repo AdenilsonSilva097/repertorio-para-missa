@@ -1,9 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
-import { Loader2, Music2, Printer } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Loader2, Printer, Sun } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
+import { Aviso } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
 import { Cifra } from "@/components/cifra";
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,59 @@ const normalizar = (delta: number) => {
   return n > 6 ? n - 12 : n;
 };
 
+/* Tamanho da letra (A− / A+), guardado no aparelho. */
+const TAMANHOS = [0.875, 1, 1.125, 1.25, 1.5, 1.75, 2];
+const CHAVE_DO_TAMANHO = "repertorio-cifra-tamanho";
+function tamanhoGuardado(): number {
+  if (typeof window === "undefined") return 1;
+  try {
+    const guardado = localStorage.getItem(CHAVE_DO_TAMANHO);
+    const i = guardado === null ? NaN : Number(guardado);
+    return Number.isInteger(i) && i >= 0 && i < TAMANHOS.length ? i : 1;
+  } catch {
+    return 1;
+  }
+}
+
+const semAssinatura = () => () => {};
+
+/**
+ * Manter a tela acesa (Screen Wake Lock), para a tela não apagar no meio do canto. Só nos navegadores
+ * que têm; ao voltar para a aba, o navegador solta a trava e ela é pedida de novo.
+ */
+function useTelaAcesa() {
+  const suportado = useSyncExternalStore(semAssinatura, () => "wakeLock" in navigator, () => false);
+  const [ligada, setLigada] = useState(false);
+  const trava = useRef<WakeLockSentinel | null>(null);
+
+  useEffect(() => {
+    if (!ligada) return;
+    let cancelado = false;
+    async function pedir() {
+      try {
+        const nova = await navigator.wakeLock.request("screen");
+        if (cancelado) await nova.release();
+        else trava.current = nova;
+      } catch {
+        setLigada(false);
+      }
+    }
+    void pedir();
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") void pedir();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      cancelado = true;
+      document.removeEventListener("visibilitychange", aoVoltar);
+      void trava.current?.release();
+      trava.current = null;
+    };
+  }, [ligada]);
+
+  return { suportado, ligada, alternar: () => setLigada((v) => !v) };
+}
+
 /** A cifra em texto de uma música, no tom escolhido. `?tom=G` abre já nesse tom. */
 export default function CifraPage() {
   return (
@@ -47,14 +102,20 @@ function Carregando() {
   );
 }
 
+const botaoDaBarra =
+  "flex h-10 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-semibold transition-colors";
+
 function Conteudo() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const busca = useSearchParams();
   const tomPedido = busca.get("tom");
   const [musica, setMusica] = useState<MusicaComCifra | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [delta, setDelta] = useState(0);
   const [modo, setModo] = useState<"cifra" | "letra">("cifra");
+  const [tamanho, setTamanho] = useState(tamanhoGuardado);
+  const telaAcesa = useTelaAcesa();
 
   useEffect(() => {
     const supabase = createSupabaseBrowser();
@@ -91,62 +152,115 @@ function Conteudo() {
   );
   const capo = tomAtual ? sugerirCapo(tomAtual) : null;
 
-  if (erro) {
+  const mudarTamanho = (passo: number) =>
+    setTamanho((atual) => Math.min(Math.max(atual + passo, 0), TAMANHOS.length - 1));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAVE_DO_TAMANHO, String(tamanho));
+    } catch {
+      // Sem armazenamento: vale só nesta tela.
+    }
+  }, [tamanho]);
+
+  // Aberta em outra aba (da montagem), não há para onde voltar: vai para o início.
+  const voltar = () => (window.history.length > 1 ? router.back() : router.push("/"));
+
+  if (erro)
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
-          {erro}
-        </div>
+      <div className="mx-auto max-w-3xl px-4 sm:py-8">
+        <Cabecalho titulo="Cifra" aoVoltar={voltar} />
+        <Aviso mensagem={{ tipo: "erro", texto: erro }} />
       </div>
     );
-  }
   if (!musica) return <Carregando />;
 
   const autores = textoDosAutores(musica);
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
+  const temCifra = Boolean(chordpro.trim());
 
   return (
-    <div>
-      <div className="mx-auto max-w-3xl px-4 py-6 print:max-w-none print:p-0">
-        {/* Cabeçalho */}
-        <div className="mb-4 flex items-start gap-3 print:mb-2 print:border-b print:pb-2">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 print:hidden">
-            <Music2 className="h-5 w-5 text-primary" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold tracking-tight print:text-xl">{musica.titulo}</h1>
-            {autores && (
-              <p className="mt-0.5 text-sm text-muted-foreground print:text-black">{autores}</p>
-            )}
-            {fontes.length > 0 && (
-              <p className="text-xs text-muted-foreground print:hidden">{fontes.join(" · ")}</p>
-            )}
-          </div>
-          {modo === "cifra" && tomAtual && (
-            <p className="hidden shrink-0 text-sm font-bold print:block">Tom: {tomAtual}</p>
-          )}
-        </div>
+    // Com a cifra, embaixo fica o espaço da barra de ferramentas, também no computador (sm:pt, não sm:py).
+    <div
+      className={cn(
+        "mx-auto max-w-3xl px-4 print:max-w-none print:p-0",
+        temCifra ? "pb-24 sm:pt-8" : "sm:py-8"
+      )}
+    >
+      <Cabecalho
+        titulo={musica.titulo}
+        descricao={[autores, ...fontes].filter(Boolean).join(" · ") || undefined}
+        aoVoltar={voltar}
+        acoes={
+          temCifra && (
+            <Button variant="ghost" size="icon" onClick={() => window.print()} aria-label="Imprimir" title="Imprimir">
+              <Printer className="h-5 w-5" />
+            </Button>
+          )
+        }
+      />
 
-        {!chordpro.trim() ? (
-          <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-            Esta música ainda não tem a cifra em texto. Cadastre em Músicas → Editar.
-          </div>
-        ) : (
-          <>
-            {/* Controles */}
-            <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-              {modo === "cifra" && tomAtual && (
-                <>
-                  <span className="text-sm font-medium">Tom</span>
-                  <SeletorDeTom tom={tomAtual} aoMudar={(d) => setDelta((x) => normalizar(x + d))} />
-                  {delta !== 0 && (
-                    <Button variant="ghost" size="sm" onClick={() => setDelta(0)}>
-                      Voltar ao original ({base})
-                    </Button>
-                  )}
-                </>
+      {/* Na folha impressa: o título, os autores e o tom */}
+      <div className="mb-2 hidden items-start gap-3 border-b pb-2 print:flex">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold">{musica.titulo}</h1>
+          {autores && <p className="text-sm text-black">{autores}</p>}
+        </div>
+        {modo === "cifra" && tomAtual && <p className="shrink-0 text-sm font-bold">Tom: {tomAtual}</p>}
+      </div>
+
+      {!temCifra ? (
+        <div className="rounded-2xl border-2 border-dashed p-8 text-center text-sm text-muted-foreground">
+          Esta música ainda não tem a cifra em texto. Para incluir, edite a música em Músicas.
+        </div>
+      ) : (
+        <>
+          {/* No celular, os autores e as fontes (no computador, ficam no cabeçalho) */}
+          {(autores || fontes.length > 0) && (
+            <p className="mb-2 text-xs text-muted-foreground sm:hidden print:hidden">
+              {[autores, ...fontes].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {/* Uma linha sempre do mesmo tamanho: mudar o tom (o capo aparece e some) não empurra a cifra. */}
+          {modo === "cifra" && base && (
+            <div className="mb-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
+              {capo && (
+                <span
+                  className="rounded-lg bg-dourado-suave px-2.5 py-1 text-xs font-semibold text-dourado-texto"
+                  title={`Violão: capotraste na ${capo.casa}ª casa, com as formas de ${capo.forma}`}
+                >
+                  Capo na {capo.casa}ª casa, formas de {capo.forma}
+                </span>
               )}
-              <div className="flex overflow-hidden rounded-md border">
+              <button
+                type="button"
+                className={cn(
+                  "text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground",
+                  delta === 0 && "invisible"
+                )}
+                onClick={() => setDelta(0)}
+              >
+                Tom original ({base})
+              </button>
+            </div>
+          )}
+
+          <div
+            className="rounded-2xl border bg-card p-4 print:rounded-none print:border-0 print:p-0"
+            style={{ fontSize: `${TAMANHOS[tamanho]}rem` }}
+          >
+            <Cifra musica={cifra} modo={modo} className="text-[1em] print:text-[12pt]" />
+          </div>
+
+          {/* As ferramentas, no polegar */}
+          <div className="fixed inset-x-0 bottom-[var(--altura-abas)] z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 print:hidden">
+            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-1.5 px-2.5 py-2">
+              {modo === "cifra" && tomAtual ? (
+                <SeletorDeTom compacto tom={tomAtual} aoMudar={(d) => setDelta((x) => normalizar(x + d))} />
+              ) : (
+                <span />
+              )}
+              <div role="group" aria-label="Mostrar" className="flex overflow-hidden rounded-lg border">
                 {(["cifra", "letra"] as const).map((m) => (
                   <button
                     key={m}
@@ -154,33 +268,58 @@ function Conteudo() {
                     aria-pressed={modo === m}
                     onClick={() => setModo(m)}
                     className={cn(
-                      "px-3 py-1.5 text-sm transition-colors",
-                      modo === m
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-background text-muted-foreground hover:bg-accent"
+                      "h-9 px-2.5 text-sm font-medium transition-colors [&+&]:border-l",
+                      modo === m ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent"
                     )}
                   >
                     {m === "cifra" ? "Cifra" : "Letra"}
                   </button>
                 ))}
               </div>
-              <Button variant="outline" className="ml-auto" onClick={() => window.print()}>
-                <Printer />
-                Imprimir
-              </Button>
-              {modo === "cifra" && capo && (
-                <p className="w-full text-sm text-muted-foreground">
-                  Violão: capotraste na {capo.casa}ª casa, com as formas de {capo.forma}.
-                </p>
-              )}
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  className={cn(botaoDaBarra, "text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40")}
+                  onClick={() => mudarTamanho(-1)}
+                  disabled={tamanho === 0}
+                  aria-label="Letra menor"
+                  title="Letra menor"
+                >
+                  A<span className="text-[0.7em]">−</span>
+                </button>
+                <button
+                  type="button"
+                  className={cn(botaoDaBarra, "text-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40")}
+                  onClick={() => mudarTamanho(1)}
+                  disabled={tamanho === TAMANHOS.length - 1}
+                  aria-label="Letra maior"
+                  title="Letra maior"
+                >
+                  A<span className="text-[0.6em]">+</span>
+                </button>
+                {telaAcesa.suportado && (
+                  <button
+                    type="button"
+                    aria-pressed={telaAcesa.ligada}
+                    onClick={telaAcesa.alternar}
+                    aria-label="Manter a tela acesa"
+                    title={telaAcesa.ligada ? "A tela fica acesa (toque para desligar)" : "Manter a tela acesa"}
+                    className={cn(
+                      botaoDaBarra,
+                      "ml-0.5",
+                      telaAcesa.ligada
+                        ? "bg-dourado-suave text-dourado-texto"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                  >
+                    <Sun className="h-5 w-5" />
+                  </button>
+                )}
+              </div>
             </div>
-
-            <div className="rounded-lg border bg-card p-4 print:rounded-none print:border-0 print:p-0">
-              <Cifra musica={cifra} modo={modo} className="print:text-[12pt]" />
-            </div>
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

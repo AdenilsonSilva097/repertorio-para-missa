@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { ListOrdered, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { AvisoDePermissao } from "@/components/aviso-de-permissao";
+import { Aviso, type Mensagem } from "@/components/aviso";
+import { Cabecalho } from "@/components/cabecalho";
+import { AbasDeMusicas } from "@/components/abas-musicas";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +43,7 @@ export default function MomentosPage() {
   const [juntando, setJuntando] = useState<string | null>(null);
   const [destino, setDestino] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
   /* quantas músicas usam cada momento */
   async function contarUsos() {
@@ -148,28 +151,11 @@ export default function MomentosPage() {
 
   return (
     <div>
-      <div className="mx-auto max-w-lg px-4 py-8">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <ListOrdered className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Momentos da Missa</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Os momentos próprios da paróquia, além dos da missa
-          </p>
-        </div>
+      <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+        <Cabecalho titulo="Músicas" descricao="Os momentos próprios da paróquia, além dos da missa" />
+        <AbasDeMusicas atual="momentos" />
 
-        {mensagem && (
-          <div
-            className={`mb-6 rounded-md p-3 text-sm ${
-              mensagem.tipo === "sucesso"
-                ? "border border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
-                : "border border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-            }`}
-          >
-            {mensagem.texto}
-          </div>
-        )}
+        <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium">Da paróquia</h2>

@@ -68,43 +68,55 @@ Middleware (src/middleware.ts) — roda no Edge, valida sessão e protege rotas.
 ```
 src/
 ├── app/                          # App Router (rotas = pastas)
-│   ├── page.tsx                  # HOME: monta repertório + gera PDF (fluxo central)
-│   ├── layout.tsx                # Layout raiz: ThemeProvider, AuthProvider, Navbar, SW, TopLoader
+│   ├── page.tsx                  # HOME (Montar): estado da montagem; a tela vem de components/montagem/
+│   ├── layout.tsx                # Layout raiz: ThemeProvider, AuthProvider, Navegacao, SW, TopLoader; fontes
 │   ├── loading.tsx               # UI de loading global
 │   ├── globals.css               # Tailwind v4 + variáveis CSS de tema
 │   ├── manifest.ts               # Web App Manifest (PWA)
 │   ├── login/page.tsx            # Login OAuth (Google/Facebook)
 │   ├── auth/callback/route.ts    # Troca "code" OAuth → sessão (GET)
 │   ├── api/merge-pdfs/route.ts   # ÚNICA API: mescla PDFs com pdf-lib (POST)
-│   ├── cadastro/musica/page.tsx  # Cadastro de música (editor+)
-│   ├── musicas/page.tsx          # Listar/editar/excluir músicas (editor+)
-│   ├── momentos/page.tsx         # Momentos da paróquia: criar, renomear, juntar, apagar sem uso (editor+)
-│   ├── cifra/[id]/page.tsx       # Cifra digitada com mudança de tom, capotraste, letra e impressão (leitor+)
-│   ├── repertorios/page.tsx      # Repertórios salvos + regerar PDF (leitor+)
-│   └── admin/usuarios/page.tsx   # Gestão de usuários/papéis (admin)
+│   ├── cadastro/musica/page.tsx  # Só redireciona para /musicas/nova (o endereço antigo)
+│   ├── musicas/page.tsx          # Lista das músicas: busca e filtros em fichas (editor+)
+│   ├── musicas/nova/page.tsx     # Cadastrar música (FormularioMusica; editor+)
+│   ├── musicas/[id]/page.tsx     # Editar música (o mesmo formulário; excluir no menu ⋮; editor+)
+│   ├── momentos/page.tsx         # Momentos da paróquia (2ª aba de Músicas): criar, renomear, juntar, apagar (editor+)
+│   ├── cifra/[id]/page.tsx       # Cifra digitada: tom, letra, tamanho da letra, tela acesa, impressão (leitor+)
+│   ├── repertorios/page.tsx      # Salvos: por tempo, com a cor da missa; regerar PDF; excluir no ⋮ (leitor+)
+│   ├── conta/page.tsx            # Conta: tema, usuários (admin), instalar o app, sair
+│   └── admin/usuarios/page.tsx   # Gestão de usuários/papéis (admin; entra pela Conta)
 ├── components/
 │   ├── auth-provider.tsx         # Context de auth: user, perfil, isAdmin, isEditor, signOut
-│   ├── navbar.tsx                # Navegação responsiva, filtrada por papel
-│   ├── logo.tsx                  # Ícone do app em SVG (navbar, home, login); `centralizado` p/ dentro de círculo
+│   ├── navegacao.tsx             # Abas: embaixo no celular, no alto no computador; useSemAbas()
+│   ├── cabecalho.tsx             # Cabeçalho das telas (barra do alto no celular, com voltar e ações)
+│   ├── aviso.tsx                 # Mensagem sucesso/erro/alerta; deixarRecado()/pegarRecado() entre telas
+│   ├── menu-acoes.tsx            # Menu ⋮ (excluir e outras ações longe do botão principal)
+│   ├── montagem/                 # Montar: cartão da celebração, momento, canto, barra fixa, incluir, revisar
+│   ├── formulario-musica.tsx     # Formulário da música (nova e editar), em blocos; PDFs valem ao salvar
+│   ├── abas-musicas.tsx          # Músicas | Momentos da paróquia
+│   ├── logo.tsx                  # Ícone do app em SVG (barra do alto, login); `centralizado` p/ dentro de círculo
 │   ├── sw-registrar.tsx          # Registra o service worker
 │   ├── cifra.tsx                 # Desenha a cifra digitada (acorde sobre a sílaba, refrão, marcas "1." e "R.")
 │   ├── seletor-tom.tsx           # "− G +" (sem chordsheetjs: a home usa)
-│   ├── editor-cifra.tsx          # Colar cifra → ChordPro, tom provável, prévia, "Passar para minúsculas";
+│   ├── use-midia.ts              # useMidia(TELA.lg/xl): leiaute que muda com a largura (não só o estilo)
+│   ├── editor-cifra.tsx          # Colar cifra → ChordPro, tom provável, "Passar para minúsculas"; prévia ao
+│   │                             #   lado no computador largo (xl, como no Cantate), embaixo no celular;
 │   │                             #   cifraParaEditar() (acordes em cima) e prepararCifraParaSalvar()
 │   ├── seletor-momentos.tsx      # Momentos da música (vários) + "Outro momento" (cria o da paróquia)
 │   ├── use-momentos-paroquia.ts  # Hook: momentos da paróquia e criar()
-│   ├── instalar-app.tsx          # Início: "Instale o app" (botão do navegador ou passo a passo; "Agora não" = 7 dias)
+│   ├── instalar-app.tsx          # "Instale o app": faixa no Montar (X = 7 dias) e cartão fixo na Conta
 │   ├── aviso-de-permissao.tsx    # "Carregando..." enquanto o perfil carrega; depois, o aviso de sem permissão
 │   ├── fontes-musica.tsx         # "De onde vem": Gradual Simples, Gradual Romano, Hinário, Missal, outro
 │   ├── semanas-indicadas.tsx     # Semanas do tempo em que a música é mais indicada
 │   ├── seletor-de-missa.tsx      # Seletor de missa com busca (sem acento; nome, data "08/12", grupo);
-│                                 #   tela cheia no celular, janela no computador; "voltar" fecha
+│                                 #   tela cheia no celular, janela no computador; "voltar" fecha;
+│                                 #   JanelaDeMissas: com as fichas dos tempos e a cor de cada missa
 │   └── ui/                       # Componentes shadcn/Radix (button, input, textarea, select, checkbox, label)
 ├── lib/
 │   ├── supabase-browser.ts       # createSupabaseBrowser() — client p/ Client Components (SSR cookies)
 │   ├── supabase-server.ts        # createSupabaseServer() — client p/ Server Components/Route Handlers
 │   ├── supabase.ts               # client simples legado (evitar; ver Pontos de Atenção)
-│   ├── constants.ts              # TEMPOS_LITURGICOS/TEMPOS_DAS_MISSAS (fonte única)
+│   ├── constants.ts              # TEMPOS_LITURGICOS/TEMPOS_DAS_MISSAS (fonte única); rotuloCurtoDoTempo()
 │   ├── momentos.ts               # MOMENTOS_DA_MISSA (ordem da celebração), rótulo/ordem dos da paróquia
 │   ├── tipos-de-missa.ts         # Dominical/ferial/livre: momentos do tipo, incluir/mover, avisos (Glória, Aleluia)
 │   ├── minusculas.ts             # Letra, título e autores em maiúsculas → minúsculas (portado do Cantate)
@@ -112,7 +124,8 @@ src/
 │   ├── instalacao.ts             # PWA: beforeinstallprompt, plataforma, instalar() (portado do Cantate)
 │   ├── liturgia/                 # MOTOR LITÚRGICO (portado do Cantate): santoral e dia litúrgico de qualquer data
 │   ├── catalogo.ts               # Catálogo das celebrações com chave estável (portado do Cantate)
-│   ├── missas.ts                 # Missas: grupos dos seletores, contexto da missa, encaixe() das músicas
+│   ├── missas.ts                 # Missas: grupos dos seletores, contexto da missa, encaixe() das músicas,
+│                                 #   corDaMissa()/corDoTempo() (a cor litúrgica da tela)
 │   ├── fontes.ts                 # Livros, missas do Gradual Simples, semanas, aplicarIndicacao()
 │   ├── cifras.ts / tons.ts       # ChordPro, tom provável, transposição, capotraste (portado do Cantate)
 │   ├── cifra-linhas.ts           # Cifra em linhas p/ desenhar (tela e PDF); cifraNoTom()
@@ -184,18 +197,22 @@ Tabelas (ver `supabase/migrations/`):
 
 **A. Autenticação** — `/login` → OAuth Google/Facebook → redireciona p/ `/auth/callback` (`route.ts`) que troca `code` por sessão → `middleware.ts` protege todas as rotas exceto `/login` e `/auth/callback`. `AuthProvider` carrega `perfil` e expõe `isAdmin`/`isEditor`.
 
-**B. Montar repertório + gerar PDF** (`src/app/page.tsx`, fluxo central):
-1. Usuário escolhe o **Tempo** (só os tempos litúrgicos: `TEMPOS_DAS_MISSAS`) e a **Missa** daquele tempo (`missas.tempos`), agrupada por `gruposDasMissas()` (`lib/missas.ts`): Domingos e solenidades (no fim, as solenidades de data fixa: São José, Assunção, Aparecida, Todos os Santos...), Nossa Senhora, Santos · Mês (com a data: "22/11 · Santa Cecília"), Sacramentos, Dia de semana. Sem tempo, aparecem todas as missas (menos os Comuns). Não há data: o repertório vale para a missa em qualquer ano.
+**Navegação** (`components/navegacao.tsx`): abas Montar (`/`), Salvos (`/repertorios`), Músicas (`/musicas`, editor+) e Conta (`/conta`); fixas embaixo no celular e no alto no computador (o avatar leva à Conta). Usuários fica na Conta; Momentos, na aba Músicas. As abas somem no login, nas telas de foco (cifra, nova/editar música, "Revisar e gerar" via `useSemAbas`) e com o teclado do celular aberto.
+
+**B. Montar repertório + gerar PDF** (`src/app/page.tsx` + `components/montagem/`, fluxo central):
+1. "Escolher a missa" (ou "Trocar", no cartão da celebração) abre a `JanelaDeMissas`: as fichas dos **tempos** (`TEMPOS_DAS_MISSAS`, com rótulo curto) no alto e as missas daquele tempo (`missas.tempos`), com o ponto da cor litúrgica (`corDaMissa`), agrupadas por `gruposDasMissas()` (`lib/missas.ts`): Domingos e solenidades (no fim, as solenidades de data fixa: São José, Assunção, Aparecida, Todos os Santos...), Nossa Senhora, Santos · Mês (com a data: "22/11 · Santa Cecília"), Sacramentos, Dia de semana. Em "Todos", aparecem todas as missas (menos os Comuns). O tempo da ficha vai junto com a missa escolhida. Não há data: o repertório vale para a missa em qualquer ano. O cartão da celebração tem a faixa na cor litúrgica (`data-cor` → `--liturgica`, que também colore as marcas dos cantos escolhidos).
 2. As músicas são carregadas **uma vez** (todas, sem o texto da cifra) e filtradas/ordenadas no cliente por `encaixe()` (`lib/missas.ts`): 1 própria (missa ou celebração da fonte), 2 do Comum que a celebração usa (`comunsDa`), 3 do tempo **indicada nesta semana** (`semana_de`/`semana_ate`; a semana vem do número do domingo: 15º Domingo → semana 15), 4 do tempo, 5 todas. O tempo das músicas é o **escolhido** na tela (Santo André no Advento traz as do Advento; no Tempo Comum, as do Tempo Comum); sem tempo escolhido, o tempo principal da missa.
-3. **Tipo de missa** (`lib/tipos-de-missa.ts`, como no Cantate): "Domingo, solenidade ou festa", "Ferial (dia de semana)" (sem Glória nem Pós-comunhão; os dois com o Kyrie depois do Ato Penitencial, como no Cantate) ou "Livre" (vazio). Vem pela missa (`tipoSugerido`: pelo grau no catálogo) e dá para trocar; trocar mantém as músicas escolhidas. Nos domingos do Advento e da Quaresma (e Ramos) o Glória sai do modelo; na Páscoa e em Pentecostes entra a Sequência. Cada momento é um item do accordion (com avanço automático) e mostra as músicas com aquele momento; "Incluir momento" (o da missa entra no lugar dele, `lugarNaMissa`; o da paróquia ou de outro nome, onde quem monta escolhe), mover para qualquer posição e remover. Avisos (não bloqueiam): Glória incluído num domingo do Advento/Quaresma (com "Remover") e "Aleluia" na aclamação na Quaresma e no Tríduo (menos a Vigília). O painel "Formato e tom por música" escolhe cifra/partitura e, para a cifra digitada, o tom.
-4. "Gerar PDF" → se já existe repertório p/ a missa, abre **modal de duplicidade** (atualizar / criar novo / apenas gerar). Salva via RPC `salvar_repertorio` (transação atômica, com o tipo de missa e, de cada música, o momento, a posição e o tom) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
+3. **Tipo de missa** (`lib/tipos-de-missa.ts`, como no Cantate): "Domingo, solenidade ou festa", "Ferial (dia de semana)" (sem Glória nem Pós-comunhão; os dois com o Kyrie depois do Ato Penitencial, como no Cantate) ou "Livre" (vazio). Vem pela missa (`tipoSugerido`: pelo grau no catálogo) e dá para trocar; trocar mantém as músicas escolhidas. Nos domingos do Advento e da Quaresma (e Ramos) o Glória sai do modelo; na Páscoa e em Pentecostes entra a Sequência. Cada momento é um item do accordion no celular (com avanço automático) e, no computador, uma linha da coluna da esquerda (os cantos dele na direita); mostra as músicas com aquele momento. Tocar no canto marca; embaixo dele, Ouvir/Cifra (no tom)/Partitura. "Incluir momento" (o da missa entra no lugar dele, `lugarNaMissa`; o da paróquia ou de outro nome, onde quem monta escolhe); "Mover ou remover o momento" no pé do momento aberto. Avisos (não bloqueiam): Glória incluído num domingo do Advento/Quaresma (com "Remover") e "Aleluia" na aclamação na Quaresma e no Tríduo (menos a Vigília). A barra fixa de baixo mostra a contagem e leva a "Revisar e gerar".
+4. **"Revisar e gerar"** (`components/montagem/revisar.tsx`; um passo com o "voltar" do celular, sem as abas): o formato do PDF (vale para todos os cantos que o têm e desfaz as escolhas por canto; a contagem embaixo mostra quantos ficaram em cada formato), os cantos na ordem da missa com o formato (cifra/partitura) e o tom de cada um (↺ volta ao original), e "Salvar como": atualizar um repertório já salvo para a missa (o mais recente vem marcado), novo (com nome) ou só gerar o PDF. Salvar um novo o deixa marcado para atualizar na próxima vez. Salva via RPC `salvar_repertorio` (transação atômica, com o tipo de missa e, de cada música, o momento, a posição e o tom) e chama `POST /api/merge-pdfs` com os **itens** (`lib/itens-pdf.ts`): `{ url }` de cifra/partitura em PDF ou `{ cifra }` com o ChordPro da cifra digitada. No formato cifra, a cifra digitada vale mais que o PDF da cifra.
 5. `/api/merge-pdfs` baixa cada PDF (allowlist do Storage), normaliza para A4, desenha as cifras digitadas já no tom (`lib/cifra-pdf.ts`, Helvetica do próprio PDF, cabe numa página de 12pt a 9pt) e devolve o arquivo. Ainda aceita o corpo antigo `{ urls }`.
 
-**C. Cadastro/edição de músicas** (`cadastro/musica`, `musicas`; editor+) — upload de PDFs para os buckets `cifras`/`partituras` via `supabase.storage`, captura da URL pública, e insert/update em `musicas`. Edição permite trocar/remover PDFs. Também: **cifra digitada** (colar de qualquer site → `paraChordPro`, tom provável, prévia; grava `cifra_chordpro`/`tom_original`), **fontes** ("De onde vem"; escolher a missa do Gradual Simples ou a celebração preenche a abrangência e as semanas quando ainda não escolhidas — `aplicarIndicacao`) e **semanas mais indicadas**. **Momentos**: um ou mais (`SeletorDeMomentos`); "Outro momento" cria um momento da paróquia (ou usa o que já existe com o mesmo nome). **Passar para minúsculas** (`lib/minusculas.ts`): com a letra em maiúsculas, passa a letra, o título e os autores, com os acordes no lugar; dá para desfazer. Na edição, o texto da cifra só é lido ao abrir o formulário (até carregar, salvar não mexe nele) e volta com os acordes em cima da letra (`cifraParaEditar`); sem mexer nele, a cifra é salva como estava. O Enter num campo de uma linha não envia o formulário (`evitarEnterQueSalva`).
+**C. Cadastro/edição de músicas** (`/musicas`, `/musicas/nova`, `/musicas/[id]`; editor+) — a lista (busca por título ou autor; filtros de momento, "em quais missas", missa e fonte, guardados na sessão) abre cada música na sua página; "Nova" e editar usam o mesmo `FormularioMusica` (blocos: a música, quando cantar, de onde vem, arquivos, cifra digitada; "Salvar" fixo embaixo). Salvar a edição volta para a lista com o recado (`deixarRecado`); "Nova" fica no formulário limpo. Upload de PDFs para os buckets `cifras`/`partituras` via `supabase.storage` antes de gravar (se gravar falhar, os recém-enviados saem do Storage), e insert/update em `musicas`; trocar/remover PDF só vale ao salvar, e o antigo sai do Storage depois. Excluir fica no menu ⋮ da edição. Também: **cifra digitada** (colar de qualquer site → `paraChordPro`, tom provável, prévia; grava `cifra_chordpro`/`tom_original`), **fontes** ("De onde vem"; escolher a missa do Gradual Simples ou a celebração preenche a abrangência e as semanas quando ainda não escolhidas — `aplicarIndicacao`) e **semanas mais indicadas**. **Momentos**: um ou mais (`SeletorDeMomentos`): no formulário ficam só os marcados (com X) e "+ Momento", que abre a janela com todos (da missa, na ordem da celebração, e da paróquia), a busca sem acento e "Criar o momento ..." quando a busca não acha um com o mesmo nome (cria o da paróquia, ou usa o que já existe). **Passar para minúsculas** (`lib/minusculas.ts`): com a letra em maiúsculas, passa a letra, o título e os autores, com os acordes no lugar; dá para desfazer. Na edição, o texto da cifra vem com a música e volta com os acordes em cima da letra (`cifraParaEditar`); sem mexer nele, a cifra é salva como estava. O Enter num campo de uma linha não envia o formulário (`evitarEnterQueSalva`).
 
 **C2. Momentos da paróquia** (`/momentos`; editor+) — lista com quantas músicas usam cada um; criar, renomear (muda em todas as músicas, porque elas guardam o id), "Juntar com" outro da paróquia ou da missa (RPC `juntar_momentos`) e apagar só os sem uso.
 
-**C2. Cifra digitada** (`/cifra/[id]?tom=G`; leitor+) — mostra a cifra no tom escolhido (− / +, voltar ao original), sugestão de capotraste, modo letra e impressão (a navbar some no `print`).
+**C3. Cifra digitada** (`/cifra/[id]?tom=G`; leitor+) — mostra a cifra no tom escolhido, com as ferramentas numa barra embaixo: tom (− / +), cifra/letra, tamanho da letra (A−/A+, no `localStorage`) e manter a tela acesa (Screen Wake Lock, quando o navegador tem). Sugestão de capotraste e "voltar ao tom original" no alto; imprimir no cabeçalho (barras e abas somem no `print`).
+
+**C4. Repertórios salvos** (`/repertorios`; leitor+) — agrupados pelo tempo principal da missa (sacramentos à parte), com a faixa da cor litúrgica; "PDF" gera de novo no formato e no tom salvos; excluir no menu ⋮.
 
 **D. Gestão de usuários** (`admin/usuarios`; admin) — alterar `role` e ativar/desativar usuários.
 
@@ -213,8 +230,11 @@ Tabelas (ver `supabase/migrations/`):
   - Componentes shadcn/ui em `components/ui` (config em `components.json`: style `base-nova`, baseColor `neutral`, ícones `lucide`).
   - Compor classes com `cn()` de `@/lib/utils`.
   - Suporte a **dark mode** via `next-themes` (classe `dark:`). Sempre fornecer variante dark em cores de feedback.
-  - Mobile-first; largura típica de página `max-w-lg`/`max-w-3xl` centralizada.
-- **Padrão de mensagens de feedback:** estado `mensagem: { tipo: "sucesso" | "erro"; texto: string } | null`, renderizado com classes verde/vermelho (+ variantes dark). Reutilize esse padrão.
+  - **Cores** (`globals.css`, ver `docs/proposta-leiaute.html`): `primary` é o marinho do ícone, `dourado`/`dourado-suave`/`dourado-texto` os detalhes (etiqueta "Própria", acordes, foco), o fundo é cor de papel. A cor litúrgica é `bg-liturgica` (e afins), definida por `data-cor` num ancestral (`corDaMissa`); só em faixas, pontos e marcas, nunca em texto pequeno. Títulos em `font-serif` (Literata); o resto em Geist.
+  - Mobile-first; largura típica de página `max-w-lg`/`max-w-3xl` centralizada, com `px-4 sm:py-8` (sem padding em cima no celular: o `Cabecalho` gruda no topo).
+  - Toda tela começa com `<Cabecalho titulo descricao voltar|aoVoltar acoes />`. Barras fixas embaixo usam `bottom-[var(--altura-abas)]` (a altura das abas no celular; 0 no computador e sem abas) e a página reserva o espaço com `pb-*`. Tela de foco sem abas: `useSemAbas()`.
+  - Ações que apagam ficam no `MenuDeAcoes` (⋮), longe do botão principal; botões com texto (ícone sozinho só em fechar/voltar/imprimir).
+- **Padrão de mensagens de feedback:** estado `mensagem: Mensagem | null` (`{ tipo: "sucesso" | "erro" | "alerta"; texto }`) renderizado com `<Aviso mensagem aoFechar />` (`components/aviso.tsx`). Para avisar a tela seguinte (salvou e voltou à lista): `deixarRecado()`/`pegarRecado()`.
 - **Constantes de domínio centralizadas:** `TEMPOS_LITURGICOS` (das músicas) e `TEMPOS_DAS_MISSAS` (do seletor da tela inicial: os mesmos e o Tríduo Pascal) vivem em `@/lib/constants`; os momentos da missa, em `MOMENTOS_DA_MISSA` (`@/lib/momentos`). Os valores **devem casar exatamente** com o banco (CHECK `momentos_validos`, `musicas.tempo_liturgico`, `missas.tempo`/`tempos` — atenção a `'Tempo Pascal'`, não `'Páscoa'`); momento da missa novo pede migração que atualize `momentos_validos`. Nossa Senhora, santos, Comuns e sacramentos **não são tempos**: são grupos dentro do seletor de missas (`gruposDasMissas`, pela chave e pelo catálogo). Ao adicionar/alterar tempos ou momentos, mexa **só** nesses arquivos.
 - **Código portado do Cantate** (`pastoral_musica`): `lib/liturgia/`, `lib/catalogo.ts`, `lib/cifras.ts`/`lib/tons.ts`, `lib/minusculas.ts`, a base de `lib/fontes.ts` e as regras de `lib/tipos-de-missa.ts` (modelos, `lugarNaMissa`, avisos). O `lib/cifras.ts` é o do Cantate formatado com Prettier (largura 100), com os tons em `lib/tons.ts`: para trazer uma correção, aplique o mesmo diff. Ao corrigir uma regra litúrgica ou de cifra, corrija nos dois projetos. No app, o motor não roda na tela (não há data): o catálogo usa o santoral dele, e a migração 009 foi gerada com ele (os tempos de cada santo). As chaves do catálogo são as de `missas.chave`: celebração nova no catálogo pede uma migração que a insira em `missas` com os seus `tempos`.
 - **Tamanho do JS da home:** a `chordsheetjs` não tem `sideEffects: false`; telas que só mudam o tom importam de `lib/tons.ts` e `components/seletor-tom.tsx` (sem a biblioteca).
@@ -298,12 +318,12 @@ Considere ao mexer nestas áreas:
 
 ## 11. Melhorias Futuras (planejadas, ainda não implementadas)
 
-### Auth inicial via SSR (eliminar o "flash" da navbar)
-**Problema:** o estado de auth (usuário + `role`) é resolvido só no cliente, após a hidratação, via `fetchPerfil` (rede). Por isso a navbar — que depende do papel — só aparece depois desse round-trip em loads completos (F5), causando pop-in dos links por papel e layout shift.
+### Auth inicial via SSR (eliminar o "flash" das abas)
+**Problema:** o estado de auth (usuário + `role`) é resolvido só no cliente, após a hidratação, via `fetchPerfil` (rede). Por isso as abas — a de Músicas depende do papel — só ficam certas depois desse round-trip em loads completos (F5).
 
-**Mitigação atual (implementada):** a navbar não esconde mais a barra inteira durante `loading`; renderiza a casca (`h-14` reservada) com os links base (leitor) e um avatar placeholder, e os links de editor/admin preenchem quando o perfil carrega. Resolve o sumiço da barra e o layout shift; resta apenas os links por papel surgindo um instante depois, só no F5.
+**Mitigação atual (implementada):** enquanto o perfil carrega, `Navegacao` guarda o lugar da aba Músicas (um esqueleto no celular; invisível no computador) e o avatar pisca; para o leitor, a aba some quando o perfil chega (as outras andam um pouco), só no F5.
 
-**Solução definitiva (opção 4, não implementada):** buscar sessão + perfil **no servidor** (o `layout.tsx` já é Server Component; `createSupabaseServer()` e os cookies SSR já existem) e injetar `initialUser`/`initialPerfil` como props no `AuthProvider`, que passa a iniciar com `loading=false`. A navbar sai correta (inclusive editor/admin) no primeiro HTML, sem gate, sem flash e com hidratação consistente. Arquivos afetados: `layout.tsx` (async + fetch), `auth-provider.tsx` (props iniciais + guard no `onAuthStateChange` para evitar refetch), `navbar.tsx` (remover o resíduo de `loading`). Trade-off: latência migra para o TTFB (cacheável por request) e exige cuidado com hydration mismatch. Vale a pena fazer junto com qualquer outra migração de auth para SSR.
+**Solução definitiva (opção 4, não implementada):** buscar sessão + perfil **no servidor** (o `layout.tsx` já é Server Component; `createSupabaseServer()` e os cookies SSR já existem) e injetar `initialUser`/`initialPerfil` como props no `AuthProvider`, que passa a iniciar com `loading=false`. As abas saem corretas (inclusive editor/admin) no primeiro HTML, sem gate, sem flash e com hidratação consistente. Arquivos afetados: `layout.tsx` (async + fetch), `auth-provider.tsx` (props iniciais + guard no `onAuthStateChange` para evitar refetch), `navegacao.tsx` (remover o resíduo de `loading`). Trade-off: latência migra para o TTFB (cacheável por request) e exige cuidado com hydration mismatch. Vale a pena fazer junto com qualquer outra migração de auth para SSR.
 
 ---
 

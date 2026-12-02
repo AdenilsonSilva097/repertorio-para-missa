@@ -25,3 +25,16 @@ export const TEMPOS_DAS_MISSAS = [
   "Tempo Pascal",
   "Tempo Comum",
 ];
+
+// Rótulo curto de cada tempo, só para a tela (as fichas do seletor de missa): o valor continua o de
+// TEMPOS_DAS_MISSAS ('Tempo Pascal', não 'Páscoa').
+const ROTULO_CURTO_DO_TEMPO: Record<string, string> = {
+  Advento: "Advento",
+  "Tempo do Natal": "Natal",
+  Quaresma: "Quaresma",
+  "Tríduo Pascal": "Tríduo",
+  "Tempo Pascal": "Páscoa",
+  "Tempo Comum": "Comum",
+};
+
+export const rotuloCurtoDoTempo = (tempo: string) => ROTULO_CURTO_DO_TEMPO[tempo] ?? tempo;

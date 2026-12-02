@@ -12,7 +12,14 @@ import {
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gruposDasMissas, rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
+import { rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
+import {
+  corDaMissa,
+  corDoTempo,
+  gruposDasMissas,
+  rotuloNoSeletor,
+  type MissaDoCadastro,
+} from "@/lib/missas";
 
 /**
  * Seletor de missa com busca. No celular abre em tela cheia; no computador, numa janela. As missas vêm
@@ -23,7 +30,8 @@ import { gruposDasMissas, rotuloNoSeletor, type MissaDoCadastro } from "@/lib/mi
  * Conceição, "novembro" os santos de novembro.
  *
  * Com `tempo` (tela inicial), só as missas desse tempo; sem `tempo`, todas. Com `campo="chave"`, o valor
- * é a chave da celebração (só as missas com chave aparecem).
+ * é a chave da celebração (só as missas com chave aparecem). `aoEscolher` recebe também o tempo da
+ * janela (aqui, o `tempo` recebido; em `JanelaDeMissas`, o da ficha escolhida).
  */
 export function SeletorDeMissa({
   missas,
@@ -37,7 +45,7 @@ export function SeletorDeMissa({
 }: {
   missas: MissaDoCadastro[];
   valor: string;
-  aoEscolher: (valor: string) => void;
+  aoEscolher: (valor: string, tempo: string | null) => void;
   tempo?: string | null;
   campo?: "id" | "chave";
   placeholder?: string;
@@ -86,14 +94,47 @@ export function SeletorDeMissa({
             valorDe={valorDe}
             valor={valor}
             titulo={placeholder.replace(/\.+$/, "")}
-            aoEscolher={(v) => {
-              if (v !== valor) aoEscolher(v);
+            aoEscolher={(v, t) => {
+              if (v !== valor) aoEscolher(v, t);
             }}
             aoFechar={fechar}
           />,
           document.body,
         )}
     </>
+  );
+}
+
+/**
+ * Só a janela de escolher a missa, aberta por quem a usa (o cartão da celebração, na montagem): com as
+ * fichas dos tempos no alto e o ponto da cor litúrgica em cada missa. O tempo da ficha escolhida vai
+ * junto com a missa (`aoEscolher`); fechar sem escolher não muda nada. `aoFechar` deve ser estável.
+ */
+export function JanelaDeMissas({
+  missas,
+  valor,
+  tempo,
+  aoEscolher,
+  aoFechar,
+}: {
+  missas: MissaDoCadastro[];
+  valor: string;
+  tempo: string | null;
+  aoEscolher: (id: string, tempo: string | null) => void;
+  aoFechar: () => void;
+}) {
+  return createPortal(
+    <JanelaDeBusca
+      missas={missas}
+      tempo={tempo}
+      valorDe={(m) => m.id}
+      valor={valor}
+      titulo="Escolher a missa"
+      comFichas
+      aoEscolher={aoEscolher}
+      aoFechar={aoFechar}
+    />,
+    document.body,
   );
 }
 
@@ -118,6 +159,7 @@ function JanelaDeBusca({
   valorDe,
   valor,
   titulo,
+  comFichas = false,
   aoEscolher,
   aoFechar,
 }: {
@@ -126,17 +168,22 @@ function JanelaDeBusca({
   valorDe: (m: MissaDoCadastro) => string;
   valor: string;
   titulo: string;
-  aoEscolher: (valor: string) => void;
+  /** As fichas dos tempos no alto e o ponto da cor litúrgica em cada missa. */
+  comFichas?: boolean;
+  aoEscolher: (valor: string, tempo: string | null) => void;
   aoFechar: () => void;
 }) {
   const base = useId();
   const [busca, setBusca] = useState("");
+  // Com as fichas, o tempo muda aqui dentro e só vale ao escolher a missa.
+  const [tempoDaJanela, setTempoDaJanela] = useState(tempo);
+  const tempoAtual = comFichas ? tempoDaJanela : tempo;
   const [ativo, setAtivo] = useState(-1);
   const campoDeBusca = useRef<HTMLInputElement>(null);
   const janela = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
 
-  const grupos = useMemo(() => gruposDasMissas(missas, tempo), [missas, tempo]);
+  const grupos = useMemo(() => gruposDasMissas(missas, tempoAtual), [missas, tempoAtual]);
   const indice = useMemo(
     () =>
       grupos.flatMap((g) =>
@@ -196,7 +243,7 @@ function JanelaDeBusca({
 
   function escolher(m: MissaDoCadastro) {
     sair();
-    aoEscolher(valorDe(m));
+    aoEscolher(valorDe(m), tempoAtual);
   }
 
   function teclas(e: KeyboardEvent) {
@@ -237,7 +284,7 @@ function JanelaDeBusca({
         className="relative flex h-dvh w-full flex-col bg-background outline-none animate-in fade-in-0 sm:h-auto sm:max-h-[80vh] sm:max-w-md sm:rounded-lg sm:border sm:shadow-lg sm:zoom-in-95"
       >
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-          <h2 id={`${base}-titulo`} className="text-base font-semibold">
+          <h2 id={`${base}-titulo`} className="font-serif text-lg font-semibold">
             {titulo}
           </h2>
           <button
@@ -273,6 +320,48 @@ function JanelaDeBusca({
               className="flex h-10 w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
             />
           </div>
+          {comFichas && (
+            <div
+              role="group"
+              aria-label="Tempo litúrgico"
+              className="-mx-3 -mb-3 flex gap-1.5 overflow-x-auto px-3 py-3 [scrollbar-width:none]"
+            >
+              {[null, ...TEMPOS_DAS_MISSAS].map((t) => {
+                const ativa = t === tempoDaJanela;
+                const cor = corDoTempo(t);
+                return (
+                  <button
+                    key={t ?? "todos"}
+                    type="button"
+                    aria-pressed={ativa}
+                    onClick={() => {
+                      setTempoDaJanela(t);
+                      setAtivo(-1);
+                      listaRef.current?.scrollTo({ top: 0 });
+                    }}
+                    className={cn(
+                      "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                      ativa
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "bg-card text-foreground hover:bg-accent",
+                    )}
+                  >
+                    {cor && (
+                      <span
+                        aria-hidden
+                        data-cor={cor}
+                        className={cn(
+                          "h-2.5 w-2.5 rounded-full bg-liturgica",
+                          ativa && "ring-2 ring-primary-foreground/80",
+                        )}
+                      />
+                    )}
+                    {t ? rotuloCurtoDoTempo(t) : "Todos"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div
@@ -286,7 +375,7 @@ function JanelaDeBusca({
         >
           {opcoes.length === 0 && (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-              Nenhuma missa encontrada{tempo ? ` em ${tempo}` : ""}.
+              Nenhuma missa encontrada{tempoAtual ? ` em ${tempoAtual}` : ""}.
             </p>
           )}
           {visiveis.map((g, gi) => (
@@ -306,6 +395,7 @@ function JanelaDeBusca({
               {g.missas.map((m) => {
                 const i = ++n;
                 const escolhida = valorDe(m) === valor;
+                const cor = comFichas ? corDaMissa(m, tempoAtual) : null;
                 return (
                   <div
                     key={m.id}
@@ -315,13 +405,27 @@ function JanelaDeBusca({
                     onClick={() => escolher(m)}
                     onMouseMove={() => ativo !== i && setAtivo(i)}
                     className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded-sm px-3 py-3 text-sm sm:py-2",
+                      "flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-3 text-sm sm:py-2",
                       i === ativo && "bg-accent text-accent-foreground",
-                      escolhida && "font-medium",
+                      escolhida && "bg-secondary font-medium text-secondary-foreground",
                     )}
                   >
-                    <Check className={cn("h-4 w-4 shrink-0", !escolhida && "invisible")} />
-                    <span>{rotuloNoSeletor(m)}</span>
+                    {comFichas ? (
+                      <>
+                        <span
+                          aria-hidden
+                          data-cor={cor ?? undefined}
+                          className={cn("h-2.5 w-2.5 shrink-0 rounded-full", cor ? "bg-liturgica" : "bg-border")}
+                        />
+                        <span className="flex-1">{rotuloNoSeletor(m)}</span>
+                        {escolhida && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                      </>
+                    ) : (
+                      <>
+                        <Check className={cn("h-4 w-4 shrink-0", !escolhida && "invisible")} />
+                        <span>{rotuloNoSeletor(m)}</span>
+                      </>
+                    )}
                   </div>
                 );
               })}

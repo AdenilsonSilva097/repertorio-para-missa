@@ -24,7 +24,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-dvh items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -93,6 +93,6 @@ export default function LoginPage() {
           Ao entrar, você será direcionado para a página de autenticação do provedor selecionado.
         </p>
       </div>
-    </main>
+    </div>
   );
 }

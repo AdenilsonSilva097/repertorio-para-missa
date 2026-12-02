@@ -32,7 +32,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { SeletorDeTom } from "@/components/seletor-tom";
-import { ItensDasMissas } from "@/components/itens-missas";
+import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { InstalarApp } from "@/components/instalar-app";
 import { Logo } from "@/components/logo";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
@@ -225,7 +225,7 @@ export default function Home() {
     item.momento ? sugeridas.filter((m) => m.momentos.includes(item.momento!)) : sugeridas;
 
   /* missas que aparecem aqui (os Comuns, sem tempo, ficam só no cadastro de músicas);
-     com um tempo escolhido, `ItensDasMissas` mostra só as dele */
+     com um tempo escolhido, `SeletorDeMissa` mostra só as dele */
   const missasDaTela = useMemo(() => missas.filter((m) => m.tempos.length > 0), [missas]);
 
   const aberto = itemAberto === undefined ? (itens[0]?.id ?? null) : itemAberto;
@@ -507,7 +507,7 @@ export default function Home() {
   const incluirDesabilitado = !novoMomento || (novoMomento === OUTRO && !nomeOutro.trim());
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       <div className="mx-auto max-w-lg px-4 py-6">
         {/* Header */}
         <div className="mb-6 text-center">
@@ -552,14 +552,12 @@ export default function Home() {
         {/* Seletor de Missa */}
         <div className="mt-3 space-y-2">
           <Label>Missa</Label>
-          <Select value={missaId} onValueChange={escolherMissa}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a missa..." />
-            </SelectTrigger>
-            <SelectContent>
-              <ItensDasMissas missas={missasDaTela} tempo={tempoSelecionado || null} />
-            </SelectContent>
-          </Select>
+          <SeletorDeMissa
+            missas={missasDaTela}
+            tempo={tempoSelecionado || null}
+            valor={missaId}
+            aoEscolher={escolherMissa}
+          />
           {semTempo && (
             <p className="text-xs text-muted-foreground">
               Aparecem as músicas desta missa e as de todas as missas. Escolha o tempo litúrgico para
@@ -1147,6 +1145,6 @@ export default function Home() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

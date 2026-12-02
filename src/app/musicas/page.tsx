@@ -22,7 +22,7 @@ import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { cifraParaEditar, EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
 import { FontesDaMusica } from "@/components/fontes-musica";
-import { ItensDasMissas } from "@/components/itens-missas";
+import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
 import { SeletorDeMomentos } from "@/components/seletor-momentos";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
@@ -485,14 +485,12 @@ export default function EditarMusicasPage() {
             </SelectContent>
           </Select>
 
-          <Select value={filtroData} onValueChange={setFiltroData}>
-            <SelectTrigger>
-              <SelectValue placeholder="Missa" />
-            </SelectTrigger>
-            <SelectContent>
-              <ItensDasMissas missas={missas} />
-            </SelectContent>
-          </Select>
+          <SeletorDeMissa
+            missas={missas}
+            valor={filtroData}
+            aoEscolher={setFiltroData}
+            placeholder="Missa"
+          />
 
           <Select value={filtroFonte} onValueChange={setFiltroFonte}>
             <SelectTrigger>
@@ -590,17 +588,11 @@ export default function EditarMusicasPage() {
                   {editForm.abrangencia === "data_especifica" && (
                     <div className="space-y-2">
                       <Label>Missa</Label>
-                      <Select
-                        value={editForm.missa_id}
-                        onValueChange={(v) => setEditForm({ ...editForm, missa_id: v })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione a missa..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <ItensDasMissas missas={missas} />
-                        </SelectContent>
-                      </Select>
+                      <SeletorDeMissa
+                        missas={missas}
+                        valor={editForm.missa_id}
+                        aoEscolher={(v) => setEditForm({ ...editForm, missa_id: v })}
+                      />
                     </div>
                   )}
 

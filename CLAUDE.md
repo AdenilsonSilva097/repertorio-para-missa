@@ -97,7 +97,8 @@ src/
 │   ├── aviso-de-permissao.tsx    # "Carregando..." enquanto o perfil carrega; depois, o aviso de sem permissão
 │   ├── fontes-musica.tsx         # "De onde vem": Gradual Simples, Gradual Romano, Hinário, Missal, outro
 │   ├── semanas-indicadas.tsx     # Semanas do tempo em que a música é mais indicada
-│   ├── itens-missas.tsx          # Itens de <Select> com as missas agrupadas (santos por mês)
+│   ├── seletor-de-missa.tsx      # Seletor de missa com busca (sem acento; nome, data "08/12", grupo);
+│                                 #   tela cheia no celular, janela no computador; "voltar" fecha
 │   └── ui/                       # Componentes shadcn/Radix (button, input, textarea, select, checkbox, label)
 ├── lib/
 │   ├── supabase-browser.ts       # createSupabaseBrowser() — client p/ Client Components (SSR cookies)

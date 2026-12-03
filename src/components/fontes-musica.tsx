@@ -16,7 +16,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { MissaDoCadastro } from "@/lib/missas";
+import { cn } from "@/lib/utils";
 import {
+  ALBUNS_DA_CNBB,
   LIVROS,
   missasPorGrupo,
   rotuloDaFonte,
@@ -27,18 +29,26 @@ import {
 
 const MISSAS_DO_GRADUAL = missasPorGrupo();
 const vazia = (livro: Livro): Fonte => ({ livro, parte: null, nome_livro: null, volume: null });
+/** O item "Outro álbum" da lista dos álbuns da CNBB (abre o campo do nome). */
+const OUTRO_ALBUM = "outro-album";
+
+/** O que a fonte faz em "Quando cantar": amplia uma ficha, ou o aviso de que sozinha não muda nada. */
+export type NotaDaFonte = { tipo: "amplia" | "alerta"; texto: string };
 
 /**
- * "De onde vem" no cadastro da música: Gradual Simples, Gradual Romano, Hinário da CNBB, antífona do
- * Missal Romano ou outro livro, quantos forem. Escolhe o livro e a missa (ou a celebração) e pronto.
+ * "De onde vem" no cadastro da música: Gradual Simples, Gradual Romano, Hinário da CNBB, álbuns da CNBB
+ * ou outro livro, quantos forem. Escolhe o livro e a missa (a celebração, o álbum) e pronto.
+ * Embaixo de cada fonte, a nota (`notas`, na mesma ordem) do que ela faz em "Quando cantar".
  */
 export function FontesDaMusica({
   fontes,
+  notas = [],
   missas,
   aoAdicionar,
   aoRemover,
 }: {
   fontes: Fonte[];
+  notas?: (NotaDaFonte | null)[];
   /** As missas cadastradas (para escolher a celebração do Gradual Romano e do Missal). */
   missas: MissaDoCadastro[];
   aoAdicionar: (fonte: Fonte) => void;
@@ -55,7 +65,21 @@ export function FontesDaMusica({
           {fontes.map((f, i) => (
             <li key={i} className="flex items-center gap-2 rounded-md border py-1.5 pl-3 pr-1.5 text-sm">
               <BookMarked className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">{rotuloDaFonte(f)}</span>
+              <span className="min-w-0 flex-1">
+                {rotuloDaFonte(f)}
+                {notas[i] && (
+                  <span
+                    className={cn(
+                      "mt-0.5 block text-xs",
+                      notas[i].tipo === "amplia"
+                        ? "text-muted-foreground"
+                        : "text-amber-700 dark:text-amber-400",
+                    )}
+                  >
+                    {notas[i].texto}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 aria-label={`Tirar ${rotuloDaFonte(f)}`}
@@ -85,16 +109,18 @@ export function FontesDaMusica({
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        Escolher a missa do Gradual Simples (ou a celebração) já preenche a abrangência, se ela ainda
-        não foi escolhida.
+        Escolher a missa do Gradual Simples (ou a celebração) preenche &quot;Em quais missas&quot;, se ainda
+        não foi escolhido. Com a missa dela já numa indicação, a fonte leva a música também às outras
+        celebrações do livro (o Comum dos Santos vale nos Comuns dos Pastores e dos Doutores).
       </p>
     </div>
   );
 }
 
 /**
- * Uma fonte nova. Gradual Simples: escolheu a missa, entrou. Gradual Romano e Missal: escolheu a
- * celebração, entrou. Hinário (volume) e outro livro (nome) têm um campo e o botão de adicionar.
+ * Uma fonte nova. Gradual Simples: escolheu a missa, entrou. Gradual Romano: escolheu a celebração,
+ * entrou. Álbuns da CNBB: escolheu o álbum da lista, entrou; "Outro álbum" abre o campo do nome. Hinário
+ * (volume), outro livro e outro álbum (nome) têm um campo e o botão de adicionar.
  */
 function NovaFonte({
   missas,
@@ -108,18 +134,22 @@ function NovaFonte({
   const [livro, setLivro] = useState<Livro>("gradual_simples");
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const comCelebracao = livro === "gradual_romano" || livro === "missal_romano";
+  const [outroAlbum, setOutroAlbum] = useState(false);
   // Celebrações do calendário (sem os "Dias de semana", que não são celebrações dos livros).
   const celebracoes = missas.filter((m) => m.chave && !m.chave.startsWith("semana:"));
+  // O campo de texto: o nome (outro livro, outro álbum da CNBB) ou o volume do Hinário.
+  const comNome = livro === "outro" || (livro === "albuns_cnbb" && outroAlbum);
+  const comTexto = comNome || livro === "hinario_cnbb";
 
   function adicionarTexto() {
-    if (livro === "outro" && !texto.trim()) {
-      setErro("Informe o nome do livro.");
+    const valor = texto.trim();
+    if (comNome && !valor) {
+      setErro(livro === "outro" ? "Informe o nome do livro." : "Informe o nome do álbum.");
       return;
     }
     aoAdicionar({
       ...vazia(livro),
-      ...(livro === "outro" ? { nome_livro: texto.trim() } : { volume: texto.trim() || null }),
+      ...(comNome ? { nome_livro: valor } : { volume: valor || null }),
     });
   }
   // Enter no campo adiciona a fonte (e não envia o formulário da música).
@@ -139,6 +169,7 @@ function NovaFonte({
             setLivro(v as Livro);
             setTexto("");
             setErro(null);
+            setOutroAlbum(false);
           }}
         >
           <SelectTrigger id="fonte-livro">
@@ -180,11 +211,9 @@ function NovaFonte({
         </div>
       )}
 
-      {comCelebracao && (
+      {livro === "gradual_romano" && (
         <div className="space-y-2">
-          <Label htmlFor="fonte-celebracao">
-            {livro === "missal_romano" ? "Celebração da antífona" : "Celebração do Gradual Romano"}
-          </Label>
+          <Label htmlFor="fonte-celebracao">Celebração do Gradual Romano</Label>
           <SeletorDeMissa
             id="fonte-celebracao"
             missas={celebracoes}
@@ -196,19 +225,50 @@ function NovaFonte({
         </div>
       )}
 
-      {(livro === "hinario_cnbb" || livro === "outro") && (
+      {livro === "albuns_cnbb" && (
+        <div className="space-y-2">
+          <Label htmlFor="fonte-album">Álbum</Label>
+          <Select
+            value={outroAlbum ? OUTRO_ALBUM : ""}
+            onValueChange={(v) => {
+              if (v === OUTRO_ALBUM) setOutroAlbum(true);
+              else aoAdicionar({ ...vazia(livro), parte: v });
+            }}
+          >
+            <SelectTrigger id="fonte-album">
+              <SelectValue placeholder="Escolha o álbum..." />
+            </SelectTrigger>
+            <SelectContent>
+              {/* O nome longo em duas linhas: o título e, embaixo, o subtítulo. */}
+              {ALBUNS_DA_CNBB.map((a) => (
+                <SelectItem key={a.chave} value={a.chave} className="py-2">
+                  <span className="block">{a.titulo}</span>
+                  {a.subtitulo && <span className="block text-xs text-muted-foreground">{a.subtitulo}</span>}
+                </SelectItem>
+              ))}
+              <SelectItem value={OUTRO_ALBUM}>Outro álbum (digitar o nome)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {comTexto && (
         <div className="space-y-2">
           <Label htmlFor="fonte-texto">
-            {livro === "outro" ? "Nome do livro" : "Volume"}
-            {livro === "hinario_cnbb" && (
-              <span className="font-normal text-muted-foreground"> (opcional)</span>
-            )}
+            {livro === "outro" ? "Nome do livro" : comNome ? "Nome do álbum" : "Volume"}
+            {!comNome && <span className="font-normal text-muted-foreground"> (opcional)</span>}
           </Label>
           <div className="flex gap-2">
             <Input
               id="fonte-texto"
-              maxLength={livro === "outro" ? 80 : 10}
-              placeholder={livro === "outro" ? "Ex: Ofício Divino das Comunidades" : "Ex: III"}
+              maxLength={livro === "outro" ? 80 : comNome ? 120 : 10}
+              placeholder={
+                livro === "outro"
+                  ? "Ex: Ofício Divino das Comunidades"
+                  : comNome
+                    ? "Como está na capa"
+                    : "Ex: III"
+              }
               value={texto}
               onChange={(e) => {
                 setTexto(e.target.value);
@@ -222,12 +282,6 @@ function NovaFonte({
           </div>
           {erro && <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>}
         </div>
-      )}
-
-      {livro === "antifonario_missal" && (
-        <Button type="button" className="w-full" onClick={() => aoAdicionar(vazia(livro))}>
-          Adicionar o Antifonário do Missal Romano
-        </Button>
       )}
 
       <Button type="button" variant="ghost" className="w-full" onClick={aoCancelar}>

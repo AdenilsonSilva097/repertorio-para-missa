@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check, CirclePlay, FileMusic, Music2 } from "lucide-react";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
+import { autoresCurtos } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 import type { Sugerida } from "./tipos";
 
@@ -11,8 +12,9 @@ const botaoPequeno =
 
 /**
  * Um canto do momento. Tocar no canto marca e desmarca; embaixo, só o que a música tem, com texto: ouvir
- * (YouTube), a cifra (a digitada, no tom escolhido, ou o PDF) e a partitura. Tudo abre em outra aba, para
- * não perder a montagem.
+ * (YouTube), a cifra (a digitada, no tom escolhido, ou o PDF) e a partitura. A cifra digitada abre no
+ * próprio app (outra aba sairia do app instalado) e o "voltar" volta à montagem, que fica guardada na
+ * sessão; o YouTube e os PDFs abrem fora.
  */
 export function LinhaDoCanto({
   musica,
@@ -27,12 +29,7 @@ export function LinhaDoCanto({
   aoAlternar: () => void;
 }) {
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
-  const autores = [
-    musica.autor_letra && `L: ${musica.autor_letra}`,
-    musica.autor_melodia && `M: ${musica.autor_melodia}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const autores = autoresCurtos(musica);
   const temLinks = Boolean(
     musica.youtube_url || musica.tem_cifra || musica.cifra_pdf_url || musica.partitura_pdf_url
   );
@@ -89,7 +86,6 @@ export function LinhaDoCanto({
           {musica.tem_cifra ? (
             <Link
               href={`/cifra/${musica.id}${tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
-              target="_blank"
               className={botaoPequeno}
               title={tom ? `Cifra em texto, no tom ${tom}` : "Cifra em texto"}
             >

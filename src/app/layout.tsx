@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Literata } from "next/font/google";
 import "./globals.css";
 import { Navegacao } from "@/components/navegacao";
 import { AuthProvider } from "@/components/auth-provider";
+import { ConfirmacaoProvider } from "@/components/confirmacao";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 import NextTopLoader from "nextjs-toploader";
 import { ThemeProvider } from "next-themes";
@@ -68,9 +69,11 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <NextTopLoader color="#C78824" showSpinner={false} height={2} />
           <AuthProvider>
-            <Navegacao />
-            {/* O espaço das abas de baixo (celular): o conteúdo não fica atrás delas. */}
-            <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
+            <ConfirmacaoProvider>
+              <Navegacao />
+              {/* O espaço das abas de baixo (celular): o conteúdo não fica atrás delas. */}
+              <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
+            </ConfirmacaoProvider>
           </AuthProvider>
           <ServiceWorkerRegistrar />
         </ThemeProvider>

@@ -1,11 +1,13 @@
 /**
- * De onde vem a música: Gradual Simples, Gradual Romano, Hinário Litúrgico da CNBB, antífona do Missal
- * Romano ou outro livro (portado do Cantate, pastoral_musica/src/lib/fontes.ts). Uma música pode ter mais
- * de uma fonte. É uma classificação simples: o livro e a missa (ou a celebração), nunca o texto dos livros.
- * Fica gravada em `musicas.fontes` (JSONB, migração 010).
+ * De onde vem a música: Gradual Simples, Gradual Romano, Hinário Litúrgico da CNBB, um dos álbuns da CNBB
+ * (o Antifonário do Missal Romano, os cantos da Semana Santa...) ou outro livro (portado do Cantate,
+ * pastoral_musica/src/lib/fontes.ts). Uma música pode ter mais de uma fonte. É uma classificação simples:
+ * o livro e a missa (a celebração, o álbum), nunca o texto dos livros. Fica gravada em `musicas.fontes`
+ * (JSONB, migração 010; os álbuns da CNBB, desde a 014).
  *
- * Escolher a fonte preenche onde a música vale (`aplicarIndicacao`), quando isso ainda não foi escolhido:
- * a Missa II do Tempo Comum do Gradual Simples marca o Tempo Comum, mais indicada da 5ª à 8ª semana.
+ * Escolher a fonte preenche onde a música vale (`aplicarFonte`, em lib/indicacoes.ts), quando isso ainda não
+ * foi escolhido: a Missa II do Tempo Comum do Gradual Simples marca o Tempo Comum, mais indicada da 5ª à 8ª
+ * semana. A fonte com celebrações amplia a ficha de uma delas que já está numa indicação.
  */
 import { nomeCurto } from "./catalogo";
 
@@ -13,25 +15,65 @@ export type Livro =
   | "gradual_simples"
   | "gradual_romano"
   | "hinario_cnbb"
+  | "albuns_cnbb"
+  | "outro"
+  // De antes da 014: só para ler (o histórico; o app antigo ainda pode gravá-los). A 014 passou o
+  // Antifonário para os álbuns da CNBB e tirou a "Antífona do Missal Romano" das músicas.
   | "antifonario_missal"
-  | "missal_romano"
-  | "outro";
+  | "missal_romano";
 
+/** Os livros que dá para escolher (no cadastro e no filtro da lista). */
 export const LIVROS: { valor: Livro; rotulo: string }[] = [
   { valor: "gradual_simples", rotulo: "Gradual Simples" },
   { valor: "gradual_romano", rotulo: "Gradual Romano" },
   { valor: "hinario_cnbb", rotulo: "Hinário Litúrgico da CNBB" },
-  { valor: "antifonario_missal", rotulo: "Antifonário do Missal Romano" },
-  { valor: "missal_romano", rotulo: "Antífona do Missal Romano" },
+  { valor: "albuns_cnbb", rotulo: "Álbuns da CNBB" },
   { valor: "outro", rotulo: "Outro livro" },
 ];
+
+/** Os de antes da 014: ainda se leem e têm nome, mas não se escolhem. */
+const LIVROS_DE_ANTES: { valor: Livro; rotulo: string }[] = [
+  { valor: "antifonario_missal", rotulo: "Antifonário do Missal Romano" },
+  { valor: "missal_romano", rotulo: "Antífona do Missal Romano" },
+];
+const TODOS_OS_LIVROS = [...LIVROS, ...LIVROS_DE_ANTES];
+
+/** Um álbum da CNBB da lista: o título e, nos de nome longo, o subtítulo (na lista, embaixo do título). */
+export type AlbumDaCnbb = { chave: string; titulo: string; subtitulo: string | null };
+
+/** Os álbuns da CNBB da lista (a `parte` da fonte). Outro álbum vai pelo nome (`nome_livro`). */
+export const ALBUNS_DA_CNBB: AlbumDaCnbb[] = [
+  { chave: "cnbb:antifonario-missal", titulo: "Antifonário do Missal Romano", subtitulo: null },
+  {
+    chave: "cnbb:hosana-ao-filho-de-davi",
+    titulo: "Hosana ao Filho de Davi",
+    subtitulo: "Cantos para a Semana Santa",
+  },
+  {
+    chave: "cnbb:misericordia-quaresma-c",
+    titulo: "A misericórdia no caminho da Páscoa",
+    subtitulo: "Cantos para o Tempo da Quaresma – Ano C",
+  },
+  { chave: "cnbb:vinde-adoremos", titulo: "Vinde, adoremos!", subtitulo: "Cantos para Advento e Natal" },
+];
+const albumDaCnbb = (chave: string | null) => ALBUNS_DA_CNBB.find((a) => a.chave === chave);
+
+/**
+ * O nome inteiro do álbum, numa linha: "Hosana ao Filho de Davi – Cantos para a Semana Santa"; depois de
+ * "!" ou "?", sem o traço ("Vinde, adoremos! Cantos para Advento e Natal").
+ */
+export const nomeDoAlbum = (a: AlbumDaCnbb) =>
+  !a.subtitulo ? a.titulo : `${a.titulo}${/[!?.]$/.test(a.titulo) ? "" : " –"} ${a.subtitulo}`;
 
 /** Uma fonte, como é gravada em `musicas.fontes`. */
 export type Fonte = {
   livro: Livro;
-  /** Gradual Simples: a missa ("gs:tempo-comum-2"); Gradual Romano e Missal: a celebração ("tempo:comum-15"). */
+  /**
+   * Gradual Simples: a missa ("gs:tempo-comum-2"); Gradual Romano: a celebração ("tempo:comum-15");
+   * álbum da CNBB da lista: o álbum ("cnbb:vinde-adoremos").
+   */
   parte: string | null;
-  /** Só em "outro livro". */
+  /** Em "outro livro" e no álbum da CNBB que não está na lista. */
   nome_livro: string | null;
   /** Só no Hinário. */
   volume: string | null;
@@ -233,7 +275,8 @@ export function textoIndicada(
 // Rótulos e o que a fonte preenche
 // ------------------------------------------------------------------------------------------------
 
-const rotuloDoLivro = (livro: Livro) => LIVROS.find((l) => l.valor === livro)?.rotulo ?? livro;
+const rotuloDoLivro = (livro: Livro) =>
+  TODOS_OS_LIVROS.find((l) => l.valor === livro)?.rotulo ?? livro;
 
 /** Nome curto do livro, para as etiquetas da lista: "Gradual Simples", "Hinário CNBB vol. III". */
 export function rotuloCurtoDaFonte(f: Pick<Fonte, "livro" | "nome_livro" | "volume">): string {
@@ -241,6 +284,7 @@ export function rotuloCurtoDaFonte(f: Pick<Fonte, "livro" | "nome_livro" | "volu
     gradual_simples: "Gradual Simples",
     gradual_romano: "Gradual Romano",
     hinario_cnbb: "Hinário CNBB",
+    albuns_cnbb: "Álbum da CNBB",
     antifonario_missal: "Antifonário do Missal",
     missal_romano: "Missal Romano",
     outro: "Outro livro",
@@ -251,9 +295,13 @@ export function rotuloCurtoDaFonte(f: Pick<Fonte, "livro" | "nome_livro" | "volu
 
 /**
  * "Gradual Simples · Tempo Comum, Missa II", "Hinário Litúrgico da CNBB · vol. III",
- * "Antífona do Missal Romano · 5º Domingo do Tempo Comum".
+ * "Álbum da CNBB · Vinde, adoremos! Cantos para Advento e Natal".
  */
 export function rotuloDaFonte(f: Fonte): string {
+  if (f.livro === "albuns_cnbb") {
+    const album = albumDaCnbb(f.parte);
+    return ["Álbum da CNBB", album ? nomeDoAlbum(album) : f.nome_livro].filter(Boolean).join(" · ");
+  }
   const partes: (string | null | undefined)[] = [
     f.livro === "outro" ? f.nome_livro : rotuloDoLivro(f.livro),
   ];
@@ -269,7 +317,7 @@ export function lerFontes(valor: unknown): Fonte[] {
   return valor.flatMap((f) => {
     if (!f || typeof f !== "object") return [];
     const { livro, parte, nome_livro, volume } = f as Record<string, unknown>;
-    if (!LIVROS.some((l) => l.valor === livro)) return [];
+    if (!TODOS_OS_LIVROS.some((l) => l.valor === livro)) return [];
     const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
     return [
       {
@@ -283,85 +331,25 @@ export function lerFontes(valor: unknown): Fonte[] {
 }
 
 /** O que a fonte diz sobre onde a música vale: o tempo (com as semanas) ou as celebrações. */
-export type Indicacao = {
+export type IndicacaoDaFonte = {
   tempo?: { valor: string; semanas: [number, number] };
   celebracoes?: string[];
 };
 
-export function indicacaoDaFonte(f: Fonte): Indicacao {
-  const indicacao: Indicacao = {};
+export function indicacaoDaFonte(f: Fonte): IndicacaoDaFonte {
+  const indicacao: IndicacaoDaFonte = {};
   if (f.livro === "gradual_simples") {
     const missa = missaDoGradual(f.parte);
     if (missa?.tempo) indicacao.tempo = missa.tempo;
     if (missa?.celebracoes) indicacao.celebracoes = missa.celebracoes;
   } else if ((f.livro === "gradual_romano" || f.livro === "missal_romano") && f.parte) {
+    // A Antífona do Missal Romano é de antes da 014: fica como em `celebracoes_da_fonte()` (013).
     indicacao.celebracoes = [f.parte];
   }
   return indicacao;
 }
 
-export type Abrangencia = "todas" | "tempo_liturgico" | "data_especifica";
-
-/** Onde a música vale, como o formulário guarda (campos de `musicas`). */
-export type OndeVale = {
-  abrangencia: Abrangencia;
-  tempo_liturgico: string;
-  missa_id: string;
-  semana_de: number | null;
-  semana_ate: number | null;
-};
-
 /** Valor de `musicas.tempo_liturgico` para o tempo do motor ("tempo_comum" → "Tempo Comum"). */
-const TEMPO_DO_APP: Record<string, string> = Object.fromEntries(
+export const TEMPO_DO_APP: Record<string, string> = Object.fromEntries(
   Object.entries(TEMPO_DAS_SEMANAS).map(([app, motor]) => [motor, app]),
 );
-
-/**
- * Preenche onde a música vale com o que a fonte indica, sem apagar uma escolha feita: só quando a música
- * ainda vale para "todas as missas" ou quando o tempo (ou a missa) ainda não foi escolhido. Com a missa
- * de um tempo, marca o tempo e as semanas mais indicadas; com a missa própria (ou a celebração do
- * Gradual Romano e do Missal), marca a missa — a primeira das celebrações que existir no cadastro.
- * Devolve null quando não há nada a preencher.
- */
-export function aplicarIndicacao(
-  atual: OndeVale,
-  ind: Indicacao,
-  missaDaChave: (chave: string) => string | null,
-): OndeVale | null {
-  const vazio =
-    atual.abrangencia === "todas" ||
-    (atual.abrangencia === "tempo_liturgico" && !atual.tempo_liturgico) ||
-    (atual.abrangencia === "data_especifica" && !atual.missa_id);
-
-  if (ind.tempo) {
-    const tempo = TEMPO_DO_APP[ind.tempo.valor];
-    const mesmoTempo =
-      atual.abrangencia === "tempo_liturgico" && atual.tempo_liturgico === tempo;
-    if (!tempo || !(vazio || mesmoTempo)) return null;
-    // Se já tinha as semanas escolhidas neste tempo, ficam.
-    const [de, ate] =
-      mesmoTempo && atual.semana_de != null && atual.semana_ate != null
-        ? [atual.semana_de, atual.semana_ate]
-        : ind.tempo.semanas;
-    return {
-      abrangencia: "tempo_liturgico",
-      tempo_liturgico: tempo,
-      missa_id: "",
-      semana_de: de,
-      semana_ate: ate,
-    };
-  }
-
-  if (ind.celebracoes && vazio) {
-    const missaId = ind.celebracoes.map(missaDaChave).find(Boolean);
-    if (!missaId) return null;
-    return {
-      abrangencia: "data_especifica",
-      tempo_liturgico: "",
-      missa_id: missaId,
-      semana_de: null,
-      semana_ate: null,
-    };
-  }
-  return null;
-}

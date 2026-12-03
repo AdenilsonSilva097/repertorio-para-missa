@@ -5,6 +5,7 @@ import { FileDown, FolderOpen, Loader2, Trash2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
+import { useConfirmar } from "@/components/confirmacao";
 import { MenuDeAcoes } from "@/components/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
@@ -61,6 +62,7 @@ function rotuloFormato(rep: Repertorio): string {
  */
 export default function RepertoriosSalvosPage() {
   const supabase = createSupabaseBrowser();
+  const confirmar = useConfirmar();
   const [repertorios, setRepertorios] = useState<Repertorio[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState<string | null>(null);
@@ -93,7 +95,18 @@ export default function RepertoriosSalvosPage() {
   }, []);
 
   async function handleDelete(rep: Repertorio) {
-    if (!confirm(`Excluir o repertório "${rep.nome}"?`)) return;
+    const ok = await confirmar({
+      titulo: "Excluir repertório?",
+      texto: (
+        <>
+          <strong className="font-semibold text-foreground">{rep.nome}</strong> será excluído. Esta ação não pode
+          ser desfeita.
+        </>
+      ),
+      acao: "Excluir",
+      perigo: true,
+    });
+    if (!ok) return;
 
     setDeletingId(rep.id);
     setMensagem(null);

@@ -12,8 +12,6 @@ type Aba = {
   href: string;
   rotulo: string;
   icone: LucideIcon;
-  /** Só para editor e admin. */
-  editor?: boolean;
   ativa: (caminho: string) => boolean;
 };
 
@@ -25,7 +23,6 @@ const ABAS: Aba[] = [
     href: "/musicas",
     rotulo: "Músicas",
     icone: Music,
-    editor: true,
     ativa: (p) => p.startsWith("/musicas") || p.startsWith("/momentos") || p.startsWith("/cadastro"),
   },
   {
@@ -36,9 +33,9 @@ const ABAS: Aba[] = [
   },
 ];
 
-/** Telas sem as abas de baixo: o login e as de foco (editar música, ler a cifra). */
+/** Telas sem as abas de baixo: o login e as de foco (nova e editar música, ler a cifra). A música tem as abas. */
 const semAbasNoCaminho = (p: string) =>
-  p === "/login" || p.startsWith("/cifra/") || /^\/musicas\/[^/]+$/.test(p);
+  p === "/login" || p.startsWith("/cifra/") || p === "/musicas/nova" || /^\/musicas\/[^/]+\/editar$/.test(p);
 
 /**
  * Esconde as abas de baixo enquanto `ativo` (telas de foco, como "Revisar e gerar"). Some também o espaço
@@ -93,20 +90,18 @@ function useAbasForaDoTeclado() {
 /**
  * A navegação do app: no celular, as abas fixas embaixo (Montar, Salvos, Músicas, Conta); no computador,
  * a barra do alto com o nome do app, as mesmas abas e o avatar (que leva a Conta). Sem menus suspensos.
- *
- * Enquanto o perfil carrega, a aba Músicas (de editor) guarda o lugar, para as outras não pularem.
+ * As abas são as mesmas para todos os papéis (o que muda é o que cada tela mostra): nada pula enquanto o
+ * perfil carrega.
  */
 export function Navegacao() {
   const caminho = usePathname();
-  const { perfil, loading, isEditor } = useAuth();
+  const { perfil, loading } = useAuth();
   useSemAbas(semAbasNoCaminho(caminho));
   useAbasForaDoTeclado();
 
   if (caminho === "/login") return null;
 
-  const abas = ABAS.filter((a) => !a.editor || isEditor || loading);
   const inicial = (perfil?.nome?.[0] ?? perfil?.email?.[0] ?? "").toUpperCase();
-  const reservada = (a: Aba) => Boolean(a.editor && loading);
 
   return (
     <>
@@ -118,7 +113,7 @@ export function Navegacao() {
             <span className="font-serif text-lg font-semibold tracking-tight">Repertório para Missa</span>
           </Link>
           <nav aria-label="Telas do app" className="flex flex-1 items-center gap-1">
-            {abas
+            {ABAS
               .filter((a) => a.href !== "/conta")
               .map((a) => {
                 const ativa = a.ativa(caminho);
@@ -132,8 +127,7 @@ export function Navegacao() {
                       "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                       ativa
                         ? "bg-secondary text-secondary-foreground"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                      reservada(a) && "invisible"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
                     )}
                   >
                     <Icone className="h-4 w-4" />
@@ -165,16 +159,9 @@ export function Navegacao() {
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:hidden print:hidden"
       >
         <div className="mx-auto flex h-[3.75rem] max-w-lg items-stretch">
-          {abas.map((a) => {
+          {ABAS.map((a) => {
             const ativa = a.ativa(caminho);
             const Icone = a.icone;
-            if (reservada(a))
-              return (
-                <span key={a.href} className="flex flex-1 flex-col items-center justify-center gap-1" aria-hidden>
-                  <span className="h-7 w-14 animate-pulse rounded-full bg-muted" />
-                  <span className="h-2.5 w-10 animate-pulse rounded bg-muted" />
-                </span>
-              );
             return (
               <Link
                 key={a.href}

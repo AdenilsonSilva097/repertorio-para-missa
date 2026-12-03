@@ -124,6 +124,13 @@
   }
 }
 
+/* A linha que acabou de mudar (a indicação no "Quando cantar"): pisca em dourado e some. */
+@keyframes destaque {
+  from {
+    background-color: hsl(var(--dourado-suave));
+  }
+}
+
 /* Sem abas: no computador, nas telas de foco (revisar, editar música, cifra) e com o teclado aberto. */
 @media (min-width: 640px) {
   :root { --altura-abas: 0px; }

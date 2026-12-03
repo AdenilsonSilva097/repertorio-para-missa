@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
+import { noTempo, rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import {
   corDaMissa,
   corDoTempo,
@@ -30,15 +30,17 @@ import {
  * "andre" acha Santo André, "15 comum" o 15º Domingo do Tempo Comum, "8/12" ou "08/12" a Imaculada
  * Conceição, "novembro" os santos de novembro.
  *
- * Com `tempo` (tela inicial), só as missas desse tempo; sem `tempo`, todas. Com `campo="chave"`, o valor
- * é a chave da celebração (só as missas com chave aparecem). `aoEscolher` recebe também o tempo da
- * janela (aqui, o `tempo` recebido; em `JanelaDeMissas`, o da ficha escolhida).
+ * Com `tempo`, só as missas desse tempo (com `verTodas`, um botão embaixo mostra todas); sem `tempo`,
+ * todas. Com `campo="chave"`, o valor é a chave da celebração (só as missas com chave aparecem).
+ * `aoEscolher` recebe também o tempo da janela (aqui, o `tempo` recebido, ou nenhum depois do "Ver todas
+ * as missas"; em `JanelaDeMissas`, o da ficha escolhida).
  */
 export function SeletorDeMissa({
   missas,
   valor,
   aoEscolher,
   tempo = null,
+  verTodas = false,
   campo = "id",
   placeholder = "Selecione a missa...",
   id,
@@ -48,6 +50,8 @@ export function SeletorDeMissa({
   valor: string;
   aoEscolher: (valor: string, tempo: string | null) => void;
   tempo?: string | null;
+  /** Com o `tempo`: "Ver todas as missas", embaixo da lista, mostra as dos outros tempos. */
+  verTodas?: boolean;
   campo?: "id" | "chave";
   placeholder?: string;
   id?: string;
@@ -92,6 +96,7 @@ export function SeletorDeMissa({
           <JanelaDeBusca
             missas={lista}
             tempo={tempo}
+            verTodas={verTodas}
             valorDe={valorDe}
             valor={valor}
             titulo={placeholder.replace(/\.+$/, "")}
@@ -191,6 +196,7 @@ function palavras(texto: string): string[] {
 function JanelaDeBusca({
   missas,
   tempo,
+  verTodas = false,
   valorDe,
   valor,
   escolhidas = [],
@@ -202,6 +208,8 @@ function JanelaDeBusca({
 }: {
   missas: MissaDoCadastro[];
   tempo: string | null;
+  /** Com o `tempo`: o botão "Ver todas as missas" embaixo da lista. */
+  verTodas?: boolean;
   valorDe: (m: MissaDoCadastro) => string;
   valor: string;
   /** Outras já escolhidas (várias missas numa lista), marcadas como `valor`. */
@@ -216,9 +224,9 @@ function JanelaDeBusca({
 }) {
   const base = useId();
   const [busca, setBusca] = useState("");
-  // Com as fichas, o tempo muda aqui dentro e só vale ao escolher a missa.
-  const [tempoDaJanela, setTempoDaJanela] = useState(tempo);
-  const tempoAtual = comFichas ? tempoDaJanela : tempo;
+  // Com as fichas (ou o "Ver todas as missas"), o tempo muda aqui dentro e só vale ao escolher a missa.
+  const [tempoAtual, setTempoAtual] = useState(tempo);
+  const soDoTempo = verTodas && tempoAtual !== null;
   const [ativo, setAtivo] = useState(-1);
   const campoDeBusca = useRef<HTMLInputElement>(null);
   const janela = useRef<HTMLDivElement>(null);
@@ -331,9 +339,14 @@ function JanelaDeBusca({
         className="relative flex h-dvh w-full flex-col bg-background outline-none animate-in fade-in-0 sm:h-auto sm:max-h-[80vh] sm:max-w-md sm:rounded-lg sm:border sm:shadow-lg sm:zoom-in-95"
       >
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-          <h2 id={`${base}-titulo`} className="font-serif text-lg font-semibold">
-            {titulo}
-          </h2>
+          <div className="min-w-0">
+            <h2 id={`${base}-titulo`} className="font-serif text-lg font-semibold">
+              {titulo}
+            </h2>
+            {soDoTempo && (
+              <p className="text-xs text-muted-foreground">Só as que caem {noTempo(tempoAtual)}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={sair}
@@ -374,7 +387,7 @@ function JanelaDeBusca({
               className="-mx-3 -mb-3 flex gap-1.5 overflow-x-auto px-3 py-3 [scrollbar-width:none]"
             >
               {[null, ...TEMPOS_DAS_MISSAS].map((t) => {
-                const ativa = t === tempoDaJanela;
+                const ativa = t === tempoAtual;
                 const cor = corDoTempo(t);
                 return (
                   <button
@@ -382,7 +395,7 @@ function JanelaDeBusca({
                     type="button"
                     aria-pressed={ativa}
                     onClick={() => {
-                      setTempoDaJanela(t);
+                      setTempoAtual(t);
                       setAtivo(-1);
                       listaRef.current?.scrollTo({ top: 0 });
                     }}
@@ -423,7 +436,7 @@ function JanelaDeBusca({
         >
           {opcoes.length === 0 && (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-              Nenhuma missa encontrada{tempoAtual ? ` em ${tempoAtual}` : ""}.
+              Nenhuma missa encontrada{tempoAtual ? ` ${noTempo(tempoAtual)}` : ""}.
             </p>
           )}
           {visiveis.map((g, gi) => (
@@ -502,6 +515,23 @@ function JanelaDeBusca({
               Pronto
               {escolhidas.length > 0 &&
                 ` · ${escolhidas.length} ${escolhidas.length === 1 ? "missa" : "missas"}`}
+            </Button>
+          </div>
+        )}
+
+        {soDoTempo && (
+          <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setTempoAtual(null);
+                setAtivo(-1);
+                listaRef.current?.scrollTo({ top: 0 });
+              }}
+            >
+              Ver todas as missas
             </Button>
           </div>
         )}

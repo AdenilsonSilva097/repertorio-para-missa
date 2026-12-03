@@ -1,3 +1,6 @@
+// Versão do app: 0.4.0. Mudar esta linha a cada release faz o app instalado mostrar "Há uma versão nova"
+// (o navegador só procura o service worker novo quando este arquivo muda).
+//
 // v4: não guarda as trocas de tela (RSC) e não assume sozinho: a versão nova espera o "Atualizar" do
 // aviso (components/sw-registrar.tsx), para não recarregar o app no meio de uma celebração.
 // Trocar o nome apaga, na ativação, o cache antigo (que tinha as trocas de tela guardadas).

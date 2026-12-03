@@ -67,6 +67,8 @@ type MontagemGuardada = {
   tipoPorMusica: Record<string, Formato>;
   tomPorMusica: Record<string, string>;
   rolagem: number;
+  /** As músicas cuja observação já foi lida (pelo ícone ou na confirmação): escolhê-las não pergunta mais. */
+  lidas?: string[];
 };
 
 function lerMontagem(): MontagemGuardada | null {
@@ -126,6 +128,8 @@ export default function Home() {
   const [tipoExportacao, setTipoExportacao] = useState<Formato>("cifra");
   const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, Formato>>({});
   const [tomPorMusica, setTomPorMusica] = useState<Record<string, string>>({});
+  // As observações já lidas nesta montagem (a confirmação ao escolher aparece uma vez por música).
+  const [lidas, setLidas] = useState<Set<string>>(new Set());
   const [etapa, setEtapa] = useState<"montar" | "revisar">("montar");
   const rolagemDaMontagem = useRef<number | null>(null);
   const rolarAteOAberto = useRef(false);
@@ -166,6 +170,7 @@ export default function Home() {
         setTipoExportacao(g.formato ?? "cifra");
         setTipoPorMusica(g.tipoPorMusica ?? {});
         setTomPorMusica(g.tomPorMusica ?? {});
+        setLidas(new Set(g.lidas ?? []));
         rolagemARestaurar.current = g.rolagem ?? 0;
       }
       setRestaurada(true);
@@ -191,8 +196,20 @@ export default function Home() {
       tipoPorMusica,
       tomPorMusica,
       rolagem: rolagem.current,
+      lidas: [...lidas],
     });
-  }, [missaId, tempoSelecionado, tipoMissa, itens, itemAberto, comTempo, tipoExportacao, tipoPorMusica, tomPorMusica]);
+  }, [
+    missaId,
+    tempoSelecionado,
+    tipoMissa,
+    itens,
+    itemAberto,
+    comTempo,
+    tipoExportacao,
+    tipoPorMusica,
+    tomPorMusica,
+    lidas,
+  ]);
 
   useEffect(() => {
     if (restaurada) guardar();
@@ -236,6 +253,8 @@ export default function Home() {
     setTomPorMusica({});
     setItemAberto(undefined);
     setComTempo(new Set());
+    // Outra missa, outra leitura: a observação ("até o dia 16") pode valer aqui e não lá.
+    setLidas(new Set());
     setMissaId(id);
     const missa = missas.find((m) => m.id === id);
     if (!missa) {
@@ -266,6 +285,7 @@ export default function Home() {
     setTipoExportacao("cifra");
     setTipoPorMusica({});
     setTomPorMusica({});
+    setLidas(new Set());
     rolagem.current = 0;
     window.scrollTo(0, 0);
   }
@@ -364,27 +384,62 @@ export default function Home() {
 
   const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
 
+  /* marca ou desmarca a música no momento, sem perguntar */
+  function alternar(itemId: string, musicaId: string) {
+    const idx = itens.findIndex((i) => i.id === itemId);
+    const item = itens[idx];
+    if (!item) return;
+    const tinha = item.musicas.includes(musicaId);
+    // Decide pelo estado atual (não pelo da tela): dois toques seguidos não põem a música duas vezes.
+    setItens((atuais) =>
+      atuais.map((i) =>
+        i.id !== itemId
+          ? i
+          : {
+              ...i,
+              musicas: i.musicas.includes(musicaId)
+                ? i.musicas.filter((x) => x !== musicaId)
+                : [...i.musicas, musicaId],
+            }
+      )
+    );
+    // Primeira música do momento: avança para o próximo.
+    if (!tinha && item.musicas.length === 0) setTimeout(() => abrirMomento(itens[idx + 1]?.id ?? null), 400);
+  }
+
+  /* A observação (migração 015) na janela da confirmação: o nome da música no título, o texto como foi
+     escrito (com as quebras de linha). Lida aqui, escolher a música não pergunta mais nesta montagem. */
+  const pedidoDaObservacao = (musica: Musica, texto: string) => ({
+    sobretitulo: "Observação",
+    titulo: musica.titulo,
+    texto: <span className="whitespace-pre-line text-foreground">{texto}</span>,
+  });
+  const marcarComoLida = (id: string) => setLidas((atual) => (atual.has(id) ? atual : new Set(atual).add(id)));
+
   const acoes: AcoesDoMomento = {
-    alternarCanto(itemId, musicaId) {
-      const idx = itens.findIndex((i) => i.id === itemId);
-      const item = itens[idx];
-      if (!item) return;
-      const tinha = item.musicas.includes(musicaId);
-      // Decide pelo estado atual (não pelo da tela): dois toques seguidos não põem a música duas vezes.
-      setItens((atuais) =>
-        atuais.map((i) =>
-          i.id !== itemId
-            ? i
-            : {
-                ...i,
-                musicas: i.musicas.includes(musicaId)
-                  ? i.musicas.filter((x) => x !== musicaId)
-                  : [...i.musicas, musicaId],
-              }
-        )
-      );
-      // Primeira música do momento: avança para o próximo.
-      if (!tinha && item.musicas.length === 0) setTimeout(() => abrirMomento(itens[idx + 1]?.id ?? null), 400);
+    async alternarCanto(itemId, musicaId) {
+      const item = itens.find((i) => i.id === itemId);
+      const musica = musicaPorId.get(musicaId);
+      // Escolher a música com observação ainda não lida: o texto antes, e só o "Escolher" marca. O avanço para
+      // o próximo momento vem depois. Desmarcar nunca pergunta.
+      if (item && musica?.observacao && !item.musicas.includes(musicaId) && !lidas.has(musicaId)) {
+        const ok = await confirmar({ ...pedidoDaObservacao(musica, musica.observacao), acao: "Escolher" });
+        if (!ok) return;
+        marcarComoLida(musicaId);
+      }
+      alternar(itemId, musicaId);
+    },
+    async verObservacao(itemId, musica) {
+      if (!musica.observacao) return;
+      marcarComoLida(musica.id);
+      // Ainda não escolhida: dá para escolher dali. Já escolhida: só ler.
+      const escolhida = itens.find((i) => i.id === itemId)?.musicas.includes(musica.id) ?? false;
+      const ok = await confirmar({
+        ...pedidoDaObservacao(musica, musica.observacao),
+        acao: escolhida ? undefined : "Escolher",
+        cancelar: "Fechar",
+      });
+      if (ok) alternar(itemId, musica.id);
     },
     alternarTempo(itemId) {
       setComTempo((atual) => {

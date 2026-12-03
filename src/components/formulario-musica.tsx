@@ -12,6 +12,8 @@ import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { LIMITE_DA_OBSERVACAO } from "@/components/observacao";
 import { nomeCurto } from "@/lib/catalogo";
 import { evitarEnterQueSalva } from "@/lib/formulario";
 import { lerFontes, type Fonte } from "@/lib/fontes";
@@ -43,10 +45,12 @@ export type MusicaDoFormulario = {
   fontes: unknown;
   cifra_chordpro: string | null;
   tom_original: string | null;
+  /** A orientação de uso (migração 015). */
+  observacao: string | null;
 };
 
 export const COLUNAS_DO_FORMULARIO =
-  "id, titulo, autor_letra, autor_melodia, indicacoes, youtube_url, cifra_pdf_url, partitura_pdf_url, fontes, cifra_chordpro, tom_original";
+  "id, titulo, autor_letra, autor_melodia, indicacoes, youtube_url, cifra_pdf_url, partitura_pdf_url, fontes, cifra_chordpro, tom_original, observacao";
 
 /** As indicações da música (ao menos uma, para o formulário ter onde marcar). */
 function indicacoesDe(musica: MusicaDoFormulario | null): Indicacao[] {
@@ -86,6 +90,7 @@ export function FormularioMusica({
   const [autorLetra, setAutorLetra] = useState(musica?.autor_letra ?? "");
   const [autorMelodia, setAutorMelodia] = useState(musica?.autor_melodia ?? "");
   const [indicacoes, setIndicacoes] = useState<Indicacao[]>(() => indicacoesDe(musica));
+  const [observacao, setObservacao] = useState(musica?.observacao ?? "");
   const [fontes, setFontes] = useState<Fonte[]>(lerFontes(musica?.fontes));
   const [avisoFonte, setAvisoFonte] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState(musica?.youtube_url ?? "");
@@ -144,6 +149,7 @@ export function FormularioMusica({
     setAutorLetra("");
     setAutorMelodia("");
     setIndicacoes([indicacaoVazia()]);
+    setObservacao("");
     setAvisoFonte(null);
     setFontes([]);
     setYoutubeUrl("");
@@ -215,6 +221,7 @@ export function FormularioMusica({
         autor_letra: autorLetra.trim() || null,
         autor_melodia: autorMelodia.trim() || null,
         indicacoes: indicacoes.map(paraGravar),
+        observacao: observacao.trim() || null,
         youtube_url: youtubeUrl.trim() || null,
         fontes,
         ...pdfs,
@@ -289,6 +296,34 @@ export function FormularioMusica({
           daParoquia={daParoquia}
           aoCriarMomento={criarMomento}
         />
+        {/* A observação completa o "Quando cantar": o que os momentos e as missas não dizem. Só o que muda
+            a escolha, porque no Montar ela pede confirmação antes de escolher a música. */}
+        <div className="space-y-2 border-t pt-3">
+          <Label htmlFor="observacao">Observação</Label>
+          <Textarea
+            id="observacao"
+            rows={3}
+            maxLength={LIMITE_DA_OBSERVACAO}
+            placeholder="Ex.: pode ser usada até o dia 16 de dezembro, quando se encerra a primeira dimensão do Advento."
+            value={observacao}
+            onChange={(e) => setObservacao(e.target.value)}
+            aria-describedby="observacao-dica"
+            className="min-h-[76px] resize-y"
+          />
+          <div className="flex items-start justify-between gap-3">
+            <p id="observacao-dica" className="text-xs text-muted-foreground">
+              Só o que muda a escolha da música. Aparece na página dela e, no Montar, antes de escolher.
+            </p>
+            <span
+              className={cn(
+                "shrink-0 text-xs tabular-nums text-muted-foreground",
+                observacao.length >= LIMITE_DA_OBSERVACAO - 50 && "font-semibold text-dourado-texto"
+              )}
+            >
+              {observacao.length}/{LIMITE_DA_OBSERVACAO}
+            </span>
+          </div>
+        </div>
       </Bloco>
 
       <Bloco>

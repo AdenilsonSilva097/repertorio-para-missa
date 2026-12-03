@@ -351,3 +351,37 @@ export function encaixeNaMissa(
   }
   return melhor ? { porMomento, melhor } : null;
 }
+
+/**
+ * O encaixe que o Montar mostra (a lista das músicas, com a missa escolhida): o do momento escolhido, ou o
+ * melhor dos momentos. Como no Montar, numa solenidade, festa ou memória as do tempo não aparecem nos momentos
+ * próprios (`tempoForaDasSugestoes`). Null quando a música não aparece em nenhum.
+ */
+export function encaixeAMostrar(e: EncaixeNaMissa, ctx: Contexto, momento: string | null): Encaixe | null {
+  let melhor: Encaixe | null = null;
+  for (const [m, encaixe] of e.porMomento) {
+    if (momento && m !== momento) continue;
+    if ((encaixe.nivel === 4 || encaixe.nivel === 5) && tempoForaDasSugestoes(m, ctx)) continue;
+    if (!melhor || encaixe.nivel < melhor.nivel) melhor = encaixe;
+  }
+  return melhor;
+}
+
+/**
+ * A indicação vale no tempo (o filtro Tempo da lista das músicas)? "Um tempo" naquele tempo, ou "Missas" com
+ * uma missa que cai nele (`tempos`: no Advento, os domingos, o dia de semana, a Imaculada, Santo André). Os
+ * sacramentos caem em qualquer tempo e não contam; os Comuns não têm tempo (e a fonte que amplia a ficha só
+ * liga Comuns entre si). "Todas" fica de fora: na lista, as de todas as missas têm a ficha delas.
+ */
+export function valeNoTempo(
+  ind: Indicacao,
+  tempo: string,
+  missaDe: (id: string) => MissaDoCadastro | undefined,
+): boolean {
+  if (ind.abrangencia === "tempo_liturgico") return ind.tempo_liturgico === tempo;
+  if (ind.abrangencia !== "data_especifica") return false;
+  return ind.missas.some((id) => {
+    const m = missaDe(id);
+    return Boolean(m && tipoDaMissa(m) !== "sacramentos" && m.tempos.includes(tempo));
+  });
+}

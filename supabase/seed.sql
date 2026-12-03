@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–014 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–015 (as 312 missas já vêm da 009). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -21,7 +21,8 @@
 --    CNBB da lista e um digitado, 014);
 --    quando cantar em várias missas (013): momentos diferentes em missas diferentes, a citada que
 --    vence o Comum, a fonte que amplia a ficha (e a etiqueta da ficha), "Todas" com "Um tempo", a
---    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte.
+--    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte;
+--    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição.
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio.
@@ -844,6 +845,18 @@ SELECT set_config('request.jwt.claims', '', false);
 UPDATE musicas SET momento = 'Ação de Graças', momentos = '{}'
  WHERE id = 'a0000000-0000-4000-8000-000000000059';
 
+-- Observações (015), como se viessem do cadastro (o registro da edição sai logo abaixo):
+--  · 02: com quebra de linha (Advento, semanas 1 e 2; no Montar, com a da 01 no 1º Domingo);
+--  · 04: a de 300 caracteres, o limite (4º Domingo do Advento, Comunhão).
+-- A 01 ganha a sua numa edição do Edu (o histórico mostra "Observação").
+UPDATE musicas
+   SET observacao = E'Mais indicada nos domingos em que o Evangelho fala de João Batista.\nNo Final, só se a Entrada não for esta mesma música.'
+ WHERE id = 'a0000000-0000-4000-8000-000000000002';
+UPDATE musicas
+   SET observacao = 'Própria do 4º Domingo do Advento, quando a liturgia já se volta para o Natal: a segunda dimensão do Advento, de 17 a 24 de dezembro. Serve também nos dias de semana desse período. Antes do dia 17, prefira as músicas da primeira dimensão, a espera da vinda gloriosa do Senhor, Juiz, no fim dos tempos.'
+ WHERE id = 'a0000000-0000-4000-8000-000000000004';
+DELETE FROM musicas_historico WHERE operacao = 'editou' AND alteracoes ? 'observacao';
+
 -- --------------------------------------------------------------------------------------------
 -- Histórico das músicas (migração 012). Quem edita é o "login" da sessão; depois de cada edição,
 -- a data do registro recua para o dia do caso.
@@ -852,6 +865,7 @@ UPDATE musicas SET momento = 'Ação de Graças', momentos = '{}'
 --  · 02: a Edite (hoje inativa) muda as semanas; o Edu as volta e põe o link do YouTube;
 --  · 50: o Edu põe mais um momento da paróquia;
 --  · 71: o Edu põe a 2ª indicação (Ofertório em São João Batista);
+--  · 01 (de novo): o Edu põe a observação (015);
 --  · 59: cadastro de antes do histórico (sem registro) e editada pelo "Sistema";
 --  · 03: de antes do histórico e nunca editada (sem registro nenhum);
 --  · 99: cadastrada e editada pelo Edu e excluída pela Ana (só no banco: a tela não a mostra).
@@ -903,6 +917,13 @@ UPDATE musicas
        cifra_chordpro = replace(cifra_chordpro, 'des[A]pontar', 'des[A7]pontar')
  WHERE id = 'a0000000-0000-4000-8000-000000000001';
 UPDATE musicas_historico SET em = now() - interval '2 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+
+-- Edu Editor, há 1 dia: a observação da 01 (015).
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', false);
+UPDATE musicas
+   SET observacao = 'Esta música pode ser usada até o dia 16 de dezembro, quando se encerra a primeira dimensão do Advento.'
+ WHERE id = 'a0000000-0000-4000-8000-000000000001';
+UPDATE musicas_historico SET em = now() - interval '1 day' WHERE id = (SELECT max(id) FROM musicas_historico);
 
 -- A sessão volta a ficar sem login.
 SELECT set_config('request.jwt.claims', '', false);

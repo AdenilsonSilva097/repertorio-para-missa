@@ -27,7 +27,10 @@ export type DadosDoMomento = {
 };
 
 export type AcoesDoMomento = {
+  /** Marca ou desmarca; marcar a música com observação ainda não lida pede a confirmação antes. */
   alternarCanto: (itemId: string, musicaId: string) => void;
+  /** O ícone da observação: abre o texto e, se a música não foi escolhida, deixa escolher dali. */
+  verObservacao: (itemId: string, musica: Musica) => void;
   alternarTempo: (itemId: string) => void;
   mover: (itemId: string, para: number) => void;
   remover: (itemId: string) => void;
@@ -166,6 +169,7 @@ export function CantosDoMomento({
           escolhida={item.musicas.includes(m.id)}
           tom={acoes.tomDe(m)}
           aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
+          aoVerObservacao={() => acoes.verObservacao(item.id, m)}
         />
       ))}
 

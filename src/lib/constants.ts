@@ -38,3 +38,6 @@ const ROTULO_CURTO_DO_TEMPO: Record<string, string> = {
 };
 
 export const rotuloCurtoDoTempo = (tempo: string) => ROTULO_CURTO_DO_TEMPO[tempo] ?? tempo;
+
+/** O tempo depois de "em": "no Advento", "na Quaresma". */
+export const noTempo = (tempo: string) => `${tempo === "Quaresma" ? "na" : "no"} ${tempo}`;

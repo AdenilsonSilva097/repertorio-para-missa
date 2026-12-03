@@ -14,16 +14,26 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 
-/** O que perguntar antes de uma ação que não se desfaz (excluir, começar de novo...). */
+/**
+ * O que perguntar antes de uma ação que não se desfaz (excluir, começar de novo...) ou que pede leitura antes
+ * (escolher a música com observação, no Montar).
+ */
 export type PedidoDeConfirmacao = {
+  /** Em cima do título, pequeno: do que se trata ("Observação"). */
+  sobretitulo?: string;
   /** A pergunta: "Excluir "Preparai os caminhos"?". */
   titulo: string;
   /** O que acontece, em uma ou duas frases. */
   texto?: ReactNode;
-  /** O botão que faz, com o verbo da ação ("Excluir", "Começar de novo"); nunca "OK". */
-  acao: string;
+  /**
+   * O botão que faz, com o verbo da ação ("Excluir", "Começar de novo", "Escolher"); nunca "OK". Sem ele, a
+   * janela só mostra (a observação de uma música já escolhida), com o botão de fechar.
+   */
+  acao?: string;
   /** Apaga ou desfaz: o botão em vermelho. */
   perigo?: boolean;
+  /** O botão que não faz: "Cancelar" (o padrão) ou "Fechar", quando a janela foi aberta só para ler. */
+  cancelar?: string;
 };
 
 type Confirmar = (pedido: PedidoDeConfirmacao) => Promise<boolean>;
@@ -143,6 +153,11 @@ function JanelaDeConfirmacao({
       >
         {/* A alça da folha (só no celular). */}
         <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
+        {pedido.sobretitulo && (
+          <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-dourado-texto">
+            {pedido.sobretitulo}
+          </p>
+        )}
         <h2 id={`${base}-titulo`} className="font-serif text-lg font-semibold leading-snug">
           {pedido.titulo}
         </h2>
@@ -152,15 +167,17 @@ function JanelaDeConfirmacao({
           </p>
         )}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-          <Button
-            type="button"
-            size="lg"
-            variant={pedido.perigo ? "destructive" : "default"}
-            className="w-full sm:w-auto"
-            onClick={() => escolher(true)}
-          >
-            {pedido.acao}
-          </Button>
+          {pedido.acao && (
+            <Button
+              type="button"
+              size="lg"
+              variant={pedido.perigo ? "destructive" : "default"}
+              className="w-full sm:w-auto"
+              onClick={() => escolher(true)}
+            >
+              {pedido.acao}
+            </Button>
+          )}
           <Button
             ref={cancelar}
             type="button"
@@ -169,7 +186,7 @@ function JanelaDeConfirmacao({
             className="w-full sm:w-auto"
             onClick={() => escolher(false)}
           >
-            Cancelar
+            {pedido.cancelar ?? "Cancelar"}
           </Button>
         </div>
       </div>

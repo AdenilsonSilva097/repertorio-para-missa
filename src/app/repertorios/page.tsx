@@ -1,24 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileDown, FolderOpen, Loader2, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, FileDown, FolderOpen, Loader2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
-import { Aviso, type Mensagem } from "@/components/aviso";
+import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
-import { useConfirmar } from "@/components/confirmacao";
-import { MenuDeAcoes } from "@/components/menu-acoes";
 import { Button } from "@/components/ui/button";
-import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
+import type { MergeProgresso } from "@/lib/merge-pdfs-client";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { corDaMissa, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
+import { baixarPdf, pdfDoSalvo } from "@/lib/repertorio-salvo";
 import { rotuloDoTipo } from "@/lib/tipos-de-missa";
-import {
-  buscarCifras,
-  itemDoPdf,
-  usaCifraDigitada,
-  type Formato,
-  type MusicaDoPdf,
-} from "@/lib/itens-pdf";
 import { cn } from "@/lib/utils";
 
 type Repertorio = {
@@ -57,16 +50,15 @@ function rotuloFormato(rep: Repertorio): string {
 }
 
 /**
- * Os repertórios salvos, agrupados pelo tempo da missa e com a faixa da cor litúrgica. O PDF sai de novo
- * com um toque; excluir fica no menu ⋮, longe dele, e pede confirmação.
+ * Os repertórios salvos, agrupados pelo tempo da missa e com a faixa da cor litúrgica. Tocar no repertório abre
+ * a página dele (os cantos, "Editar", "Usar em outra missa" e "Excluir…"); o PDF sai de novo com um
+ * toque, sem abrir.
  */
 export default function RepertoriosSalvosPage() {
   const supabase = createSupabaseBrowser();
-  const confirmar = useConfirmar();
   const [repertorios, setRepertorios] = useState<Repertorio[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [gerandoId, setGerandoId] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
@@ -89,95 +81,21 @@ export default function RepertoriosSalvosPage() {
   }
 
   useEffect(() => {
+    // O recado da página do repertório ("... excluído"). Só quando há: o efeito pode rodar duas vezes.
+    const recado = pegarRecado();
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (recado) setMensagem(recado);
     fetchRepertorios();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  async function handleDelete(rep: Repertorio) {
-    const ok = await confirmar({
-      titulo: "Excluir repertório?",
-      texto: (
-        <>
-          <strong className="font-semibold text-foreground">{rep.nome}</strong> será excluído. Esta ação não pode
-          ser desfeita.
-        </>
-      ),
-      acao: "Excluir",
-      perigo: true,
-    });
-    if (!ok) return;
-
-    setDeletingId(rep.id);
-    setMensagem(null);
-
-    const { error } = await supabase.from("repertorios").delete().eq("id", rep.id);
-
-    if (error) {
-      setMensagem({ tipo: "erro", texto: `Erro ao excluir: ${error.message}` });
-    } else {
-      setMensagem({ tipo: "sucesso", texto: `"${rep.nome}" excluído.` });
-      fetchRepertorios();
-    }
-    setDeletingId(null);
-  }
 
   async function handleGerarPdf(rep: Repertorio) {
     setGerandoId(rep.id);
     setMensagem(null);
 
     try {
-      // Na ordem em que foram salvas (a posição de cada uma, na ordem dos momentos).
-      const salvas = rep.repertorio_musicas.slice().sort((a, b) => (a.posicao ?? 0) - (b.posicao ?? 0));
-      const musicaIds = [...new Set(salvas.map((rm) => rm.musica_id))];
-
-      if (musicaIds.length === 0) {
-        setMensagem({ tipo: "erro", texto: "Este repertório não tem músicas." });
-        return;
-      }
-
-      const { data: musicas, error: errMusicas } = await supabase
-        .from("musicas")
-        .select("id, titulo, autor_letra, autor_melodia, cifra_pdf_url, partitura_pdf_url, tem_cifra, tom_original")
-        .in("id", musicaIds);
-      if (errMusicas) throw new Error(`Erro ao carregar as músicas: ${errMusicas.message}`);
-
-      // Cada música no formato salvo (cifra/partitura); a cifra digitada sai no tom salvo.
-      const porId = new Map(((musicas ?? []) as MusicaDoPdf[]).map((m) => [m.id, m]));
-      const formatoDe = (tipo: string): Formato => (tipo === "partitura" ? "partitura" : "cifra");
-      const cifras = await buscarCifras(
-        supabase,
-        salvas
-          .filter((rm) => {
-            const m = porId.get(rm.musica_id);
-            return m && usaCifraDigitada(m, formatoDe(rm.tipo_exportacao));
-          })
-          .map((rm) => rm.musica_id)
-      );
-      const itens = salvas
-        .map((rm) => {
-          const m = porId.get(rm.musica_id);
-          return m ? itemDoPdf(m, formatoDe(rm.tipo_exportacao), rm.tom, cifras) : null;
-        })
-        .filter((i): i is ItemPdf => i !== null);
-
-      if (itens.length === 0) {
-        setMensagem({ tipo: "erro", texto: "Nenhuma música possui PDF no formato salvo." });
-        return;
-      }
-
-      setProgresso(null);
-      const { blob } = await gerarPdfMesclado(itens, setProgresso);
-
-      const downloadUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = downloadUrl;
-      a.download = `${rep.nome.replace(/[^a-zA-Z0-9À-ú\s_-]/g, "")}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(downloadUrl);
-
+      // Na ordem das posições, cada música no formato e no tom salvos.
+      baixarPdf(await pdfDoSalvo(supabase, rep.repertorio_musicas, setProgresso), rep.nome);
       setMensagem({ tipo: "sucesso", texto: `PDF de "${rep.nome}" gerado.` });
     } catch (err) {
       setMensagem({
@@ -199,7 +117,10 @@ export default function RepertoriosSalvosPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
-      <Cabecalho titulo="Repertórios salvos" descricao="Gere de novo o PDF de um repertório já montado" />
+      <Cabecalho
+        titulo="Repertórios salvos"
+        descricao="Abra um repertório para ver os cantos, editar ou gerar o PDF"
+      />
 
       <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
@@ -257,11 +178,19 @@ export default function RepertoriosSalvosPage() {
                     <article
                       key={rep.id}
                       data-cor={cor ?? undefined}
-                      className="relative flex items-center gap-2 rounded-xl border bg-card py-3 pl-5 pr-2"
+                      className="relative flex items-center gap-2 rounded-xl border bg-card py-3 pl-5 pr-2 transition-colors hover:bg-accent/40"
                     >
                       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1.5 rounded-l-xl", cor ? "bg-liturgica" : "bg-border")} />
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-serif font-semibold leading-snug">{rep.nome}</h3>
+                        {/* O cartão todo abre a página do repertório; o "PDF" fica por cima (z-10). */}
+                        <h3 className="font-serif font-semibold leading-snug">
+                          <Link
+                            href={`/repertorios/${rep.id}`}
+                            className="after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                          >
+                            {rep.nome}
+                          </Link>
+                        </h3>
                         <p className="mt-0.5 truncate text-sm text-muted-foreground">
                           {rep.missas ? rotuloDaMissa(rep.missas) : "—"}
                         </p>
@@ -273,9 +202,9 @@ export default function RepertoriosSalvosPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="shrink-0"
+                        className="relative z-10 shrink-0"
                         onClick={() => handleGerarPdf(rep)}
-                        disabled={gerando || deletingId === rep.id}
+                        disabled={gerando}
                       >
                         {gerando ? (
                           <>
@@ -289,18 +218,7 @@ export default function RepertoriosSalvosPage() {
                           </>
                         )}
                       </Button>
-                      <MenuDeAcoes
-                        rotulo={`Mais ações de ${rep.nome}`}
-                        acoes={[
-                          {
-                            rotulo: "Excluir…",
-                            icone: <Trash2 />,
-                            perigo: true,
-                            desabilitada: deletingId === rep.id,
-                            aoEscolher: () => void handleDelete(rep),
-                          },
-                        ]}
-                      />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </article>
                   );
                 })}

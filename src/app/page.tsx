@@ -11,7 +11,12 @@ import { JanelaDeMissas } from "@/components/seletor-de-missa";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TELA, useMidia } from "@/components/use-midia";
 import { BarraDaMontagem } from "@/components/montagem/barra";
-import { CartaoDaCelebracao, EscolhaAMissa } from "@/components/montagem/celebracao";
+import {
+  CartaoDaCelebracao,
+  ComecarPeloSalvo,
+  EscolhaAMissa,
+  type ResumoDoSalvo,
+} from "@/components/montagem/celebracao";
 import { useConfirmar } from "@/components/confirmacao";
 import { IncluirMomento } from "@/components/montagem/incluir-momento";
 import {
@@ -32,6 +37,15 @@ import {
   tempoForaDasSugestoes,
   type MissaDoCadastro,
 } from "@/lib/missas";
+import type { MomentoDaParoquia } from "@/lib/momentos";
+import { proximasMissas } from "@/lib/proximas-missas";
+import {
+  COLUNAS_DO_SALVO,
+  montagemDoSalvo,
+  pegarAbertura,
+  type PedidoDeAbertura,
+  type RepertorioSalvo,
+} from "@/lib/repertorio-salvo";
 import {
   aplicarTipo,
   avisosDoRepertorio,
@@ -46,6 +60,9 @@ import type { Formato } from "@/lib/itens-pdf";
 import { cn } from "@/lib/utils";
 
 type Missa = MissaDoCadastro;
+
+/** O repertório salvo de onde a montagem veio ("Editar", "Usar em outra missa", "Começar por ele"). */
+type SalvoAberto = { id: string; nome: string };
 
 /** Marca, no `history.state`, a entrada que o passo "Revisar e gerar" pôs na história. */
 const NA_REVISAO = "revisarRepertorio";
@@ -69,6 +86,9 @@ type MontagemGuardada = {
   rolagem: number;
   /** As músicas cuja observação já foi lida (pelo ícone ou na confirmação): escolhê-las não pergunta mais. */
   lidas?: string[];
+  salvo?: SalvoAberto | null;
+  /** Os cantos desmarcados de cada momento que não são sugeridos nele: continuam à mostra, com a etiqueta. */
+  desmarcadas?: Record<string, string[]>;
 };
 
 function lerMontagem(): MontagemGuardada | null {
@@ -89,6 +109,17 @@ function guardarMontagem(m: MontagemGuardada) {
   }
 }
 
+/** Os repertórios salvos, em resumo: para a faixa "Começar por ele" e as etiquetas "Salvo". */
+const COLUNAS_DO_RESUMO = "id, nome, missa_id, updated_at, repertorio_musicas(count)";
+
+/** Os vazios não contam: não há por onde começar. */
+function resumosDosSalvos(data: unknown): ResumoDoSalvo[] {
+  type Linha = Omit<ResumoDoSalvo, "cantos"> & { repertorio_musicas: { count: number }[] };
+  return ((data ?? []) as Linha[])
+    .map(({ repertorio_musicas, ...s }) => ({ ...s, cantos: repertorio_musicas[0]?.count ?? 0 }))
+    .filter((s) => s.cantos > 0);
+}
+
 function esquecerMontagem() {
   try {
     sessionStorage.removeItem(CHAVE_DA_MONTAGEM);
@@ -102,10 +133,14 @@ function esquecerMontagem() {
  * no passo seguinte, "Revisar e gerar". A barra de baixo mostra sempre quantos cantos já foram escolhidos.
  * A montagem fica guardada na sessão (`CHAVE_DA_MONTAGEM`): a cifra abre no próprio app e o "voltar" a
  * encontra como estava.
+ *
+ * A missa sai da lista dos próximos dias (o motor litúrgico, `proximasMissas`) ou da janela. Um repertório salvo
+ * volta à montagem pela página dele (o pedido na sessão, `pegarAbertura`) ou pela faixa "Começar por ele", na
+ * montagem ainda vazia de uma missa que já tem salvo.
  */
 export default function Home() {
   const supabase = createSupabaseBrowser();
-  const { daParoquia } = useMomentosDaParoquia();
+  const { daParoquia, recarregar: recarregarMomentos } = useMomentosDaParoquia();
   const confirmar = useConfirmar();
   // Computador: a montagem em duas colunas (os momentos à esquerda, os cantos do momento à direita).
   const telaGrande = useMidia(TELA.lg);
@@ -130,6 +165,14 @@ export default function Home() {
   const [tomPorMusica, setTomPorMusica] = useState<Record<string, string>>({});
   // As observações já lidas nesta montagem (a confirmação ao escolher aparece uma vez por música).
   const [lidas, setLidas] = useState<Set<string>>(new Set());
+  // O salvo de onde a montagem veio e os desmarcados fora das sugestões (continuam à mostra).
+  const [salvo, setSalvo] = useState<SalvoAberto | null>(null);
+  const [desmarcadas, setDesmarcadas] = useState<Record<string, string[]>>({});
+  // Os repertórios salvos (com algum canto), para a faixa "Começar por ele" e as etiquetas "Salvo".
+  const [salvos, setSalvos] = useState<ResumoDoSalvo[]>([]);
+  const [abrindoSalvo, setAbrindoSalvo] = useState<string | null>(null);
+  // Um aviso que não tira a montagem da tela (o salvo que não abriu).
+  const [recado, setRecado] = useState<Mensagem | null>(null);
   const [etapa, setEtapa] = useState<"montar" | "revisar">("montar");
   const rolagemDaMontagem = useRef<number | null>(null);
   const rolarAteOAberto = useRef(false);
@@ -140,13 +183,114 @@ export default function Home() {
 
   useSemAbas(etapa === "revisar");
 
-  /* carrega missas e músicas; depois, traz de volta a montagem guardada */
+  /* ---------- o repertório salvo de volta à montagem ---------- */
+  const buscarSalvo = (id: string) =>
+    Promise.all([
+      supabase.from("repertorios").select(COLUNAS_DO_SALVO).eq("id", id).maybeSingle(),
+      recarregarMomentos(),
+    ]);
+
+  /* A montagem passa a ser a do salvo, na `missa` (a dele ou outra): os momentos fechados (a lista mostra o que
+     cada um tem), o formato e os tons salvos. */
+  function carregarSalvo(
+    rep: RepertorioSalvo,
+    missa: Missa,
+    tempo: string | null,
+    porId: Map<string, Musica>,
+    momentosDaParoquia: MomentoDaParoquia[]
+  ) {
+    const m = montagemDoSalvo(rep, missa, (id) => porId.get(id), momentosDaParoquia);
+    setMissaId(missa.id);
+    setTempoSelecionado(tempo ?? "");
+    setTipoMissa(m.tipo);
+    setItens(m.itens);
+    setItemAberto(null);
+    setComTempo(new Set());
+    setTipoExportacao(m.formato);
+    setTipoPorMusica(m.tipoPorMusica);
+    setTomPorMusica(m.tomPorMusica);
+    setLidas(new Set());
+    setDesmarcadas({});
+    setSalvo({ id: rep.id, nome: rep.nome });
+    rolagem.current = 0;
+    rolagemARestaurar.current = 0;
+    window.scrollTo(0, 0);
+  }
+
+  /* "Editar" e "Usar em outra missa" (a página do repertório). O mesmo salvo já aberto fica como está,
+     com o que já mudou; a montagem com cantos de outro pede confirmação antes de sair. */
+  async function abrirSalvo(
+    pedido: PedidoDeAbertura,
+    atual: MontagemGuardada | null,
+    listaDeMissas: Missa[],
+    porId: Map<string, Musica>
+  ) {
+    const [{ data, error }, momentosDaParoquia] = await buscarSalvo(pedido.id);
+    if (error || !data) {
+      setRecado({
+        tipo: "erro",
+        texto: error
+          ? `Erro ao abrir o repertório: ${error.message}`
+          : "Repertório não encontrado: pode ter sido excluído.",
+      });
+      return;
+    }
+    const rep = data as unknown as RepertorioSalvo;
+    const missa = listaDeMissas.find((m) => m.id === (pedido.missaId ?? rep.missa_id));
+    if (!missa) {
+      setRecado({ tipo: "erro", texto: "A missa deste repertório não foi encontrada." });
+      return;
+    }
+    const outraMissa = missa.id !== rep.missa_id;
+    if (!outraMissa && atual?.salvo?.id === rep.id && atual.missaId === missa.id) return;
+    const cantos = atual?.itens.reduce((n, i) => n + i.musicas.length, 0) ?? 0;
+    if (atual && cantos > 0) {
+      const daAtual = listaDeMissas.find((m) => m.id === atual.missaId)?.nome ?? "outra missa";
+      const forte = "font-semibold text-foreground";
+      // Sem artigo antes dos nomes ("do"/"da" muda com a missa): entre parênteses e "na missa".
+      const ok = await confirmar({
+        titulo: "Descartar a montagem atual?",
+        texto: (
+          <>
+            A montagem atual (<strong className={forte}>{daAtual}</strong>, {cantos}{" "}
+            {cantos === 1 ? "canto" : "cantos"}) será substituída pelo repertório{" "}
+            <strong className={forte}>{rep.nome}</strong>
+            {outraMissa && (
+              <>
+                , na missa <strong className={forte}>{missa.nome}</strong>
+              </>
+            )}
+            .
+          </>
+        ),
+        acao: "Descartar",
+        perigo: true,
+      });
+      if (!ok) return;
+    }
+    carregarSalvo(rep, missa, pedido.tempo ?? null, porId, momentosDaParoquia);
+  }
+
+  /* os repertórios salvos de novo (depois de salvar em "Revisar e gerar") */
+  async function atualizarSalvos() {
+    const { data, error } = await supabase.from("repertorios").select(COLUNAS_DO_RESUMO).order("updated_at", {
+      ascending: false,
+    });
+    if (!error) setSalvos(resumosDosSalvos(data));
+  }
+
+  /* carrega missas e músicas; depois, traz de volta a montagem guardada e abre o salvo pedido */
   useEffect(() => {
+    // Pego já, antes de esperar: o efeito roda duas vezes no modo estrito, e o salvo abre uma vez só.
+    const abertura = pegarAbertura();
     Promise.all([
       supabase.from("missas").select(COLUNAS_MISSA).order("ordem", { ascending: true }),
       supabase.from("musicas").select(COLUNAS_MUSICA).order("titulo", { ascending: true }),
-    ]).then(([rMissas, rMusicas]) => {
+      supabase.from("repertorios").select(COLUNAS_DO_RESUMO).order("updated_at", { ascending: false }),
+    ]).then(async ([rMissas, rMusicas, rSalvos]) => {
       setCarregando(false);
+      // Sem os salvos, só não aparecem a faixa e as etiquetas.
+      if (!rSalvos.error) setSalvos(resumosDosSalvos(rSalvos.data));
       if (rMissas.error) {
         setMensagem({ tipo: "erro", texto: `Erro ao carregar missas: ${rMissas.error.message}` });
         return;
@@ -156,23 +300,29 @@ export default function Home() {
         return;
       }
       const listaDeMissas = (rMissas.data ?? []) as Missa[];
+      const musicas = (rMusicas.data ?? []) as Musica[];
       setMissas(listaDeMissas);
-      setTodasMusicas((rMusicas.data ?? []) as Musica[]);
+      setTodasMusicas(musicas);
       const g = lerMontagem();
-      if (g && listaDeMissas.some((m) => m.id === g.missaId)) {
-        continuarNumeracao(g.itens);
-        setMissaId(g.missaId);
-        setTempoSelecionado(g.tempo ?? "");
-        setTipoMissa(g.tipo);
-        setItens(g.itens);
-        setItemAberto(g.aberto === "auto" ? undefined : g.aberto);
-        setComTempo(new Set(g.comTempo ?? []));
-        setTipoExportacao(g.formato ?? "cifra");
-        setTipoPorMusica(g.tipoPorMusica ?? {});
-        setTomPorMusica(g.tomPorMusica ?? {});
-        setLidas(new Set(g.lidas ?? []));
-        rolagemARestaurar.current = g.rolagem ?? 0;
+      const guardada = g && listaDeMissas.some((m) => m.id === g.missaId) ? g : null;
+      if (guardada) {
+        continuarNumeracao(guardada.itens);
+        setMissaId(guardada.missaId);
+        setTempoSelecionado(guardada.tempo ?? "");
+        setTipoMissa(guardada.tipo);
+        setItens(guardada.itens);
+        setItemAberto(guardada.aberto === "auto" ? undefined : guardada.aberto);
+        setComTempo(new Set(guardada.comTempo ?? []));
+        setTipoExportacao(guardada.formato ?? "cifra");
+        setTipoPorMusica(guardada.tipoPorMusica ?? {});
+        setTomPorMusica(guardada.tomPorMusica ?? {});
+        setLidas(new Set(guardada.lidas ?? []));
+        // Só o id e o nome: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
+        setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
+        setDesmarcadas(guardada.desmarcadas ?? {});
+        rolagemARestaurar.current = guardada.rolagem ?? 0;
       }
+      if (abertura) await abrirSalvo(abertura, guardada, listaDeMissas, new Map(musicas.map((m) => [m.id, m])));
       setRestaurada(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,6 +347,8 @@ export default function Home() {
       tomPorMusica,
       rolagem: rolagem.current,
       lidas: [...lidas],
+      salvo,
+      desmarcadas,
     });
   }, [
     missaId,
@@ -209,6 +361,8 @@ export default function Home() {
     tipoPorMusica,
     tomPorMusica,
     lidas,
+    salvo,
+    desmarcadas,
   ]);
 
   useEffect(() => {
@@ -245,7 +399,8 @@ export default function Home() {
   }, [restaurada]);
 
   /* ---------- a missa e o tipo ---------- */
-  /* Na janela das missas, o tempo (a ficha) vem junto: Santo André no Advento traz as do Advento. */
+  /* Na janela das missas, o tempo (a ficha) vem junto: Santo André no Advento traz as do Advento. Na lista dos
+     próximos dias, o tempo em que a missa cai; a data, não: o repertório é da missa, não de um dia. */
   function escolherMissa(id: string, tempo: string | null) {
     setTempoSelecionado(tempo ?? "");
     if (id === missaId) return;
@@ -255,6 +410,8 @@ export default function Home() {
     setComTempo(new Set());
     // Outra missa, outra leitura: a observação ("até o dia 16") pode valer aqui e não lá.
     setLidas(new Set());
+    setSalvo(null);
+    setDesmarcadas({});
     setMissaId(id);
     const missa = missas.find((m) => m.id === id);
     if (!missa) {
@@ -286,6 +443,8 @@ export default function Home() {
     setTipoPorMusica({});
     setTomPorMusica({});
     setLidas(new Set());
+    setSalvo(null);
+    setDesmarcadas({});
     rolagem.current = 0;
     window.scrollTo(0, 0);
   }
@@ -340,21 +499,58 @@ export default function Home() {
 
   const musicaPorId = useMemo(() => new Map(todasMusicas.map((m) => [m.id, m])), [todasMusicas]);
 
+  /* A faixa "Começar por ele": a montagem ainda vazia passa a ser a do salvo, na mesma missa e tempo. */
+  async function comecarPeloSalvo(id: string) {
+    if (!missaSelecionada) return;
+    setAbrindoSalvo(id);
+    const [{ data, error }, momentosDaParoquia] = await buscarSalvo(id);
+    setAbrindoSalvo(null);
+    if (error || !data) {
+      setRecado({
+        tipo: "erro",
+        texto: error ? `Erro ao abrir o repertório: ${error.message}` : "Repertório não encontrado: pode ter sido excluído.",
+      });
+      return;
+    }
+    carregarSalvo(
+      data as unknown as RepertorioSalvo,
+      missaSelecionada,
+      tempoSelecionado || null,
+      musicaPorId,
+      momentosDaParoquia
+    );
+  }
+
   /* missas que aparecem aqui (os Comuns, sem tempo, ficam só no cadastro de músicas) */
   const missasDaTela = useMemo(() => missas.filter((m) => m.tempos.length > 0), [missas]);
 
   const aberto = itemAberto === undefined ? (itens[0]?.id ?? null) : itemAberto;
+
+  /* missas dos próximos dias (a lista de "Qual é a missa?") e as que já têm repertório salvo */
+  const proximas = useMemo(() => proximasMissas(new Date(), missas), [missas]);
+  const comSalvo = (id: string) => salvos.some((s) => s.missa_id === id);
+  const salvosDaMissa = salvos.filter((s) => s.missa_id === missaId);
 
   /* ---------- momentos ---------- */
   const avisos = missaSelecionada
     ? avisosDoRepertorio(itens, missaSelecionada, contexto?.tempo ?? null, (id) => musicaPorId.get(id)?.titulo)
     : [];
 
+  /* as músicas que servem no momento (no de outro nome, todas as que servem na missa) */
+  const sugeridasNo = (item: ItemDoRepertorio) =>
+    item.momento ? (sugeridas.porMomento.get(item.momento) ?? []) : sugeridas.todas;
+
   /* o que a tela mostra de cada momento: no momento de outro nome, todas as músicas que servem na missa;
      numa solenidade, festa ou memória, as do tempo ficam de fora dos momentos próprios (menos as já
-     escolhidas), até quem monta pedir para vê-las */
+     escolhidas), até quem monta pedir para vê-las. As escolhidas que não servem (do salvo, ou depois de trocar o
+     tempo) e as desmarcadas delas ficam no alto, com a etiqueta. */
   function dadosDe(item: ItemDoRepertorio, posicao: number): DadosDoMomento {
-    const doMomento = item.momento ? (sugeridas.porMomento.get(item.momento) ?? []) : sugeridas.todas;
+    const doMomento = sugeridasNo(item);
+    const servem = new Set(doMomento.map((m) => m.id));
+    const fora = [...new Set([...item.musicas, ...(desmarcadas[item.id] ?? [])])]
+      .filter((id) => !servem.has(id))
+      .map((id) => musicaPorId.get(id))
+      .filter((m): m is Musica => Boolean(m));
     let cantos = doMomento;
     let doTempo = 0;
     if (tempoForaDasSugestoes(item.momento, contexto)) {
@@ -369,6 +565,7 @@ export default function Home() {
       item,
       posicao,
       cantos,
+      fora,
       doTempo,
       mostrandoTempo: comTempo.has(item.id),
       escolhidas: item.musicas.map((id) => musicaPorId.get(id)).filter((m): m is Musica => Boolean(m)),
@@ -390,6 +587,11 @@ export default function Home() {
     const item = itens[idx];
     if (!item) return;
     const tinha = item.musicas.includes(musicaId);
+    // A que não serve no momento continua à mostra depois de desmarcada (dá para voltar atrás).
+    if (tinha && !sugeridasNo(item).some((m) => m.id === musicaId))
+      setDesmarcadas((atual) =>
+        atual[itemId]?.includes(musicaId) ? atual : { ...atual, [itemId]: [...(atual[itemId] ?? []), musicaId] }
+      );
     // Decide pelo estado atual (não pelo da tela): dois toques seguidos não põem a música duas vezes.
     setItens((atuais) =>
       atuais.map((i) =>
@@ -532,6 +734,12 @@ export default function Home() {
         <Revisar
           missa={missaSelecionada}
           tipoMissa={tipoMissa}
+          salvoId={salvo?.id ?? null}
+          aoSalvar={(id, nome) => {
+            // Salvou como outro: é ele que vem marcado na próxima vez (e o cartão diz o nome novo).
+            setSalvo((atual) => (atual ? { ...atual, id, nome } : atual));
+            void atualizarSalvos();
+          }}
           escolhidas={escolhidas}
           formato={tipoExportacao}
           aoMudarFormato={(f) => {
@@ -557,15 +765,27 @@ export default function Home() {
 
   const tempoDasMusicas = contexto?.tempo ?? null;
   const cartao = missaSelecionada && (
-    <CartaoDaCelebracao
-      missa={missaSelecionada}
-      tempo={tempoDasMusicas}
-      tipo={tipoMissa}
-      semTempo={Boolean(contexto && !contexto.tempo)}
-      aoTrocarTipo={trocarTipo}
-      aoTrocarMissa={() => setEscolhendoMissa(true)}
-      aoComecarDeNovo={comecarDeNovo}
-    />
+    <>
+      <CartaoDaCelebracao
+        missa={missaSelecionada}
+        tempo={tempoDasMusicas}
+        salvo={salvo?.nome ?? null}
+        tipo={tipoMissa}
+        semTempo={Boolean(contexto && !contexto.tempo)}
+        aoTrocarTipo={trocarTipo}
+        aoTrocarMissa={() => setEscolhendoMissa(true)}
+        aoComecarDeNovo={comecarDeNovo}
+      />
+      {/* A montagem ainda vazia de uma missa com repertório salvo: começar por ele. */}
+      {!salvo && escolhidas.length === 0 && salvosDaMissa.length > 0 && (
+        <ComecarPeloSalvo
+          key={missaId}
+          salvos={salvosDaMissa}
+          abrindo={abrindoSalvo}
+          aoComecar={(id) => void comecarPeloSalvo(id)}
+        />
+      )}
+    </>
   );
   const incluir = (
     <IncluirMomento key={missaId} itens={itens} daParoquia={daParoquia} aoIncluir={incluirMomento} />
@@ -588,6 +808,8 @@ export default function Home() {
 
       <InstalarApp />
 
+      <Aviso mensagem={recado} aoFechar={() => setRecado(null)} className="mb-3" />
+
       {carregando ? (
         <p className="mt-10 flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -597,7 +819,12 @@ export default function Home() {
         <Aviso mensagem={mensagem} />
       ) : !missaSelecionada ? (
         <div className="lg:mx-auto lg:max-w-lg">
-          <EscolhaAMissa aoEscolher={() => setEscolhendoMissa(true)} />
+          <EscolhaAMissa
+            proximas={proximas}
+            comSalvo={comSalvo}
+            aoEscolherProxima={(p) => escolherMissa(p.missa.id, p.tempo)}
+            aoEscolher={() => setEscolhendoMissa(true)}
+          />
         </div>
       ) : telaGrande ? (
         <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-8">

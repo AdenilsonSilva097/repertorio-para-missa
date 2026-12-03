@@ -17,6 +17,11 @@ export type DadosDoMomento = {
   posicao: number;
   /** Os cantos que servem nele, do mais próprio ao mais geral. */
   cantos: Sugerida[];
+  /**
+   * Os escolhidos que não servem nele (de um repertório salvo, ou depois de trocar o tempo), e os que foram
+   * desmarcados depois: ficam no alto, com a etiqueta, até a montagem acabar (dá para voltar atrás).
+   */
+  fora: Musica[];
   /** Solenidade, festa ou memória: quantos do tempo ficaram de fora (ou estão à mostra, se pediu). */
   doTempo: number;
   mostrandoTempo: boolean;
@@ -138,7 +143,7 @@ export function CantosDoMomento({
   tempo: string | null;
   acoes: AcoesDoMomento;
 }) {
-  const { item, cantos, doTempo, mostrandoTempo, outros, posicao } = dados;
+  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao } = dados;
   const [arrumando, setArrumando] = useState(false);
 
   return (
@@ -157,7 +162,18 @@ export function CantosDoMomento({
           </button>
         </p>
       )}
-      {cantos.length === 0 && (
+      {fora.map((m) => (
+        <LinhaDoCanto
+          key={m.id}
+          musica={m}
+          escolhida={item.musicas.includes(m.id)}
+          tom={acoes.tomDe(m)}
+          fora
+          aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
+          aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+        />
+      ))}
+      {cantos.length === 0 && fora.length === 0 && (
         <p className="rounded-xl border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
           Nenhuma música cadastrada para este momento.
         </p>

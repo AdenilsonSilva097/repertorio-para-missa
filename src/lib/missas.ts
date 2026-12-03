@@ -8,9 +8,10 @@
  * para marcar músicas no cadastro).
  */
 import { celebracaoDoCatalogo, comunsDa, nomeCurto, pedeCantosProprios } from "./catalogo";
-import { indicacaoDaFonte, lerFontes } from "./fontes";
+import { lerFontes, type Fonte } from "./fontes";
+import { ampliacoes, lerIndicacoes, type Indicacao } from "./indicacoes";
 import { TEMPOS_DAS_MISSAS } from "./constants";
-import type { CorLiturgica } from "./liturgia";
+import type { Comum, CorLiturgica } from "./liturgia";
 
 /** Uma linha da tabela `missas` (a celebração). */
 export type MissaDoCadastro = {
@@ -192,6 +193,12 @@ export type Contexto = {
   chave: string | null;
   /** Comuns que a celebração usa, como chaves de missa: "comum:martires". */
   comuns: string[];
+  /**
+   * Memória de um Comum particular (mártires, pastores, doutores, virgens): nela vale sempre também o Comum
+   * dos Santos e Santas, "que trata da santidade em geral" (Missal, Próprio dos Santos, n. 3d). Nas
+   * solenidades e festas, não: a missa delas é própria (n. 2).
+   */
+  santosEmGeral: boolean;
   /** Valor de `musicas.tempo_liturgico` ("Tempo Comum"); null se não se sabe (sacramento sem tempo). */
   tempo: string | null;
   /** Semana do tempo, pelo número do domingo (0 na Quarta-feira de Cinzas); null nas demais missas. */
@@ -219,18 +226,26 @@ function semanaDaChave(chave: string | null): number | null {
   return n ? Number(n) : null;
 }
 
+/** Os Comuns de uma santidade particular; nas memórias deles, o dos Santos e Santas vale também. */
+export const COMUNS_PARTICULARES: Comum[] = ["martires", "pastores", "doutores", "virgens"];
+
 /**
  * O tempo é o escolhido na tela (Santo André no Advento traz as músicas do Advento; no Tempo Comum, as
  * do Tempo Comum); sem tempo escolhido, o tempo principal da missa. Mas numa solenidade, festa ou memória,
  * as do tempo saem dos momentos próprios (`tempoForaDasSugestoes`).
  */
 export function contextoDaMissa(missa: MissaDoCadastro, tempo: string | null): Contexto {
-  const comuns = missa.chave ? comunsDa(missa.chave).map((c) => `comum:${c}`) : [];
+  const doCatalogo = missa.chave ? comunsDa(missa.chave) : [];
+  const grau = missa.chave ? celebracaoDoCatalogo(missa.chave)?.grau : null;
   const doTempo = tempo || missa.tempo;
   return {
     missaId: missa.id,
     chave: missa.chave,
-    comuns,
+    comuns: doCatalogo.map((c) => `comum:${c}`),
+    santosEmGeral:
+      (grau === "memoria" || grau === "memoria_facultativa") &&
+      !doCatalogo.includes("santos") &&
+      doCatalogo.some((c) => COMUNS_PARTICULARES.includes(c)),
     tempo: doTempo,
     semana: semanaDaChave(missa.chave),
     cantosProprios: Boolean(
@@ -250,46 +265,89 @@ export const tempoForaDasSugestoes = (momento: string | null, ctx: Contexto | nu
   Boolean(ctx?.cantosProprios && momento !== null && MOMENTOS_PROPRIOS.includes(momento));
 
 export type MusicaParaSugerir = {
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  missa_id: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
+  /** `musicas.indicacoes` (migração 013). */
+  indicacoes: unknown;
   fontes: unknown;
 };
 
-/** Por que a música serve: 1 própria, 2 do Comum, 3 do tempo nesta semana, 4 do tempo, 5 todas. */
+/**
+ * Por que a música serve: 1 própria, 2 do Comum, 3 do Comum dos Santos e Santas numa memória de outro Comum
+ * (`santosEmGeral`), 4 do tempo nesta semana, 5 do tempo, 6 todas.
+ */
 export type Encaixe = { nivel: number; motivo: string | null };
 
+/** Como a música serve na missa: o encaixe de cada momento e o melhor deles (o momento de outro nome). */
+export type EncaixeNaMissa = { porMomento: Map<string, Encaixe>; melhor: Encaixe };
+
+const PROPRIA: Encaixe = { nivel: 1, motivo: "Própria" };
+
 /**
- * A música serve nesta missa? Null quando não serve (uma música só de Cristo Rei num domingo comum).
- * Uma música de missa específica vale também nas celebrações da sua fonte (o Comum dos Santos do
- * Gradual Simples serve nos Comuns dos Pastores, dos Doutores e dos Santos).
+ * Uma indicação serve nesta missa? "Missas": própria quando cita a missa (ou a celebração dela, pela fonte
+ * que amplia uma ficha), do Comum quando uma ficha é um Comum que a celebração usa. A etiqueta do Comum é a
+ * ficha da música ("Comum dos Santos e Santas"), também quando a fonte a leva a outro Comum: a música é do
+ * Comum dos Santos e só serve também ao dos Pastores.
  */
-export function encaixe(
+function encaixeDaIndicacao(
+  ind: Indicacao,
+  ctx: Contexto,
+  fontes: Fonte[],
+  chaveDaMissa: (id: string) => string | null,
+): Encaixe | null {
+  if (ind.momentos.length === 0) return null;
+  if (ind.abrangencia === "todas") return { nivel: 6, motivo: null };
+  if (ind.abrangencia === "tempo_liturgico") {
+    if (!ctx.tempo || ind.tempo_liturgico !== ctx.tempo) return null;
+    const indicada =
+      ctx.semana != null &&
+      ind.semana_de != null &&
+      ind.semana_ate != null &&
+      ctx.semana >= ind.semana_de &&
+      ctx.semana <= ind.semana_ate;
+    return indicada ? { nivel: 4, motivo: "Indicada nesta semana" } : { nivel: 5, motivo: null };
+  }
+
+  if (ind.missas.includes(ctx.missaId)) return PROPRIA;
+  const chaves = ind.missas.map(chaveDaMissa);
+  const amplia = ampliacoes(ind, fontes, chaveDaMissa);
+  if (ctx.chave && (chaves.includes(ctx.chave) || amplia.some((a) => a.extras.includes(ctx.chave!))))
+    return PROPRIA;
+  const comum = chaves.find((c) => c !== null && ctx.comuns.includes(c));
+  if (comum) return { nivel: 2, motivo: nomeCurto(comum) };
+  const pelaFonte = amplia.find((a) => a.extras.some((c) => ctx.comuns.includes(c)));
+  if (pelaFonte) return { nivel: 2, motivo: nomeCurto(chaveDaMissa(pelaFonte.ficha) ?? "") };
+  // Só a ficha do Comum dos Santos e Santas (não o que a fonte amplia: a do Comum das Virgens, que o
+  // Gradual Simples leva ao dos Santos, não chega por aí à memória de um pastor).
+  if (ctx.santosEmGeral && chaves.includes("comum:santos"))
+    return { nivel: 3, motivo: nomeCurto("comum:santos") };
+  return null;
+}
+
+/**
+ * A música serve nesta missa? Null quando não serve (uma música só de Cristo Rei num domingo comum). Cada
+ * indicação vale nos seus momentos, e cada momento fica com o melhor encaixe. A missa citada pelo nome vence
+ * o Comum: se uma indicação cita esta missa, as que chegam a ela só pelo Comum ficam de fora (São João
+ * Batista usa o Comum dos Santos, mas lá "O justo crescerá" é só Ofertório). "Todas" e "Um tempo" somam.
+ */
+export function encaixeNaMissa(
   m: MusicaParaSugerir,
   ctx: Contexto,
   chaveDaMissa: (id: string) => string | null,
-): Encaixe | null {
-  if (m.abrangencia === "todas") return { nivel: 5, motivo: null };
-  if (m.abrangencia === "tempo_liturgico") {
-    if (!ctx.tempo || m.tempo_liturgico !== ctx.tempo) return null;
-    const indicada =
-      ctx.semana != null &&
-      m.semana_de != null &&
-      m.semana_ate != null &&
-      ctx.semana >= m.semana_de &&
-      ctx.semana <= m.semana_ate;
-    return indicada ? { nivel: 3, motivo: "Indicada nesta semana" } : { nivel: 4, motivo: null };
+): EncaixeNaMissa | null {
+  const fontes = lerFontes(m.fontes);
+  const encaixes = lerIndicacoes(m.indicacoes).map((ind) => ({
+    ind,
+    e: encaixeDaIndicacao(ind, ctx, fontes, chaveDaMissa),
+  }));
+  const citada = encaixes.some(({ e }) => e?.nivel === 1);
+  const porMomento = new Map<string, Encaixe>();
+  let melhor: Encaixe | null = null;
+  for (const { ind, e } of encaixes) {
+    if (!e || (citada && (e.nivel === 2 || e.nivel === 3))) continue;
+    for (const momento of ind.momentos) {
+      const atual = porMomento.get(momento);
+      if (!atual || e.nivel < atual.nivel) porMomento.set(momento, e);
+    }
+    if (!melhor || e.nivel < melhor.nivel) melhor = e;
   }
-
-  if (m.missa_id === ctx.missaId) return { nivel: 1, motivo: "Própria" };
-  const chaves = [
-    m.missa_id ? chaveDaMissa(m.missa_id) : null,
-    ...lerFontes(m.fontes).flatMap((f) => indicacaoDaFonte(f).celebracoes ?? []),
-  ].filter((c): c is string => Boolean(c));
-  if (ctx.chave && chaves.includes(ctx.chave)) return { nivel: 1, motivo: "Própria" };
-  const comum = chaves.find((c) => ctx.comuns.includes(c));
-  if (comum) return { nivel: 2, motivo: nomeCurto(comum) };
-  return null;
+  return melhor ? { porMomento, melhor } : null;
 }

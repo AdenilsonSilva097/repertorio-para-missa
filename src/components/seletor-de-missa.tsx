@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import {
@@ -138,6 +139,40 @@ export function JanelaDeMissas({
   );
 }
 
+/**
+ * A janela para escolher várias missas de uma vez (as de uma indicação, no cadastro da música): todas as
+ * missas, com a caixa de marcar. Marcar e desmarcar valem na hora, na ordem em que foram marcadas; "Pronto"
+ * só fecha. `aoFechar` deve ser estável.
+ */
+export function JanelaDeVariasMissas({
+  missas,
+  escolhidas,
+  aoMudar,
+  aoFechar,
+}: {
+  missas: MissaDoCadastro[];
+  escolhidas: string[];
+  aoMudar: (escolhidas: string[]) => void;
+  aoFechar: () => void;
+}) {
+  return createPortal(
+    <JanelaDeBusca
+      missas={missas}
+      tempo={null}
+      valorDe={(m) => m.id}
+      valor=""
+      escolhidas={escolhidas}
+      varias
+      titulo="Escolher as missas"
+      aoEscolher={(id) =>
+        aoMudar(escolhidas.includes(id) ? escolhidas.filter((x) => x !== id) : [...escolhidas, id])
+      }
+      aoFechar={aoFechar}
+    />,
+    document.body,
+  );
+}
+
 /** Marca, no `history.state`, a entrada que a janela aberta pôs na história. */
 const NA_HISTORIA = "seletorDeMissaAberto";
 
@@ -158,6 +193,8 @@ function JanelaDeBusca({
   tempo,
   valorDe,
   valor,
+  escolhidas = [],
+  varias = false,
   titulo,
   comFichas = false,
   aoEscolher,
@@ -167,6 +204,10 @@ function JanelaDeBusca({
   tempo: string | null;
   valorDe: (m: MissaDoCadastro) => string;
   valor: string;
+  /** Outras já escolhidas (várias missas numa lista), marcadas como `valor`. */
+  escolhidas?: string[];
+  /** Marca várias: escolher marca ou desmarca e não fecha; "Pronto" fecha. */
+  varias?: boolean;
   titulo: string;
   /** As fichas dos tempos no alto e o ponto da cor litúrgica em cada missa. */
   comFichas?: boolean;
@@ -242,7 +283,7 @@ function JanelaDeBusca({
   }
 
   function escolher(m: MissaDoCadastro) {
-    sair();
+    if (!varias) sair();
     aoEscolher(valorDe(m), tempoAtual);
   }
 
@@ -260,7 +301,13 @@ function JanelaDeBusca({
       e.preventDefault();
       // Enter escolhe a marcada pelas setas ou, com algo digitado, a primeira encontrada.
       const opcao = ativo >= 0 ? opcoes[ativo] : termos.length > 0 ? opcoes[0] : undefined;
-      if (opcao) escolher(opcao);
+      if (!opcao) return;
+      escolher(opcao);
+      // Marcando várias: a busca se limpa para a próxima ("digite, Enter, digite, Enter").
+      if (varias) {
+        setBusca("");
+        setAtivo(-1);
+      }
     }
   }
 
@@ -369,6 +416,7 @@ function JanelaDeBusca({
           id={`${base}-lista`}
           role="listbox"
           aria-label={titulo}
+          aria-multiselectable={varias || undefined}
           onTouchMove={fecharTeclado}
           // Sem padding em cima: o nome do grupo gruda na borda (com padding, a lista aparecia por cima dele).
           className="flex-1 overflow-y-auto overscroll-contain px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
@@ -394,7 +442,7 @@ function JanelaDeBusca({
               )}
               {g.missas.map((m) => {
                 const i = ++n;
-                const escolhida = valorDe(m) === valor;
+                const escolhida = valorDe(m) === valor || escolhidas.includes(valorDe(m));
                 const cor = comFichas ? corDaMissa(m, tempoAtual) : null;
                 return (
                   <div
@@ -407,10 +455,25 @@ function JanelaDeBusca({
                     className={cn(
                       "flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-3 text-sm sm:py-2",
                       i === ativo && "bg-accent text-accent-foreground",
-                      escolhida && "bg-secondary font-medium text-secondary-foreground",
+                      escolhida && (varias ? "font-medium" : "bg-secondary font-medium text-secondary-foreground"),
                     )}
                   >
-                    {comFichas ? (
+                    {varias ? (
+                      <>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+                            escolhida
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-muted-foreground/50",
+                          )}
+                        >
+                          {escolhida && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                        </span>
+                        <span>{rotuloNoSeletor(m)}</span>
+                      </>
+                    ) : comFichas ? (
                       <>
                         <span
                           aria-hidden
@@ -432,6 +495,16 @@ function JanelaDeBusca({
             </div>
           ))}
         </div>
+
+        {varias && (
+          <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button type="button" size="lg" className="w-full" onClick={sair}>
+              Pronto
+              {escolhidas.length > 0 &&
+                ` · ${escolhidas.length} ${escolhidas.length === 1 ? "missa" : "missas"}`}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

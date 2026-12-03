@@ -28,7 +28,7 @@ import {
   COLUNAS_MISSA,
   contextoDaMissa,
   corDaMissa,
-  encaixe,
+  encaixeNaMissa,
   tempoForaDasSugestoes,
   type MissaDoCadastro,
 } from "@/lib/missas";
@@ -108,7 +108,7 @@ export default function Home() {
   // Computador: a montagem em duas colunas (os momentos à esquerda, os cantos do momento à direita).
   const telaGrande = useMidia(TELA.lg);
   const [missas, setMissas] = useState<Missa[]>([]);
-  // Todas as músicas, carregadas uma vez; as da missa são escolhidas aqui (`encaixe`).
+  // Todas as músicas, carregadas uma vez; as da missa são escolhidas aqui (`encaixeNaMissa`).
   const [todasMusicas, setTodasMusicas] = useState<Musica[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
@@ -295,17 +295,27 @@ export default function Home() {
   }, [missas]);
   const cor = missaSelecionada ? corDaMissa(missaSelecionada, tempoSelecionado || null) : null;
 
-  /* músicas que servem na missa, da mais própria à mais geral */
-  const sugeridas = useMemo<Sugerida[]>(() => {
-    if (!contexto) return [];
-    const lista: Sugerida[] = [];
+  /* músicas que servem na missa, em cada momento, da mais própria à mais geral; `todas` (o momento de outro
+     nome) com o melhor encaixe de cada uma */
+  const sugeridas = useMemo(() => {
+    const porMomento = new Map<string, Sugerida[]>();
+    const todas: Sugerida[] = [];
+    if (!contexto) return { porMomento, todas };
     for (const m of todasMusicas) {
-      const e = encaixe(m, contexto, chaveDaMissa);
-      if (e) lista.push({ ...m, encaixe: e });
+      const e = encaixeNaMissa(m, contexto, chaveDaMissa);
+      if (!e) continue;
+      todas.push({ ...m, encaixe: e.melhor });
+      for (const [momento, encaixe] of e.porMomento) {
+        const lista = porMomento.get(momento);
+        if (lista) lista.push({ ...m, encaixe });
+        else porMomento.set(momento, [{ ...m, encaixe }]);
+      }
     }
-    return lista.sort(
-      (a, b) => a.encaixe.nivel - b.encaixe.nivel || a.titulo.localeCompare(b.titulo, "pt-BR")
-    );
+    const ordem = (a: Sugerida, b: Sugerida) =>
+      a.encaixe.nivel - b.encaixe.nivel || a.titulo.localeCompare(b.titulo, "pt-BR");
+    todas.sort(ordem);
+    for (const lista of porMomento.values()) lista.sort(ordem);
+    return { porMomento, todas };
   }, [todasMusicas, contexto, chaveDaMissa]);
 
   const musicaPorId = useMemo(() => new Map(todasMusicas.map((m) => [m.id, m])), [todasMusicas]);
@@ -324,11 +334,14 @@ export default function Home() {
      numa solenidade, festa ou memória, as do tempo ficam de fora dos momentos próprios (menos as já
      escolhidas), até quem monta pedir para vê-las */
   function dadosDe(item: ItemDoRepertorio, posicao: number): DadosDoMomento {
-    const doMomento = item.momento ? sugeridas.filter((m) => m.momentos.includes(item.momento!)) : sugeridas;
+    const doMomento = item.momento ? (sugeridas.porMomento.get(item.momento) ?? []) : sugeridas.todas;
     let cantos = doMomento;
     let doTempo = 0;
     if (tempoForaDasSugestoes(item.momento, contexto)) {
-      const ocultavel = (m: Sugerida) => m.abrangencia === "tempo_liturgico" && !item.musicas.includes(m.id);
+      // As que vêm só pelo tempo neste momento (nível 4 ou 5); uma música própria na Entrada pode ser do
+      // tempo no Ofertório.
+      const ocultavel = (m: Sugerida) =>
+        (m.encaixe.nivel === 4 || m.encaixe.nivel === 5) && !item.musicas.includes(m.id);
       doTempo = doMomento.filter(ocultavel).length;
       if (!comTempo.has(item.id)) cantos = doMomento.filter((m) => !ocultavel(m));
     }

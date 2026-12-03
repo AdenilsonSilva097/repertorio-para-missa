@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–012 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–014 (as 312 missas já vêm da 009). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -17,7 +17,11 @@
 --    os três, só YouTube, nada; tons maiores, menores, com ♯ e ♭, sem tom (tom provável);
 --    acordes com baixo e extensões; letra em MAIÚSCULAS; cifra longa (PDF reduz a letra);
 --    título repetido, título muito longo; PDF que não existe no Storage; cadastro do app
---    antigo (só a coluna `momento`, o trigger preenche `momentos`); todas as fontes.
+--    antigo (só a coluna `momento`, o trigger preenche `momentos`); todas as fontes (os álbuns da
+--    CNBB da lista e um digitado, 014);
+--    quando cantar em várias missas (013): momentos diferentes em missas diferentes, a citada que
+--    vence o Comum, a fonte que amplia a ficha (e a etiqueta da ficha), "Todas" com "Um tempo", a
+--    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte.
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio.
@@ -201,7 +205,7 @@ $c$[Dm]Senhor, que vieste salvar os [Gm]corações arrepen[A]didos,
  '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:12-08'),
  NULL, NULL, NULL,
  'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/imaculada-mae-de-deus.pdf', NULL, NULL, NULL,
- '[{"livro":"missal_romano","parte":"santo:12-08","nome_livro":null,"volume":null}]'),
+ '[{"livro":"albuns_cnbb","parte":null,"nome_livro":"Festas de Nossa Senhora","volume":null}]'),
 
 ('a0000000-0000-4000-8000-000000000010', 'Santo André, pescador de homens', 'Comunidade São José', 'Comunidade São José',
  '{Entrada,Final}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'santo:11-30'),
@@ -295,7 +299,7 @@ $c$[D]Ó luz do Se[G]nhor, vem brilhar,
 [G]viu a grande [A]luz che[D]gar.$c$,
  'D',
  '[{"livro":"gradual_simples","parte":"gs:natal","nome_livro":null,"volume":null},
-   {"livro":"missal_romano","parte":"tempo:natal","nome_livro":null,"volume":null},
+   {"livro":"albuns_cnbb","parte":"cnbb:vinde-adoremos","nome_livro":null,"volume":null},
    {"livro":"hinario_cnbb","parte":null,"nome_livro":null,"volume":"3"},
    {"livro":"outro","parte":null,"nome_livro":"Cantos Natalinos da Diocese","volume":null}]'),
 
@@ -347,7 +351,7 @@ $c${soc}
 
 [A]Junto ao poço de Ja[D]có
 [E]a mulher encontrou o Se[A]nhor.$c$,
- 'A', '[]'),
+ 'A', '[{"livro":"albuns_cnbb","parte":"cnbb:misericordia-quaresma-c","nome_livro":null,"volume":null}]'),
 
 ('a0000000-0000-4000-8000-000000000023', 'Hosana ao Filho de Davi', 'Texto litúrgico', 'Frei Bento Lima',
  '{Entrada}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:ramos'),
@@ -357,7 +361,7 @@ $c${soc}
 [D]Hosana ao Filho de Da[G]vi!
 [A]Bendito o que vem em nome do Se[D]nhor!
 {eoc}$c$,
- 'D', '[]'),
+ 'D', '[{"livro":"albuns_cnbb","parte":"cnbb:hosana-ao-filho-de-davi","nome_livro":null,"volume":null}]'),
 
 ('a0000000-0000-4000-8000-000000000024', 'Onde o amor e a caridade', 'Tradicional', 'Tradicional',
  '{p:b0000000-0000-4000-8000-000000000004,Ofertório}', 'data_especifica', NULL,
@@ -399,7 +403,7 @@ $c${soc}
  NULL, NULL, NULL,
  'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/sequencia-pascal.pdf',
  'http://127.0.0.1:55421/storage/v1/object/public/partituras/teste/sequencia-pascal.pdf',
- NULL, NULL, '[{"livro":"missal_romano","parte":"tempo:pascoa","nome_livro":null,"volume":null}]'),
+ NULL, NULL, '[{"livro":"gradual_romano","parte":"tempo:pascoa","nome_livro":null,"volume":null}]'),
 
 ('a0000000-0000-4000-8000-000000000029', 'Vinde, Espírito Santo (Sequência de Pentecostes)', 'Texto litúrgico', 'Ir. Clara Mendes',
  '{Sequência}', 'data_especifica', NULL, (SELECT id FROM missas WHERE chave = 'tempo:pentecostes'),
@@ -747,13 +751,13 @@ $c$[G]Senhora Apare[C]cida, mãe do povo bra[D]sileiro,
  NULL, NULL, NULL,
  'http://127.0.0.1:55421/storage/v1/object/public/cifras/teste/santa-cecilia.pdf', NULL, NULL, NULL, '[]'),
 
--- Antífona do Antifonário, indicada numa semana só.
+-- Antífona do Antifonário do Missal Romano (um dos álbuns da CNBB), indicada numa semana só.
 ('a0000000-0000-4000-8000-000000000069', 'Antífona de comunhão (1ª semana do Advento)', 'Texto litúrgico', NULL,
  '{Comunhão}', 'tempo_liturgico', 'Advento', NULL, 1, 1,
  NULL, NULL, NULL,
 $c$[D]O Senhor dará a sua bên[G]ção
 [A]e a nossa terra dará o seu [D]fruto.$c$,
- 'D', '[{"livro":"antifonario_missal","parte":null,"nome_livro":null,"volume":null}]'),
+ 'D', '[{"livro":"albuns_cnbb","parte":"cnbb:antifonario-missal","nome_livro":null,"volume":null}]'),
 
 -- Acordes com baixo, sétimas, nonas, meio-diminuto e diminuto (para a transposição e o desenho).
 ('a0000000-0000-4000-8000-000000000070', 'Caminho de luz (acordes difíceis)', 'Comunidade São José', 'Comunidade São José',
@@ -776,6 +780,64 @@ $c$[A]Graças te damos, Se[D]nhor,
 [E]por teu amor sem me[A]dida.$c$,
  'A', '[]');
 
+-- --------------------------------------------------------------------------------------------
+-- Quando cantar em várias missas (013): as indicações. O trigger calcula `momentos`, `abrangencia`,
+-- `missa_id`... a partir delas.
+--  · 71: Entrada em São José e no Comum dos Santos e Santas, com a fonte do Comum dos Santos (vale
+--    também nos Comuns dos Pastores e dos Doutores: Vianney, Santo Agostinho, com a etiqueta "Comum dos
+--    Santos e Santas"); o Edu põe depois a 2ª indicação, Ofertório em São João Batista, onde a citada
+--    vence o Comum (lá é só Ofertório);
+--  · 72: "Todas" (Final) e "Um tempo" (Entrada no Tempo Pascal, da 2ª à 4ª semana) somam;
+--  · 73: a fonte (antífona do 16º Domingo) sem ficha numa indicação: não muda a montagem e o formulário
+--    avisa;
+--  · 74: cadastro do app antigo (só as colunas de antes) com a fonte de outra celebração: o trigger põe a
+--    ficha da fonte (Comum dos Santos e Santas), como a 013 fez com as músicas que já existiam.
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000071', 'O justo crescerá como a palmeira', 'Sl 91 (92)', 'Pe. Tiago Rocha',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Entrada"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array(
+     (SELECT id FROM missas WHERE chave = 'santo:03-19'),
+     (SELECT id FROM missas WHERE chave = 'comum:santos')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+[D]O justo cresce[G]rá como a pal[A]meira,
+[D]como o cedro do Lí[G]bano se ele[A]va[D]rá.
+{eoc}
+
+[D]Plantado na [G]casa do Se[A]nhor,
+[Bm]nos átrios do nosso [G]Deus flores[A]cerá.$c$,
+ 'D', '[{"livro":"gradual_simples","parte":"gs:comum-santos","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000072', 'Cantai ao Senhor um canto novo', 'Comunidade São José', 'Frei Bento Lima',
+ jsonb_build_array(
+   jsonb_build_object('momentos', '["Final"]'::jsonb, 'abrangencia', 'todas', 'tempo_liturgico', NULL,
+     'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL),
+   jsonb_build_object('momentos', '["Entrada"]'::jsonb, 'abrangencia', 'tempo_liturgico',
+     'tempo_liturgico', 'Tempo Pascal', 'missas', '[]'::jsonb, 'semana_de', 2, 'semana_ate', 4)),
+$c$[G]Cantai ao Senhor um [C]canto [D]novo,
+[G]porque ele fez [Em]maravi[C]lhas, [D]ale[G]luia!$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000073', 'Senhor, tu me sondas (fonte sem ficha)', 'Ir. Clara Mendes', NULL,
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Comunhão"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:comum-15')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c$[Am]Senhor, tu me son[Dm]das e me conhe[E]ces,
+[Am]sabes quando me [Dm]sento e quando me le[E]van[Am]to.$c$,
+ 'Am', '[{"livro":"gradual_romano","parte":"tempo:comum-16","nome_livro":null,"volume":null}]');
+
+-- O app antigo grava só as colunas de antes; o trigger monta a indicação (com a ficha da fonte).
+INSERT INTO musicas (id, titulo, autor_letra, momentos, abrangencia, missa_id, cifra_chordpro, tom_original, fontes)
+VALUES ('a0000000-0000-4000-8000-000000000074', 'Bem-aventurados os mansos (app antigo, com fonte)',
+ 'Pe. Tiago Rocha', '{Comunhão}', 'data_especifica', (SELECT id FROM missas WHERE chave = 'santo:11-01'),
+$c$[E]Bem-aventurados os [A]mansos,
+[B]porque possui[E]rão a terra.$c$,
+ 'E', '[{"livro":"gradual_simples","parte":"gs:comum-santos","nome_livro":null,"volume":null}]');
+
 -- O cadastro antigo (música 59) grava o enum; o trigger preenche `momentos`. Sem login na sessão:
 -- no histórico, quem editou é o "Sistema".
 SELECT set_config('request.jwt.claims', '', false);
@@ -789,6 +851,7 @@ UPDATE musicas SET momento = 'Ação de Graças', momentos = '{}'
 --  · 01: o Edu muda o autor da melodia; a Ana põe uma fonte e troca um acorde da cifra;
 --  · 02: a Edite (hoje inativa) muda as semanas; o Edu as volta e põe o link do YouTube;
 --  · 50: o Edu põe mais um momento da paróquia;
+--  · 71: o Edu põe a 2ª indicação (Ofertório em São João Batista);
 --  · 59: cadastro de antes do histórico (sem registro) e editada pelo "Sistema";
 --  · 03: de antes do histórico e nunca editada (sem registro nenhum);
 --  · 99: cadastrada e editada pelo Edu e excluída pela Ana (só no banco: a tela não a mostra).
@@ -805,7 +868,7 @@ SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-0000000
 UPDATE musicas SET semana_ate = 3 WHERE id = 'a0000000-0000-4000-8000-000000000002';
 UPDATE musicas_historico SET em = now() - interval '45 days' WHERE id = (SELECT max(id) FROM musicas_historico);
 
--- Edu Editor, há 20, 15, 14 e 8 dias.
+-- Edu Editor, há 20, 15, 14, 8 e 5 dias.
 SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', false);
 UPDATE musicas SET autor_melodia = 'Pe. Tiago Rocha, SJ' WHERE id = 'a0000000-0000-4000-8000-000000000001';
 UPDATE musicas_historico SET em = now() - interval '20 days' WHERE id = (SELECT max(id) FROM musicas_historico);
@@ -823,6 +886,13 @@ UPDATE musicas
    SET momentos = '{p:b0000000-0000-4000-8000-000000000001,p:b0000000-0000-4000-8000-000000000002,Final}'
  WHERE id = 'a0000000-0000-4000-8000-000000000050';
 UPDATE musicas_historico SET em = now() - interval '8 days' WHERE id = (SELECT max(id) FROM musicas_historico);
+UPDATE musicas
+   SET indicacoes = indicacoes || jsonb_build_array(jsonb_build_object(
+         'momentos', '["Ofertório"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+         'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'santo:06-24')),
+         'semana_de', NULL, 'semana_ate', NULL))
+ WHERE id = 'a0000000-0000-4000-8000-000000000071';
+UPDATE musicas_historico SET em = now() - interval '5 days' WHERE id = (SELECT max(id) FROM musicas_historico);
 
 -- Ana Admin, há 3 e 2 dias.
 SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', false);

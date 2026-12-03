@@ -504,6 +504,32 @@ export const nomeCurto = (chave: string) => PORCHAVE.get(chave)?.curto ?? chave;
 export const comunsDa = (chave: string): Comum[] =>
   chave.startsWith("comum:") ? [] : (PORCHAVE.get(chave)?.comuns ?? []);
 
+const ROTULO_DO_GRAU: Record<GrauNoCatalogo, string> = {
+  solenidade: "Solenidade",
+  festa: "Festa",
+  memoria: "Memória",
+  memoria_facultativa: "Memória facultativa",
+  domingo: "Domingo",
+};
+
+/**
+ * O grau e os Comuns da celebração, no cartão da montagem: "Memória · Comum dos Pastores", "Memória
+ * facultativa · Comum das Virgens ou dos Santos e Santas", "Festa · Comum dos Mártires". A solenidade é só
+ * "Solenidade": a missa dela é própria (São José não "usa" o Comum dos Santos, embora as músicas dele sirvam
+ * nela). Vazio nos domingos, nos Comuns, nos sacramentos e nas missas fora do catálogo. É o
+ * `detalheDaCelebracao` do Cantate sem a data.
+ */
+export function grauEComunsDa(chave: string): string {
+  const c = PORCHAVE.get(chave);
+  if (!c || c.categoria === "comuns") return "";
+  if (c.grau === "solenidade") return ROTULO_DO_GRAU.solenidade;
+  const comuns = c.comuns
+    .map((x) => NOME_DO_COMUM[x])
+    .join(" ou ")
+    .replace(/ ou Comum (d[aeo]s?) /g, " ou $1 ");
+  return [c.grau && c.grau !== "domingo" ? ROTULO_DO_GRAU[c.grau] : "", comuns].filter(Boolean).join(" · ");
+}
+
 /**
  * A celebração pede os seus cantos, e não os do tempo, nos momentos próprios (entrada, comunhão...): é uma
  * solenidade, festa ou memória celebrada dentro do tempo — os santos, Nossa Senhora, Finados e, no Tempo

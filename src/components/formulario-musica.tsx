@@ -6,26 +6,25 @@ import { Eye, FileUp, Loader2, Undo2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { cifraParaEditar, EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
-import { FontesDaMusica } from "@/components/fontes-musica";
-import { SeletorDeMissa } from "@/components/seletor-de-missa";
-import { SemanasIndicadas } from "@/components/semanas-indicadas";
-import { SeletorDeMomentos } from "@/components/seletor-momentos";
+import { FontesDaMusica, type NotaDaFonte } from "@/components/fontes-musica";
+import { QuandoCantar, type AcoesDoQuandoCantar } from "@/components/quando-cantar";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TEMPOS_LITURGICOS } from "@/lib/constants";
+import { nomeCurto } from "@/lib/catalogo";
 import { evitarEnterQueSalva } from "@/lib/formulario";
+import { lerFontes, type Fonte } from "@/lib/fontes";
 import {
-  ABRANGENCIAS,
-  aplicarIndicacao,
-  indicacaoDaFonte,
-  lerFontes,
-  textoIndicada,
-  type Abrangencia,
-  type Fonte,
-} from "@/lib/fontes";
+  aplicarFonte,
+  indicacaoVazia,
+  lerIndicacoes,
+  ordinal,
+  oQueFalta,
+  paraGravar,
+  situacaoDaFonte,
+  type Indicacao,
+} from "@/lib/indicacoes";
 import type { MissaDoCadastro } from "@/lib/missas";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -36,22 +35,24 @@ export type MusicaDoFormulario = {
   titulo: string;
   autor_letra: string | null;
   autor_melodia: string | null;
-  momentos: string[];
+  /** Quando cantar (lib/indicacoes.ts). */
+  indicacoes: unknown;
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
-  missa_id: string | null;
-  abrangencia: Abrangencia;
-  tempo_liturgico: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
   fontes: unknown;
   cifra_chordpro: string | null;
   tom_original: string | null;
 };
 
 export const COLUNAS_DO_FORMULARIO =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, cifra_chordpro, tom_original";
+  "id, titulo, autor_letra, autor_melodia, indicacoes, youtube_url, cifra_pdf_url, partitura_pdf_url, fontes, cifra_chordpro, tom_original";
+
+/** As indicações da música (ao menos uma, para o formulário ter onde marcar). */
+function indicacoesDe(musica: MusicaDoFormulario | null): Indicacao[] {
+  const lidas = lerIndicacoes(musica?.indicacoes);
+  return lidas.length > 0 ? lidas : [indicacaoVazia()];
+}
 
 /** Um PDF da música (cifra ou partitura): ver, trocar, remover ou enviar; tudo vale ao salvar. */
 type EstadoDoPdf = { arquivo: File | null; remover: boolean };
@@ -84,12 +85,7 @@ export function FormularioMusica({
   const [titulo, setTitulo] = useState(musica?.titulo ?? "");
   const [autorLetra, setAutorLetra] = useState(musica?.autor_letra ?? "");
   const [autorMelodia, setAutorMelodia] = useState(musica?.autor_melodia ?? "");
-  const [momentos, setMomentos] = useState<string[]>(musica?.momentos ?? []);
-  const [abrangencia, setAbrangencia] = useState<Abrangencia>(musica?.abrangencia ?? "data_especifica");
-  const [tempoLiturgico, setTempoLiturgico] = useState(musica?.tempo_liturgico ?? "");
-  const [missaId, setMissaId] = useState(musica?.missa_id ?? "");
-  const [semanaDe, setSemanaDe] = useState<number | null>(musica?.semana_de ?? null);
-  const [semanaAte, setSemanaAte] = useState<number | null>(musica?.semana_ate ?? null);
+  const [indicacoes, setIndicacoes] = useState<Indicacao[]>(() => indicacoesDe(musica));
   const [fontes, setFontes] = useState<Fonte[]>(lerFontes(musica?.fontes));
   const [avisoFonte, setAvisoFonte] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState(musica?.youtube_url ?? "");
@@ -105,48 +101,50 @@ export function FormularioMusica({
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   // Muda a cada "Nova" salva: os campos de arquivo voltam vazios.
   const [rodada, setRodada] = useState(0);
+  const quandoCantar = useRef<AcoesDoQuandoCantar>(null);
 
-  function trocarAbrangencia(valor: Abrangencia) {
-    setAbrangencia(valor);
-    setMissaId("");
-    setTempoLiturgico("");
-    setSemanaDe(null);
-    setSemanaAte(null);
+  const chaveDaMissa = (id: string) => missas.find((m) => m.id === id)?.chave ?? null;
+  const missaDaChave = (chave: string) => missas.find((m) => m.chave === chave) ?? null;
+
+  function mudarIndicacoes(novas: Indicacao[]) {
+    setIndicacoes(novas);
     setAvisoFonte(null);
   }
 
-  /* Fonte nova: entra na lista e, se a abrangência ainda não foi escolhida, preenche pelo livro. */
+  /* Fonte nova: entra na lista; amplia a ficha que já está numa indicação ou, se ainda não foi escolhido
+     onde a música vale, preenche pelo livro. */
   function adicionarFonte(fonte: Fonte) {
     setFontes((atuais) => [...atuais, fonte]);
-    const novo = aplicarIndicacao(
-      { abrangencia, tempo_liturgico: tempoLiturgico, missa_id: missaId, semana_de: semanaDe, semana_ate: semanaAte },
-      indicacaoDaFonte(fonte),
-      (chave) => missas.find((m) => m.chave === chave)?.id ?? null
-    );
-    if (!novo) {
-      setAvisoFonte(null);
-      return;
-    }
-    setAbrangencia(novo.abrangencia);
-    setTempoLiturgico(novo.tempo_liturgico);
-    setMissaId(novo.missa_id);
-    setSemanaDe(novo.semana_de);
-    setSemanaAte(novo.semana_ate);
-    const onde =
-      novo.abrangencia === "tempo_liturgico"
-        ? [novo.tempo_liturgico, textoIndicada(novo.tempo_liturgico, novo.semana_de, novo.semana_ate)]
-            .filter(Boolean)
-            .join(", ")
-        : missas.find((m) => m.id === novo.missa_id)?.nome;
-    setAvisoFonte(`"Em quais missas" preenchido pela fonte: ${onde}.`);
+    const r = aplicarFonte(indicacoes, fonte, missaDaChave, chaveDaMissa);
+    if (r) setIndicacoes(r.indicacoes);
+    setAvisoFonte(r?.aviso ?? null);
   }
+
+  /* O que cada fonte faz em "Quando cantar": amplia uma ficha (até onde, a linha da indicação diz, com o
+     livro) ou, sem ficha numa indicação, nada. */
+  const notasDasFontes: (NotaDaFonte | null)[] = fontes.map((f) => {
+    const s = situacaoDaFonte(f, indicacoes, chaveDaMissa);
+    if (s.tipo === "junto" && s.extras.length > 0) {
+      const ficha = missas.find((m) => m.id === s.ficha)?.nome ?? "";
+      const qual = indicacoes.length > 1 ? ` (${ordinal(s.indice)} indicação)` : "";
+      return { tipo: "amplia", texto: `Amplia a ficha ${ficha}${qual}.` };
+    }
+    if (s.tipo === "solta") {
+      const nome = missaDaChave(s.celebracoes[0])?.nome ?? nomeCurto(s.celebracoes[0]);
+      return {
+        tipo: "alerta",
+        texto: `Sozinha, não muda a montagem: para valer, ponha ${nome} nas missas de uma indicação.`,
+      };
+    }
+    return null;
+  });
 
   function limpar() {
     setTitulo("");
     setAutorLetra("");
     setAutorMelodia("");
-    setMomentos([]);
-    trocarAbrangencia("data_especifica");
+    setIndicacoes([indicacaoVazia()]);
+    setAvisoFonte(null);
     setFontes([]);
     setYoutubeUrl("");
     setCifraPdf({ arquivo: null, remover: false });
@@ -172,16 +170,14 @@ export function FormularioMusica({
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setMensagem(null);
-    if (!titulo.trim() || momentos.length === 0) {
-      setMensagem({ tipo: "erro", texto: "Preencha o título e marque ao menos um momento." });
+    if (!titulo.trim()) {
+      setMensagem({ tipo: "erro", texto: "Preencha o título." });
       return;
     }
-    if (abrangencia === "data_especifica" && !missaId) {
-      setMensagem({ tipo: "erro", texto: 'Em "Uma missa", escolha a missa.' });
-      return;
-    }
-    if (abrangencia === "tempo_liturgico" && !tempoLiturgico) {
-      setMensagem({ tipo: "erro", texto: 'Em "Um tempo", escolha o tempo litúrgico.' });
+    // Falta algo numa indicação: ela abre, com a frase embaixo do campo que falta.
+    const falta = indicacoes.findIndex((ind) => oQueFalta(ind));
+    if (falta >= 0) {
+      quandoCantar.current?.mostrarOQueFalta(falta);
       return;
     }
 
@@ -213,18 +209,13 @@ export function FormularioMusica({
         }
       }
 
-      const comSemanas = abrangencia === "tempo_liturgico" && semanaDe != null && semanaAte != null;
+      // As colunas de antes (momentos, abrangência, missa...) o banco calcula a partir das indicações.
       const dados = {
         titulo: titulo.trim(),
         autor_letra: autorLetra.trim() || null,
         autor_melodia: autorMelodia.trim() || null,
-        momentos,
+        indicacoes: indicacoes.map(paraGravar),
         youtube_url: youtubeUrl.trim() || null,
-        abrangencia,
-        missa_id: abrangencia === "data_especifica" ? missaId : null,
-        tempo_liturgico: abrangencia === "tempo_liturgico" ? tempoLiturgico : null,
-        semana_de: comSemanas ? semanaDe : null,
-        semana_ate: comSemanas ? semanaAte : null,
         fontes,
         ...pdfs,
         ...prepararCifraParaSalvar(cifraTexto, tomOriginal, cifraGuardada ?? undefined),
@@ -289,92 +280,21 @@ export function FormularioMusica({
       </Bloco>
 
       <Bloco titulo="Quando cantar">
-        <SeletorDeMomentos
-          id="momentos"
-          rotulo={
-            <>
-              Momentos <span className="text-destructive">*</span>
-            </>
-          }
-          valor={momentos}
-          aoMudar={setMomentos}
+        <QuandoCantar
+          ref={quandoCantar}
+          indicacoes={indicacoes}
+          aoMudar={mudarIndicacoes}
+          missas={missas}
+          fontes={fontes}
           daParoquia={daParoquia}
-          aoCriar={criarMomento}
+          aoCriarMomento={criarMomento}
         />
-        <div className="space-y-2">
-          <Label id="abrangencia-rotulo">Em quais missas</Label>
-          <div role="radiogroup" aria-labelledby="abrangencia-rotulo" className="flex overflow-hidden rounded-lg border bg-background">
-            {ABRANGENCIAS.map((a) => (
-              <button
-                key={a.valor}
-                type="button"
-                role="radio"
-                aria-checked={abrangencia === a.valor}
-                onClick={() => abrangencia !== a.valor && trocarAbrangencia(a.valor)}
-                className={cn(
-                  "h-10 flex-1 text-sm font-medium transition-colors [&+&]:border-l",
-                  abrangencia === a.valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
-                )}
-              >
-                {a.rotulo}
-              </button>
-            ))}
-          </div>
-        </div>
-        {abrangencia === "tempo_liturgico" && (
-          <div className="space-y-2">
-            <Label htmlFor="tempo-liturgico">
-              Tempo litúrgico <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={tempoLiturgico}
-              onValueChange={(v) => {
-                setTempoLiturgico(v);
-                setSemanaDe(null);
-                setSemanaAte(null);
-              }}
-            >
-              <SelectTrigger id="tempo-liturgico">
-                <SelectValue placeholder="Escolha o tempo..." />
-              </SelectTrigger>
-              <SelectContent>
-                {TEMPOS_LITURGICOS.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-        {abrangencia === "tempo_liturgico" && tempoLiturgico && (
-          <SemanasIndicadas
-            id="semanas"
-            tempoLiturgico={tempoLiturgico}
-            de={semanaDe}
-            ate={semanaAte}
-            aoMudar={(de, ate) => {
-              setSemanaDe(de);
-              setSemanaAte(ate);
-            }}
-          />
-        )}
-        {abrangencia === "data_especifica" && (
-          <div className="space-y-2">
-            <Label htmlFor="missa">
-              Missa <span className="text-destructive">*</span>
-            </Label>
-            <SeletorDeMissa id="missa" missas={missas} valor={missaId} aoEscolher={(v) => setMissaId(v)} />
-          </div>
-        )}
-        {abrangencia === "todas" && (
-          <p className="text-xs text-muted-foreground">Aparece em todas as missas, no momento marcado.</p>
-        )}
       </Bloco>
 
       <Bloco>
         <FontesDaMusica
           fontes={fontes}
+          notas={notasDasFontes}
           missas={missas}
           aoAdicionar={adicionarFonte}
           aoRemover={(i) => {

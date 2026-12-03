@@ -2,9 +2,11 @@
  * Rótulos de uma música para as telas (a lista, a música e o Montar): os autores, onde ela vale e o que
  * ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
  */
-import { textoIndicada } from "@/lib/fontes";
-import type { CorLiturgica } from "@/lib/liturgia";
-import { corDaMissa, corDoTempo, rotuloDaMissa } from "@/lib/missas";
+import { NOME_DO_COMUM } from "@/lib/catalogo";
+import { rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
+import { ampliacoes, juntar, nasCelebracoes, type Indicacao } from "@/lib/indicacoes";
+import type { Comum, CorLiturgica } from "@/lib/liturgia";
+import { COMUNS_PARTICULARES, corDaMissa, corDoTempo, rotuloDaMissa } from "@/lib/missas";
 
 /**
  * Os autores em pouco espaço: "Pe. Tiago Rocha" (letra e melodia da mesma pessoa), "L: Ir. Clara Mendes ·
@@ -18,34 +20,105 @@ export function autoresCurtos(m: { autor_letra: string | null; autor_melodia: st
   return [letra && `L: ${letra}`, melodia && `M: ${melodia}`].filter(Boolean).join(" · ");
 }
 
-/** Onde a música vale: "Todas as missas", "Advento, mais indicada na 2ª semana" ou a missa. */
-export function ondeVale(m: {
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
-  missas: { nome: string; tempos: string[] } | null;
-}): string {
-  if (m.abrangencia === "todas") return "Todas as missas";
-  if (m.abrangencia === "tempo_liturgico")
-    return [m.tempo_liturgico, textoIndicada(m.tempo_liturgico, m.semana_de, m.semana_ate)]
-      .filter(Boolean)
-      .join(", ");
-  return m.missas ? rotuloDaMissa(m.missas) : "—";
+/**
+ * Um lugar onde a indicação vale, para as telas: o texto, a cor (o ponto), o que a fonte amplia e, na ficha
+ * do Comum dos Santos e Santas, as memórias a que ela chega.
+ */
+export type Destino = {
+  chave: string;
+  /** "Todas as missas", "Advento, mais indicada na 2ª semana", "Cristo Rei — Tempo Comum". */
+  texto: string;
+  /** A cor do tempo ou da missa (a do catálogo: o 3º Domingo do Advento é rosa); "Todas" não tem. */
+  cor: CorLiturgica | null;
+  /** "e, pelo Gradual Simples, no Comum dos Pastores e no Comum dos Doutores da Igreja". */
+  amplia: string | null;
+  /**
+   * "e, nas memórias, nos Comuns dos Mártires e das Virgens": a ficha do Comum dos Santos e Santas vale também
+   * nas memórias dos outros Comuns (`santosEmGeral`, lib/missas.ts), qualquer que seja a fonte. Sem os Comuns
+   * a que a fonte ou outra ficha da indicação já a leva.
+   */
+  nasMemorias: string | null;
+};
+
+/** "no Comum dos Mártires", "nos Comuns dos Mártires, dos Pastores e das Virgens". */
+function nosComuns(comuns: Comum[]): string {
+  const nomes = comuns.map((c) => NOME_DO_COMUM[c].replace(/^Comum /, ""));
+  return nomes.length === 1 ? `no Comum ${nomes[0]}` : `nos Comuns ${juntar(nomes)}`;
 }
 
 /**
- * A cor litúrgica de onde a música vale (o ponto ao lado de "Em quais missas"): a do tempo ou a da missa
- * (a do catálogo: o 3º Domingo do Advento é rosa). "Todas as missas" não tem cor.
+ * Onde uma indicação vale: todas as missas, o tempo (com as semanas) ou cada missa, com o que a fonte amplia
+ * e, no Comum dos Santos e Santas, as memórias dos outros Comuns.
  */
-export function corDaMusica(m: {
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  missas: { chave: string | null; tempo: string | null } | null;
-}): CorLiturgica | null {
-  if (m.abrangencia === "tempo_liturgico") return corDoTempo(m.tempo_liturgico);
-  if (m.abrangencia === "data_especifica" && m.missas) return corDaMissa(m.missas, null);
-  return null;
+export function destinosDaIndicacao(
+  ind: Indicacao,
+  missaPorId: (id: string) => MissaParaRotulo | undefined,
+  fontes: Fonte[],
+): Destino[] {
+  if (ind.abrangencia === "todas")
+    return [{ chave: "todas", texto: "Todas as missas", cor: null, amplia: null, nasMemorias: null }];
+  if (ind.abrangencia === "tempo_liturgico")
+    return [
+      {
+        chave: "tempo",
+        texto: [ind.tempo_liturgico ?? "—", textoIndicada(ind.tempo_liturgico, ind.semana_de, ind.semana_ate)]
+          .filter(Boolean)
+          .join(", "),
+        cor: corDoTempo(ind.tempo_liturgico),
+        amplia: null,
+        nasMemorias: null,
+      },
+    ];
+  const amplia = ampliacoes(ind, fontes, (id) => missaPorId(id)?.chave ?? null);
+  const chaves = ind.missas.map((id) => missaPorId(id)?.chave ?? null);
+  return ind.missas.map((id) => {
+    const m = missaPorId(id);
+    const daFicha = amplia.filter((a) => a.ficha === id);
+    let nasMemorias: string | null = null;
+    if (m?.chave === "comum:santos") {
+      const ja = new Set([...chaves, ...daFicha.flatMap((a) => a.extras)]);
+      const outros = COMUNS_PARTICULARES.filter((c) => !ja.has(`comum:${c}`));
+      if (outros.length) nasMemorias = `e, nas memórias, ${nosComuns(outros)}`;
+    }
+    return {
+      chave: id,
+      texto: m ? rotuloDaMissa(m) : "Missa que não existe mais",
+      cor: m ? corDaMissa(m, null) : null,
+      amplia: daFicha.length
+        ? daFicha.map((a) => `e, pelo ${rotuloCurtoDaFonte(a.fonte)}, ${nasCelebracoes(a.extras)}`).join("; ")
+        : null,
+      nasMemorias,
+    };
+  });
+}
+
+/** O que a página e a lista sabem de cada missa. */
+type MissaParaRotulo = { nome: string; tempos: string[]; chave: string | null; tempo: string | null };
+
+/**
+ * Onde a música vale, curto, para a lista: "Todas as missas", "Advento, mais indicada na 2ª semana",
+ * "Cristo Rei — Tempo Comum" ou, com mais de um lugar, "São José e mais 2".
+ */
+export function ondeValeCurto(
+  indicacoes: Indicacao[],
+  missaPorId: (id: string) => MissaParaRotulo | undefined,
+): string {
+  // O texto longo (com o tempo da missa e as semanas) e o curto (só o nome), para quando há mais de um lugar.
+  const lugares = indicacoes.flatMap((ind): { longo: string; curto: string }[] => {
+    if (ind.abrangencia !== "data_especifica")
+      return destinosDaIndicacao(ind, missaPorId, []).map((d) => ({
+        longo: d.texto,
+        curto: ind.tempo_liturgico ?? d.texto,
+      }));
+    return ind.missas.map((id) => {
+      const m = missaPorId(id);
+      return m ? { longo: rotuloDaMissa(m), curto: m.nome } : { longo: "—", curto: "—" };
+    });
+  });
+  const unicos = [...new Map(lugares.map((l) => [l.curto, l])).values()];
+  if (unicos.length === 0) return "—";
+  if (unicos.length === 1) return unicos[0].longo;
+  return `${unicos[0].curto} e mais ${unicos.length - 1}`;
 }
 
 /** "cifra, partitura, vídeo": só o que a música tem (a cifra digitada ou em PDF); vazio se nada. */

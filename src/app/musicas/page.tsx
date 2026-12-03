@@ -22,9 +22,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
-import { MOMENTOS_DA_MISSA, rotuloDoMomento, semAcento, valorDaParoquia } from "@/lib/momentos";
+import {
+  MOMENTOS_DA_MISSA,
+  ordenarMomentos,
+  rotuloDoMomento,
+  semAcento,
+  valorDaParoquia,
+} from "@/lib/momentos";
 import { LIVROS, lerFontes } from "@/lib/fontes";
-import { autoresCurtos, ondeVale, oQueTem } from "@/lib/musicas";
+import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
+import { autoresCurtos, ondeValeCurto, oQueTem } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 type Musica = {
@@ -36,14 +43,10 @@ type Musica = {
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
-  missa_id: string | null;
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
+  /** Quando cantar (lib/indicacoes.ts). */
+  indicacoes: unknown;
   fontes: unknown;
   tem_cifra: boolean;
-  missas: { nome: string; tempos: string[] } | null;
 };
 
 type Filtros = { busca: string; momento: string; abrangencia: string; missa: string; fonte: string };
@@ -90,7 +93,7 @@ export default function MusicasPage() {
       supabase
         .from("musicas")
         .select(
-          "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, missa_id, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, missas(nome, tempos)"
+          "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra"
         )
         .order("titulo", { ascending: true }),
     ]).then(([rMissas, rMusicas]) => {
@@ -153,29 +156,36 @@ export default function MusicasPage() {
     guardar(SEM_FILTROS);
   }
 
+  const missaPorId = useMemo(() => new Map(missas.map((m) => [m.id, m])), [missas]);
+  const comIndicacoes = useMemo(
+    () => (musicas ?? []).map((m) => ({ ...m, lidas: lerIndicacoes(m.indicacoes) })),
+    [musicas]
+  );
+
+  /* O momento, "Em quais missas" e a missa valem juntos na mesma indicação: "Entrada" e "São João Batista"
+     não acham a música que é Entrada em São José e Ofertório em São João Batista. */
   const filtradas = useMemo(() => {
-    if (!musicas) return [];
     const termos = semAcento(filtros.busca).split(" ").filter(Boolean);
-    const missaSel = missas.find((ms) => ms.id === filtros.missa);
-    return musicas.filter((m) => {
+    const missaSel = missaPorId.get(filtros.missa);
+    const casa = (ind: Indicacao) =>
+      (!filtros.momento || ind.momentos.includes(filtros.momento)) &&
+      (!filtros.abrangencia || ind.abrangencia === filtros.abrangencia) &&
+      (!filtros.missa ||
+        ind.abrangencia === "todas" ||
+        (ind.abrangencia === "tempo_liturgico"
+          ? Boolean(missaSel && ind.tempo_liturgico && missaSel.tempos.includes(ind.tempo_liturgico))
+          : ind.missas.includes(filtros.missa)));
+    const porIndicacao = Boolean(filtros.momento || filtros.abrangencia || filtros.missa);
+    return comIndicacoes.filter((m) => {
       if (termos.length) {
         const texto = semAcento(`${m.titulo} ${m.autor_letra ?? ""} ${m.autor_melodia ?? ""}`);
         if (!termos.every((t) => texto.includes(t))) return false;
       }
-      if (filtros.abrangencia && m.abrangencia !== filtros.abrangencia) return false;
-      if (filtros.momento && !m.momentos.includes(filtros.momento)) return false;
       if (filtros.fonte && !lerFontes(m.fontes).some((f) => f.livro === filtros.fonte)) return false;
-      if (filtros.missa) {
-        if (m.abrangencia === "data_especifica" && m.missa_id !== filtros.missa) return false;
-        if (
-          m.abrangencia === "tempo_liturgico" &&
-          (!missaSel || !m.tempo_liturgico || !missaSel.tempos.includes(m.tempo_liturgico))
-        )
-          return false;
-      }
+      if (porIndicacao && !m.lidas.some(casa)) return false;
       return true;
     });
-  }, [musicas, missas, filtros]);
+  }, [comIndicacoes, missaPorId, filtros]);
 
   const comFiltros = Object.values(filtros).some(Boolean);
   const marcada = (valor: string) => valor && "border-primary/40 bg-secondary text-secondary-foreground";
@@ -252,7 +262,7 @@ export default function MusicasPage() {
             <SelectItem value={QUALQUER}>Em quais missas</SelectItem>
             <SelectItem value="todas">Todas as missas</SelectItem>
             <SelectItem value="tempo_liturgico">Um tempo</SelectItem>
-            <SelectItem value="data_especifica">Uma missa</SelectItem>
+            <SelectItem value="data_especifica">Missas escolhidas</SelectItem>
           </SelectContent>
         </Select>
 
@@ -305,7 +315,9 @@ export default function MusicasPage() {
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {filtradas.map((m) => {
             const momentos =
-              m.momentos.map((v) => rotuloDoMomento(v, daParoquia)).join(", ") || "Sem momento";
+              ordenarMomentos(m.momentos, daParoquia)
+                .map((v) => rotuloDoMomento(v, daParoquia))
+                .join(", ") || "Sem momento";
             const autores = autoresCurtos(m);
             const tem = oQueTem(m);
             return (
@@ -320,7 +332,7 @@ export default function MusicasPage() {
                     {/* O que a música tem fica sempre à vista; o "onde" comprido é que se corta. */}
                     <p className="flex gap-1 text-xs text-muted-foreground">
                       <span className="truncate">
-                        {momentos} · {ondeVale(m)}
+                        {momentos} · {ondeValeCurto(m.lidas, (id) => missaPorId.get(id))}
                       </span>
                       {tem && (
                         <span className="shrink-0 whitespace-nowrap font-medium text-dourado-texto">· {tem}</span>

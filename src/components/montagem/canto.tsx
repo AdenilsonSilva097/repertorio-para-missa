@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check, CirclePlay, FileMusic, Music2 } from "lucide-react";
+import { IconeDaObservacao } from "@/components/observacao";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { autoresCurtos } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
@@ -15,18 +16,24 @@ const botaoPequeno =
  * (YouTube), a cifra (a digitada, no tom escolhido, ou o PDF) e a partitura. A cifra digitada abre no
  * próprio app (outra aba sairia do app instalado) e o "voltar" volta à montagem, que fica guardada na
  * sessão; o YouTube e os PDFs abrem fora.
+ *
+ * Com observação (migração 015), o ícone no canto de cima, à direita, com um toque só dele, abre o texto.
+ * É um atalho: quem escolhe sem ter lido vê a observação antes (a montagem pede a confirmação). Por isso o
+ * ícone pode ficar sozinho, sem texto (a exceção à regra dos botões).
  */
 export function LinhaDoCanto({
   musica,
   escolhida,
   tom,
   aoAlternar,
+  aoVerObservacao,
 }: {
   musica: Sugerida;
   escolhida: boolean;
   /** Tom da cifra digitada no repertório (o escolhido ou o original). */
   tom: string | null;
   aoAlternar: () => void;
+  aoVerObservacao: () => void;
 }) {
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
   const autores = autoresCurtos(musica);
@@ -41,34 +48,50 @@ export function LinhaDoCanto({
         escolhida ? "border-liturgica/70 bg-liturgica/[0.07]" : "bg-background hover:bg-accent/40"
       )}
     >
-      <button
-        type="button"
-        aria-pressed={escolhida}
-        onClick={aoAlternar}
-        className={cn("flex w-full items-start gap-3 px-3 pt-3 text-left", temLinks ? "pb-2" : "pb-3")}
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
-            escolhida ? "border-liturgica bg-liturgica text-background" : "border-muted-foreground/50"
-          )}
+      <div className="flex items-start">
+        <button
+          type="button"
+          aria-pressed={escolhida}
+          onClick={aoAlternar}
+          className={cn("flex min-w-0 flex-1 items-start gap-3 px-3 pt-3 text-left", temLinks ? "pb-2" : "pb-3")}
         >
-          {escolhida && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium leading-snug">{musica.titulo}</span>
-          {autores && <span className="block truncate text-xs text-muted-foreground">{autores}</span>}
-          {fontes.length > 0 && (
-            <span className="block truncate text-xs text-muted-foreground">{fontes.join(" · ")}</span>
-          )}
-          {musica.encaixe.motivo && (
-            <span className="mt-1 inline-flex whitespace-nowrap rounded-full bg-dourado-suave px-2 py-0.5 text-[11px] font-semibold text-dourado-texto">
-              {musica.encaixe.motivo}
+          <span
+            aria-hidden
+            className={cn(
+              "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+              escolhida ? "border-liturgica bg-liturgica text-background" : "border-muted-foreground/50"
+            )}
+          >
+            {escolhida && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium leading-snug">{musica.titulo}</span>
+            {autores && <span className="block truncate text-xs text-muted-foreground">{autores}</span>}
+            {fontes.length > 0 && (
+              <span className="block truncate text-xs text-muted-foreground">{fontes.join(" · ")}</span>
+            )}
+            {musica.encaixe.motivo && (
+              <span className="mt-1 inline-flex whitespace-nowrap rounded-full bg-dourado-suave px-2 py-0.5 text-[11px] font-semibold text-dourado-texto">
+                {musica.encaixe.motivo}
+              </span>
+            )}
+          </span>
+        </button>
+        {/* O ícone da observação: um toque só dele, de 40px (o círculo dourado é menor). */}
+        {musica.observacao && (
+          <button
+            type="button"
+            onClick={aoVerObservacao}
+            aria-label={`Observação de "${musica.titulo}"`}
+            title="Ver a observação"
+            className="group mr-1 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-dourado-texto"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-dourado-suave transition-colors group-hover:bg-dourado/25">
+              <IconeDaObservacao aria-hidden className="h-4 w-4" />
             </span>
-          )}
-        </span>
-      </button>
+          </button>
+        )}
+      </div>
       {temLinks && (
         <div className="flex flex-wrap gap-1.5 pb-3 pl-11 pr-3">
           {musica.youtube_url && (

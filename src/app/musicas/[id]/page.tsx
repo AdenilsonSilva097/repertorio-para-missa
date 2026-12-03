@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { CadastroDaMusica } from "@/components/historico-musica";
+import { Observacao } from "@/components/observacao";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
 import { lerFontes, rotuloDaFonte, type Fonte } from "@/lib/fontes";
@@ -40,10 +41,12 @@ type Musica = {
   tem_cifra: boolean;
   cifra_chordpro: string | null;
   tom_original: string | null;
+  /** A orientação de uso (migração 015). */
+  observacao: string | null;
 };
 
 const COLUNAS =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, cifra_chordpro, tom_original";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, cifra_chordpro, tom_original, observacao";
 
 /**
  * A música (todos): ver a cifra, ouvir e a partitura; o começo da letra; quando cantar e de onde vem. A
@@ -180,7 +183,8 @@ export default function MusicaPage() {
           )}
 
           {/* O rótulo pequeno em cima e o valor embaixo, com a largura toda. Com mais de uma indicação, uma
-              linha para cada (os momentos e, embaixo, onde valem). "De onde vem" é uma linha daqui: o livro
+              linha para cada (os momentos e, embaixo, onde valem). A observação vem logo depois: ela completa
+              os momentos e as missas ("até o dia 16 de dezembro"). "De onde vem" é uma linha daqui: o livro
               (Gradual Simples, Advento, Missa I) também diz quando cantar. */}
           <section className={cartao}>
             <h2 className="mb-1.5 font-serif text-base font-semibold">Quando cantar</h2>
@@ -214,6 +218,14 @@ export default function MusicaPage() {
                     </dd>
                   </div>
                 </>
+              )}
+              {musica.observacao && (
+                <div>
+                  <dt className={rotulo}>Observação</dt>
+                  <dd className="mt-1">
+                    <Observacao texto={musica.observacao} />
+                  </dd>
+                </div>
               )}
               {fontes.length > 0 && (
                 <div>

@@ -49,7 +49,7 @@ export type ContextoDoHistorico = { missas: MissaDoCadastro[]; daParoquia: Momen
 /**
  * A ordem do formulário. Desde a 013, "Quando cantar" muda em `indicacoes`; as colunas de antes (momentos,
  * abrangência, tempo, semanas e missa) ficam para os registros antigos. `semana_ate` vai com `semana_de` (o
- * trigger da 012 gravava as duas juntas).
+ * trigger da 012 gravava as duas juntas). A observação (015) fica no fim de "Quando cantar".
  */
 const ORDEM = [
   "titulo",
@@ -61,6 +61,7 @@ const ORDEM = [
   "tempo_liturgico",
   "semana_de",
   "missa_id",
+  "observacao",
   "fontes",
   "cifra_pdf_url",
   "partitura_pdf_url",
@@ -172,6 +173,8 @@ export function mudancasDoRegistro(r: RegistroDoHistorico, ctx: ContextoDoHistor
           return alt.semana_de ? [] : [valor("Semana final", texto(de), texto(para))];
         case "missa_id":
           return [valor("Missa", nomeDaMissa(de, ctx.missas), nomeDaMissa(para, ctx.missas))];
+        case "observacao":
+          return [valor("Observação", texto(de), texto(para))];
         case "fontes":
           return [
             mudancaDeLista("De onde vem", lerFontes(de).map(rotuloDaFonte), lerFontes(para).map(rotuloDaFonte)),

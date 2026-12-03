@@ -5,8 +5,9 @@ import { Check, CirclePlay, FileMusic, Music2 } from "lucide-react";
 import { IconeDaObservacao } from "@/components/observacao";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { autoresCurtos } from "@/lib/musicas";
+import type { Encaixe } from "@/lib/missas";
 import { cn } from "@/lib/utils";
-import type { Sugerida } from "./tipos";
+import type { Musica } from "./tipos";
 
 const botaoPequeno =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:h-3.5 [&_svg]:w-3.5";
@@ -20,18 +21,24 @@ const botaoPequeno =
  * Com observação (migração 015), o ícone no canto de cima, à direita, com um toque só dele, abre o texto.
  * É um atalho: quem escolhe sem ter lido vê a observação antes (a montagem pede a confirmação). Por isso o
  * ícone pode ficar sozinho, sem texto (a exceção à regra dos botões).
+ *
+ * `fora`: escolhida (num repertório salvo, ou antes de trocar o tempo) e não sugerida nesta missa. Vem no alto
+ * do momento, com a etiqueta cinza, para dar para ver e desmarcar.
  */
 export function LinhaDoCanto({
   musica,
   escolhida,
   tom,
+  fora = false,
   aoAlternar,
   aoVerObservacao,
 }: {
-  musica: Sugerida;
+  /** A sugerida (com o porquê) ou, fora das sugestões, só a música. */
+  musica: Musica & { encaixe?: Encaixe };
   escolhida: boolean;
   /** Tom da cifra digitada no repertório (o escolhido ou o original). */
   tom: string | null;
+  fora?: boolean;
   aoAlternar: () => void;
   aoVerObservacao: () => void;
 }) {
@@ -70,9 +77,14 @@ export function LinhaDoCanto({
             {fontes.length > 0 && (
               <span className="block truncate text-xs text-muted-foreground">{fontes.join(" · ")}</span>
             )}
-            {musica.encaixe.motivo && (
+            {musica.encaixe?.motivo && (
               <span className="mt-1 inline-flex whitespace-nowrap rounded-full bg-dourado-suave px-2 py-0.5 text-[11px] font-semibold text-dourado-texto">
                 {musica.encaixe.motivo}
+              </span>
+            )}
+            {fora && (
+              <span className="mt-1 inline-flex whitespace-nowrap rounded-full border bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                Fora das sugestões desta missa
               </span>
             )}
           </span>

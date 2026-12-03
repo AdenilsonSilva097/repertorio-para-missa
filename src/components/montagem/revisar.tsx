@@ -31,11 +31,14 @@ const FORMATOS: { valor: Formato; rotulo: string; icone: typeof Music2 }[] = [
  * cada um, e onde salvar o repertório (atualizar o que já existe para a missa, um novo ou só gerar o
  * PDF). Salva pela RPC `salvar_repertorio` (atômica) e gera o PDF unificado em `/api/merge-pdfs`.
  *
- * O formato e o tom ficam na montagem (voltar e mudar um canto não os perde).
+ * O formato e o tom ficam na montagem (voltar e mudar um canto não os perde). A montagem aberta de um salvo
+ * (`salvoId`) vem marcada para atualizá-lo; sem ele, o mais recente da missa.
  */
 export function Revisar({
   missa,
   tipoMissa,
+  salvoId,
+  aoSalvar,
   escolhidas,
   formato,
   aoMudarFormato,
@@ -48,6 +51,10 @@ export function Revisar({
 }: {
   missa: MissaDoCadastro;
   tipoMissa: TipoDeMissa;
+  /** O repertório salvo de onde a montagem veio (quando é desta missa, vem marcado). */
+  salvoId: string | null;
+  /** Salvou (atualizou ou criou): o id e o nome. */
+  aoSalvar: (id: string, nome: string) => void;
   /** Os cantos na ordem dos momentos (a mesma música pode estar em dois). */
   escolhidas: { item: ItemDoRepertorio; musica: Musica }[];
   formato: Formato;
@@ -67,7 +74,7 @@ export function Revisar({
   const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
 
-  /* os repertórios já salvos para esta missa: o mais recente vem marcado para atualizar */
+  /* os repertórios já salvos para esta missa: o aberto no Montar (ou o mais recente) vem marcado para atualizar */
   useEffect(() => {
     supabase
       .from("repertorios")
@@ -82,7 +89,7 @@ export function Revisar({
         }
         const lista = (data ?? []) as Salvo[];
         setSalvos(lista);
-        if (lista.length > 0) setDestino(lista[0].id);
+        if (lista.length > 0) setDestino((lista.find((s) => s.id === salvoId) ?? lista[0]).id);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missa.id]);
@@ -185,6 +192,8 @@ export function Revisar({
           setSalvos((atuais) => [{ id: data, nome, updated_at: new Date().toISOString() }, ...(atuais ?? [])]);
           setDestino(data);
         }
+        const id = salvo?.id ?? (typeof data === "string" ? data : null);
+        if (id) aoSalvar(id, nome);
       }
 
       const { itens, ignoradas } = await montarItens();
@@ -343,7 +352,12 @@ export function Revisar({
                   marcada={destino === s.id}
                   aoMarcar={() => setDestino(s.id)}
                   titulo={`Atualizar "${s.nome}"`}
-                  detalhe={`Salvo em ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`}
+                  detalhe={[
+                    s.id === salvoId && "Aberto no Montar",
+                    `Salvo em ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 />
               ))}
               <Opcao

@@ -3,9 +3,10 @@
  * Quem grava é o trigger do banco (o app não escreve no histórico); aqui só se lê e se traduz cada coluna
  * de `musicas` para o que a tela mostra ("missa_id" → o nome da missa, "p:<id>" → o momento da paróquia).
  */
-import { ABRANGENCIAS, lerFontes, rotuloDaFonte, textoDasSemanas } from "@/lib/fontes";
+import { lerFontes, rotuloDaFonte, textoDasSemanas, textoIndicada } from "@/lib/fontes";
+import { ABRANGENCIAS, lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
 import { rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
-import { rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
+import { ordenarMomentos, rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
 
 /** Uma linha de `musicas_historico`. */
 export type RegistroDoHistorico = {
@@ -45,11 +46,16 @@ export type Mudanca =
 
 export type ContextoDoHistorico = { missas: MissaDoCadastro[]; daParoquia: MomentoDaParoquia[] };
 
-/** A ordem do formulário. `semana_ate` vai com `semana_de` (o trigger grava as duas juntas). */
+/**
+ * A ordem do formulário. Desde a 013, "Quando cantar" muda em `indicacoes`; as colunas de antes (momentos,
+ * abrangência, tempo, semanas e missa) ficam para os registros antigos. `semana_ate` vai com `semana_de` (o
+ * trigger da 012 gravava as duas juntas).
+ */
 const ORDEM = [
   "titulo",
   "autor_letra",
   "autor_melodia",
+  "indicacoes",
   "momentos",
   "abrangencia",
   "tempo_liturgico",
@@ -101,6 +107,23 @@ function nomeDaMissa(id: unknown, missas: MissaDoCadastro[]): string | null {
 
 const rotuloDaAbrangencia = (v: unknown) => ABRANGENCIAS.find((a) => a.valor === v)?.rotulo ?? texto(v);
 
+/** Uma indicação numa linha: "Entrada · São José, Comum dos Santos e Santas". */
+function textoDaIndicacao(ind: Indicacao, ctx: ContextoDoHistorico): string {
+  const momentos =
+    ordenarMomentos(ind.momentos, ctx.daParoquia)
+      .map((v) => rotuloDoMomento(v, ctx.daParoquia))
+      .join(", ") || "Sem momento";
+  const onde =
+    ind.abrangencia === "todas"
+      ? "Todas as missas"
+      : ind.abrangencia === "tempo_liturgico"
+        ? [ind.tempo_liturgico ?? "—", textoIndicada(ind.tempo_liturgico, ind.semana_de, ind.semana_ate)]
+            .filter(Boolean)
+            .join(", ")
+        : ind.missas.map((id) => nomeDaMissa(id, ctx.missas)).join(", ") || "—";
+  return `${momentos} · ${onde}`;
+}
+
 /** As mudanças de uma edição, na ordem do formulário, com os nomes que a tela mostra. */
 export function mudancasDoRegistro(r: RegistroDoHistorico, ctx: ContextoDoHistorico): Mudanca[] {
   if (r.operacao !== "editou" || !r.alteracoes) return [];
@@ -123,6 +146,10 @@ export function mudancasDoRegistro(r: RegistroDoHistorico, ctx: ContextoDoHistor
           return [valor("Autor da letra", texto(de), texto(para))];
         case "autor_melodia":
           return [valor("Autor da melodia", texto(de), texto(para))];
+        case "indicacoes": {
+          const linhas = (v: unknown) => lerIndicacoes(v).map((ind) => textoDaIndicacao(ind, ctx));
+          return [mudancaDeLista("Quando cantar", linhas(de), linhas(para))];
+        }
         case "momentos": {
           const nome = (v: string) => rotuloDoMomento(v, ctx.daParoquia);
           return [mudancaDeLista("Momentos", lista(de).map(nome), lista(para).map(nome))];

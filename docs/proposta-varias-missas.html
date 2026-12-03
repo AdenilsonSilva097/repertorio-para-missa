@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Uma música, várias missas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#C78824, #E3AA4C);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --erro: light-dark(#B42318, #F08A7E);
+  --erro-suave: light-dark(#FDECEA, #3A1714);
+  --alerta: light-dark(#92400E, #FBBF77);
+  --alerta-suave: light-dark(#FEF3C7, #3A2A10);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  /* As cores litúrgicas (no app: --liturgica por data-cor; o branco é o dourado) */
+  --roxo: light-dark(#6E3FA3, #A983DD);
+  --verde: light-dark(#2F7D4F, #62B587);
+  --vermelho: light-dark(#B42318, #F08A7E);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+[data-cor="branco"] { --lit: var(--dourado); }
+[data-cor="roxo"] { --lit: var(--roxo); }
+[data-cor="verde"] { --lit: var(--verde); }
+[data-cor="vermelho"] { --lit: var(--vermelho); }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1180px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.seg-doc { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+.seg-doc .rot { padding: 7px 10px; font: 600 12px var(--sans); color: var(--tinta-2); background: var(--superficie-2); border-right: 1px solid var(--linha); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 780px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 18px/1.3 var(--serif); margin: 28px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 800px; }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc > b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc > p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+.cartao-doc > ul, .cartao-doc > ol { margin: 6px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+.cartao-doc li { margin-bottom: 6px; }
+.cartao-doc li b { color: var(--tinta); }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 800px; }
+.nota b { color: var(--dourado-texto); }
+.nota.decidido { background: var(--ok-suave); }
+.nota.decidido b { color: var(--ok); }
+.prosecontra { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 16px; }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 36px 30px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 318px; max-width: 100%; }
+.figura.larga { width: 400px; }
+.galeria.quatro { max-width: 700px; margin-left: auto; margin-right: auto; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rotulo.cinza { color: var(--tinta-2); }
+figcaption { margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--tinta-2); }
+figcaption b { color: var(--tinta); }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+.controle-missa { display: flex; justify-content: center; margin-top: 20px; }
+.passos { counter-reset: passo; list-style: none; padding: 0 !important; }
+.passos li { position: relative; padding-left: 34px; margin-bottom: 10px; }
+.passos li::before { counter-increment: passo; content: counter(passo); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primaria); color: var(--primaria-texto); font: 600 12px var(--sans); }
+
+/* ───────────── O celular ───────────── */
+.fone {
+  width: 318px; max-width: 100%; height: 660px;
+  border: 9px solid var(--bezel); border-radius: 42px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 12.5px/1.4 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 32px -12px rgb(0 0 0 / .25);
+}
+.fone.alto { height: 760px; }
+.fone button, .fone input, .fone select { font: inherit; color: inherit; }
+.fone button { cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.i.p { width: 13px; height: 13px; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 22px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 22px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo .tit { flex: 1; min-width: 0; }
+.f-topo h4 { font: 600 16px/1.2 var(--serif); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-topo small { display: block; color: var(--tinta-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ico-btn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: none; color: var(--tinta-2) !important; flex-shrink: 0; }
+.ico-btn:hover { background: var(--superficie-2); }
+.f-tela { flex: 1; overflow-y: auto; padding: 12px; position: relative; scrollbar-width: none; }
+.f-tela::-webkit-scrollbar { display: none; }
+.f-abas { display: flex; background: var(--superficie); border-top: 1px solid var(--linha); padding: 6px 2px 14px; flex-shrink: 0; }
+.f-aba { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--tinta-2) !important; background: none; border: 0; padding: 0; }
+.f-aba .pilula { display: grid; place-items: center; width: 50px; height: 26px; border-radius: 13px; }
+.f-aba.ativa { color: var(--tinta) !important; font-weight: 600; }
+.f-aba.ativa .pilula { background: var(--primaria-suave); color: var(--primaria); }
+.f-barra { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.f-barra .resumo { flex: 1; min-width: 0; }
+.f-barra .resumo b { display: block; font-size: 13px; }
+.f-barra .resumo small { color: var(--tinta-2); font-size: 11px; }
+.f-barra.fim { padding-bottom: 18px; }
+.f-toast { position: absolute; left: 12px; right: 12px; bottom: 76px; background: var(--tinta); color: var(--papel); border-radius: 10px; padding: 9px 12px; font-size: 11.5px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 40; }
+.f-toast.visivel { opacity: 1; transform: none; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 11px; font: 600 12.5px var(--sans) !important; border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta) !important; }
+.btn-fant { background: none; color: var(--tinta-2) !important; }
+.btn-p { height: 30px; padding: 0 10px; border-radius: 9px; font-size: 11.5px !important; }
+.btn-larga { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--linha); background: var(--superficie); font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--tinta-2) !important; }
+.chip.marcado { background: var(--primaria-suave); color: var(--primaria) !important; border-color: color-mix(in srgb, var(--primaria) 40%, transparent); }
+.selo { display: inline-flex; border-radius: 999px; background: var(--dourado-suave); color: var(--dourado-texto); font-size: 10px; font-weight: 600; padding: 1px 7px; margin-top: 4px; }
+.busca { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie); color: var(--tinta-2); }
+.busca input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 12.5px; }
+.filtros { display: flex; gap: 6px; margin: 8px 0 10px; overflow-x: auto; scrollbar-width: none; }
+.filtros::-webkit-scrollbar { display: none; }
+.link { border: 0; background: none; padding: 0; color: var(--primaria) !important; font-weight: 600; font-size: 11px; }
+.link.perigo { color: var(--erro) !important; }
+
+/* Blocos (formulário e tela da música) */
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.bloco h5 { font: 600 13px var(--serif); margin: 0 0 8px; }
+.bloco-cab { display: flex; align-items: baseline; justify-content: space-between; }
+.campo { margin-bottom: 10px; }
+.campo:last-child { margin-bottom: 4px; }
+.campo > label, .campo > .rot-campo { display: block; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.obrig { color: var(--erro); }
+.entrada { display: block; width: 100%; min-height: 32px; border: 1px solid var(--linha); border-radius: 9px; background: var(--papel); padding: 6px 10px; font-size: 12px; }
+.entrada:focus { outline: 2px solid var(--dourado); outline-offset: 1px; }
+.entrada.falsa { display: flex; align-items: center; justify-content: space-between; color: var(--tinta); }
+.dica { font-size: 10.5px; color: var(--tinta-2); margin: 4px 0 0; line-height: 1.45; }
+
+/* Fichas: o momento cheio (como no app), a missa com o ponto da cor */
+.fichas { display: flex; flex-wrap: wrap; gap: 5px; }
+.ficha { display: inline-flex; align-items: center; gap: 1px; height: 28px; padding: 0 3px 0 10px; border-radius: 14px; background: var(--primaria); color: var(--primaria-texto); font-size: 11.5px; font-weight: 500; }
+.ficha-missa { display: inline-flex; align-items: center; gap: 5px; height: 28px; max-width: 100%; padding: 0 3px 0 9px; border-radius: 14px; border: 1px solid var(--linha); background: var(--superficie); font-size: 11.5px; font-weight: 500; }
+.ficha-missa .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ficha-missa.sem-x { padding-right: 9px; }
+.ficha button, .ficha-missa button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .75; flex-shrink: 0; }
+.ficha button:hover, .ficha-missa button:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+/* A ficha que a fonte amplia: contorno dourado e "+2" */
+.ficha-missa.ampliada { border: 1.5px dashed var(--dourado); }
+.mais-n { display: inline-flex; padding: 0 5px; border-radius: 999px; background: var(--dourado-suave); color: var(--dourado-texto); font-size: 10px; font-weight: 700; }
+.amplia { display: flex; gap: 5px; font-size: 10.5px; line-height: 1.4; color: var(--dourado-texto); margin: 6px 0 0; }
+.ficha-mais { display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px dashed var(--linha); background: none; color: var(--tinta-2) !important; font-size: 11.5px; font-weight: 500; }
+.ficha-mais:hover { background: var(--superficie-2); color: var(--tinta) !important; }
+.ponto-cor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lit, var(--dourado)); flex-shrink: 0; }
+.seg-f { display: flex; border: 1px solid var(--linha); border-radius: 9px; overflow: hidden; background: var(--superficie); }
+.seg-f button { flex: 1; border: 0; background: none; padding: 7px 0; font-size: 11.5px; font-weight: 500; color: var(--tinta-2) !important; }
+.seg-f button + button { border-left: 1px solid var(--linha); }
+.seg-f button.ativo { background: var(--primaria); color: var(--primaria-texto) !important; }
+
+/* A indicação: com moldura só quando há mais de uma */
+.indicacao { border: 1px solid var(--linha); border-radius: 10px; padding: 8px 10px 4px; margin-bottom: 8px; background: var(--papel); }
+.ind-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dourado-texto); }
+.mais-ind { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 36px; margin-top: 6px; border-radius: 10px; border: 1px dashed var(--primaria); background: none; color: var(--primaria) !important; font-size: 12px; font-weight: 600; }
+.mais-ind:hover { background: var(--primaria-suave); }
+.estatico .ficha button, .estatico .ficha-mais, .estatico .seg-f button { cursor: default; }
+
+/* De onde vem */
+.fontes-l { list-style: none; margin: 0 0 8px; padding: 0; }
+.fontes-l li { display: flex; align-items: flex-start; gap: 6px; padding: 6px 0; }
+.fontes-l li + li { border-top: 1px solid var(--linha); }
+.fontes-l .txt { flex: 1; min-width: 0; font-size: 12px; }
+.fontes-l small { display: block; font-size: 10.5px; color: var(--tinta-2); line-height: 1.4; margin-top: 1px; }
+.fontes-l small.amplia-f { color: var(--dourado-texto); }
+.fontes-l small.solta { color: var(--alerta); }
+.aviso-f { border-radius: 9px; padding: 7px 9px; font-size: 10.5px; line-height: 1.4; margin: 0 0 8px; }
+.aviso-f.ok { background: var(--ok-suave); color: var(--ok); }
+.aviso-f.alerta { background: var(--alerta-suave); color: var(--alerta); }
+
+/* Janela (tela cheia no celular) */
+.janela { position: absolute; inset: 30px 0 0; background: var(--papel); z-index: 30; display: flex; flex-direction: column; }
+.j-cab { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--linha); background: var(--superficie); }
+.j-cab div { flex: 1; min-width: 0; }
+.j-cab h4 { margin: 0; font: 600 16px var(--serif); }
+.j-cab small { color: var(--tinta-2); font-size: 11px; }
+.j-busca { padding: 8px 12px; border-bottom: 1px solid var(--linha); }
+.j-lista { flex: 1; overflow-y: auto; padding-bottom: 10px; scrollbar-width: none; }
+.j-grupo { font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); padding: 10px 14px 3px; }
+.opcao { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 9px 14px; text-align: left; font-size: 12.5px; }
+.opcao:hover { background: var(--superficie-2); }
+.opcao .marca { margin-left: auto; color: var(--primaria); }
+.opcao.ja { color: var(--tinta-2) !important; }
+.opcao .txt { flex: 1; min-width: 0; }
+.opcao small { display: block; font-size: 10.5px; color: var(--tinta-2); line-height: 1.35; }
+.opcao.marcada { font-weight: 600; }
+.caixa-m { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; border: 2px solid color-mix(in srgb, var(--tinta-2) 55%, transparent); flex-shrink: 0; color: var(--primaria-texto); }
+.caixa-m.ok { background: var(--primaria); border-color: var(--primaria); }
+.j-pe { padding: 10px 12px 18px; border-top: 1px solid var(--linha); background: var(--superficie); }
+
+/* A música */
+.m-cab h3 { font: 600 19px/1.25 var(--serif); margin: 2px 0 4px; }
+.m-cab p { margin: 0; color: var(--tinta-2); font-size: 11.5px; }
+.m-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.m-acao { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); text-align: left; }
+.m-acao .m-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primaria-suave); color: var(--primaria); flex-shrink: 0; }
+.m-acao b { display: block; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.m-acao small { display: block; font-size: 10.5px; color: var(--tinta-2); }
+.m-acao.pri { background: var(--primaria); color: var(--primaria-texto) !important; border-color: var(--primaria); }
+.m-acao.pri .m-ic { background: color-mix(in srgb, var(--primaria-texto) 16%, transparent); color: inherit; }
+.m-acao.pri small { color: inherit; opacity: .8; }
+.rot-peq { font-size: 10.5px; color: var(--tinta-2); margin: 0 0 3px; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 4px; }
+.etiqueta { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: var(--superficie-2); border: 1px solid var(--linha); font-size: 11px; font-weight: 500; }
+.usos { list-style: none; margin: 0; padding: 0; }
+.usos li { padding: 7px 0; }
+.usos li:first-child { padding-top: 0; }
+.usos li + li { border-top: 1px solid var(--linha); }
+.onde-lista { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
+.onde-lista > span { display: flex; align-items: center; gap: 6px; }
+.onde-lista .sem-cor { width: 8px; flex-shrink: 0; }
+.onde-lista .sub { padding-left: 14px; font-size: 10.5px; color: var(--dourado-texto); }
+
+/* Lista */
+.lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; }
+.lista li + li { border-top: 1px solid var(--linha); }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px 9px 12px; }
+.item .txt { flex: 1; min-width: 0; }
+.item b { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .aut { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .onde { display: block; font-size: 10.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .tem { color: var(--dourado-texto); font-weight: 500; }
+.item.novo { background: color-mix(in srgb, var(--dourado-suave) 60%, transparent); }
+.vazio { text-align: center; color: var(--tinta-2); padding: 30px 18px; font-size: 12px; }
+
+/* Montar */
+.celebracao { position: relative; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 76px 10px 16px; margin-bottom: 10px; overflow: hidden; }
+.celebracao::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lit, var(--dourado)); }
+.celebracao b { display: block; font: 600 14px/1.25 var(--serif); }
+.celebracao small { color: var(--tinta-2); font-size: 11px; }
+.celebracao .btn { position: absolute; right: 10px; top: 10px; }
+.momento { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: 6px; overflow: hidden; }
+.momento-cab { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.momento-cab b { flex: 1; font-size: 12.5px; white-space: nowrap; }
+.momento-cab small { color: var(--tinta-2); font-size: 10.5px; }
+.momento-cab .ponto { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--linha); flex-shrink: 0; }
+.momento-cab .ponto.ok { background: var(--lit); border-color: var(--lit); }
+.momento.com { border-color: color-mix(in srgb, var(--lit) 55%, var(--linha)); }
+.canto { border-top: 1px solid var(--linha); }
+.canto-sel { display: flex; gap: 9px; width: 100%; border: 0; background: none; padding: 9px 12px; text-align: left; }
+.caixa { width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--linha); flex-shrink: 0; display: grid; place-items: center; margin-top: 1px; color: #fff; }
+.caixa.ok { background: var(--lit); border-color: var(--lit); }
+.canto-sel b { display: block; font-size: 12px; font-weight: 600; }
+.canto-sel span.a { display: block; font-size: 10.5px; color: var(--tinta-2); }
+
+/* O porquê, ao lado da montagem */
+.porque > b { display: block; font: 600 16px/1.3 var(--serif); }
+.porque > p { margin: 2px 0 0; color: var(--tinta-2); font-size: 14.5px; }
+.porque ol { margin: 8px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+.porque li { margin-bottom: 8px; }
+.porque li b { color: var(--tinta); }
+.porque .fora { text-decoration: line-through; text-decoration-color: var(--erro); }
+.porque .regra { display: block; color: var(--erro); font-size: 13px; }
+.porque .resultado { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha); font-size: 15px; color: var(--tinta); }
+.porque .selo { font-size: 12px; padding: 1px 8px; margin: 0 2px; vertical-align: 1px; }
+
+/* Ilustrações estáticas */
+.mini { background: var(--papel); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin: 12px 0 10px; font: 12.5px/1.4 var(--sans); }
+.mini .rot-peq { font-size: 10.5px; color: var(--tinta-2); margin: 8px 0 3px; }
+.mini .rot-peq:first-child { margin-top: 0; }
+.mini .selo { font-size: 10.5px; }
+
+.tabela-rolagem { overflow-x: auto; margin-top: 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+th { font-weight: 600; background: var(--superficie-2); font-size: 13px; color: var(--tinta-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+/* ───────────── "Quando cantar", mais leve: como está no app e as opções ───────────── */
+:root { --elevado: light-dark(#FFFFFF, #2A3650); }
+
+/* Como está no app (o print): fichas cheias, contorno e "+2" dourados, moldura com a linha do número */
+.v-app .ficha-missa { background: var(--primaria); color: var(--primaria-texto); border: 0; padding-left: 10px; }
+.v-app .ficha-missa.ampliada { border: 0; box-shadow: 0 0 0 1.5px var(--superficie), 0 0 0 3.5px var(--dourado); }
+.v-app .mais-n { background: var(--dourado); color: var(--primaria); }
+.v-app .ind-cab { color: var(--tinta-2); border-bottom: 1px solid var(--linha); padding-bottom: 6px; margin-bottom: 8px; }
+.v-app .mais-ind { border-color: var(--linha); color: var(--tinta-2) !important; font-weight: 500; }
+
+/* A base das três opções: fichas em azul-claro, o seletor como interruptor, a indicação sem moldura */
+.v-leve .ficha, .v-leve .ficha-missa { background: var(--primaria-suave); color: var(--primaria); border: 0; }
+.v-leve .ficha-missa { padding-left: 10px; }
+.v-leve .ficha-missa .livro-f { display: inline-flex; color: var(--dourado-texto); }
+.v-leve .seg-f { background: var(--superficie-2); border: 0; padding: 2px; gap: 2px; }
+.v-leve .seg-f button { border-radius: 7px; padding: 6px 0; }
+.v-leve .seg-f button + button { border-left: 0; }
+.v-leve .seg-f button.ativo { background: var(--elevado); color: var(--tinta) !important; font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+.v-leve .ficha-mais { border: 0; padding: 0 6px; color: var(--primaria) !important; font-weight: 600; }
+.v-leve .ficha-mais:hover { background: var(--primaria-suave); color: var(--primaria) !important; }
+.v-leve .indicacao { border: 0; border-top: 1px solid var(--linha); border-radius: 0; background: none; padding: 10px 0 2px; margin: 0; }
+.v-leve h5 + .indicacao { border-top: 0; padding-top: 0; }
+.v-leve .ind-cab { color: var(--tinta-2); }
+.v-leve .ind-cab .link { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tinta-2) !important; }
+.v-leve .ind-cab .link.perigo:hover { color: var(--erro) !important; }
+.v-leve .ind-cab .link.pronto { color: var(--primaria) !important; font-weight: 600; }
+.v-leve .mais-ind { border: 1px solid var(--linha); color: var(--primaria) !important; }
+.v-leve .amplia { color: var(--tinta-2); }
+.v-leve .amplia .i { color: var(--dourado-texto); margin-top: 1px; }
+.v-leve .fontes-l small.amplia-f { color: var(--tinta-2); }
+
+/* B: uma missa por linha, o que a fonte amplia logo embaixo dela */
+.lista-missas { list-style: none; margin: 0; padding: 0; }
+.lista-missas li { display: flex; align-items: flex-start; gap: 7px; padding: 5px 0; }
+.lista-missas li + li { border-top: 1px solid var(--linha); }
+.lista-missas li > .ponto-cor { margin-top: 5px; }
+.lista-missas li > .sem-cor { width: 8px; flex-shrink: 0; }
+.lista-missas .txt { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; padding-top: 1px; }
+.lista-missas .txt small { display: flex; gap: 4px; margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: var(--tinta-2); }
+.lista-missas .txt small .i { color: var(--dourado-texto); margin-top: 1px; }
+.lista-missas .x { display: grid; place-items: center; width: 24px; height: 24px; margin: -2px -4px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tinta-2); flex-shrink: 0; }
+.lista-missas .x:hover { background: var(--superficie-2); color: var(--tinta); }
+.lista-missas li.mais { padding: 4px 0 0; }
+
+/* C: com mais de uma indicação, cada uma é um resumo que abre */
+.resumo-ind { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--linha); background: none; text-align: left; }
+.v-leve h5 + .resumo-ind { border-top: 0; padding-top: 0; }
+.resumo-ind .txt { flex: 1; min-width: 0; }
+.resumo-ind .num { display: block; font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.resumo-ind b { display: block; font-size: 12.5px; font-weight: 600; margin-top: 1px; }
+.resumo-ind .onde-r { display: block; font-size: 11.5px; color: var(--tinta-2); }
+.resumo-ind small { display: flex; gap: 4px; margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: var(--tinta-2); }
+.resumo-ind small .i { color: var(--dourado-texto); margin-top: 1px; }
+.resumo-ind .editar { flex-shrink: 0; margin-top: 14px; color: var(--primaria); font-size: 11px; font-weight: 600; }
+.resumo-ind:hover .editar { text-decoration: underline; }
+
+/* D: no formulário, só os resumos (cada um abre o modal) */
+.v-d .resumo-ind { align-items: center; width: calc(100% + 24px); margin: 0 -12px; padding: 10px 12px; }
+.v-d .resumo-ind:hover { background: var(--superficie-2); }
+.v-d h5 + .resumo-ind { padding-top: 6px; }
+.v-d .resumo-ind > .i { color: var(--tinta-2); }
+.resumo-ind .falta { color: var(--primaria); font-weight: 600; }
+.resumo-ind.vazia b { color: var(--primaria); }
+.resumo-ind.destaque { animation: destacar 1.8s ease-out; }
+@keyframes destacar { from { background: var(--dourado-suave); } }
+.v-d .mais-ind { justify-content: flex-start; width: auto; height: 34px; margin-top: 2px; padding: 0; border: 0; background: none; }
+.v-d .mais-ind:hover { background: none; text-decoration: underline; }
+
+/* D: o modal (no celular, a folha que sobe de baixo; as janelas dos momentos e das missas abrem por cima) */
+.modal-ind { position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: flex-end; background: light-dark(rgb(0 0 0 / .38), rgb(0 0 0 / .62)); }
+.folha { display: flex; flex-direction: column; min-height: 55%; max-height: calc(100% - 44px); background: var(--superficie); border: 1px solid light-dark(transparent, var(--linha)); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / .18); }
+.folha.entra { animation: subir .22s ease-out; }
+@keyframes subir { from { transform: translateY(48px); opacity: .5; } }
+.folha-alca { width: 36px; height: 4px; border-radius: 2px; background: var(--linha); margin: 7px auto 0; flex-shrink: 0; }
+.folha-cab { display: flex; align-items: center; gap: 6px; padding: 2px 8px 8px 16px; border-bottom: 1px solid var(--linha); flex-shrink: 0; }
+.folha-cab div { flex: 1; min-width: 0; }
+.folha-cab h4 { margin: 0; font: 600 16px var(--serif); }
+.folha-cab small { display: block; color: var(--tinta-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folha-corpo { flex: 1; overflow-y: auto; padding: 12px 16px 6px; scrollbar-width: none; }
+.folha-corpo::-webkit-scrollbar { display: none; }
+.folha .obrig { display: none; }
+.folha-pe { display: flex; gap: 8px; padding: 9px 12px 18px; border-top: 1px solid var(--linha); flex-shrink: 0; }
+.erro-campo { margin: 5px 0 0; font-size: 10.5px; line-height: 1.4; color: var(--erro); }
+.erro-campo.depois { margin: -4px 0 8px; }
+.remover-ind { display: block; margin: 16px auto 4px; padding: 6px 10px; border: 0; background: none; font-size: 11.5px; color: var(--tinta-2) !important; }
+.remover-ind:hover { color: var(--erro) !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-direita" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-cifra" viewBox="0 0 24 24"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></symbol>
+    <symbol id="i-ouvir" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-montar" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+    <symbol id="i-salvos" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-conta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></symbol>
+    <symbol id="i-livro" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  </defs>
+</svg>
+
+<div class="pagina">
+  <header class="doc-topo">
+    <div>
+      <b>Repertório para Missa</b>
+      <small>Proposta · Uma música, várias missas · 02/12/2026 · revisão: o visual do "Quando cantar" e a opção D (o modal)</small>
+    </div>
+    <div class="seg-doc" role="group" aria-label="Tema">
+      <button type="button" data-tema="" aria-pressed="true">Auto</button>
+      <button type="button" data-tema="light" aria-pressed="false">Claro</button>
+      <button type="button" data-tema="dark" aria-pressed="false">Escuro</button>
+    </div>
+  </header>
+
+  <h1>Uma música, várias missas</h1>
+  <p class="lede">Hoje cada música tem uma lista de momentos e um só "Em quais missas". A proposta: a música pode
+    ter mais de uma <b>indicação</b>, isto é, os momentos e as missas em que eles valem. Com uma indicação só, o
+    formulário fica como hoje. Os celulares abaixo são navegáveis e estão ligados entre si: o que você muda no
+    formulário de "O justo crescerá" aparece na página da música, na lista e nas montagens.</p>
+  <p class="lede" style="margin-top:12px">A revisão de agora é a primeira seção,
+    <a href="#visual">"Quando cantar", mais leve</a>, com a <a href="#opcao-d">opção D</a> (cada indicação num
+    modal). Para ver a fonte funcionando, vá para
+    <a href="#fontes">A fonte, funcionando</a>.</p>
+
+  <section class="secao" id="visual">
+    <div class="sobretitulo">Revisão · o visual</div>
+    <h2>"Quando cantar", mais leve</h2>
+    <p>No app, a tela ficou pesada, e o "+2" não diz do que se trata: é preciso ler a frase embaixo. O que pesa:</p>
+    <ol class="passos">
+      <li><b>Seis blocos azul-marinho cheios</b> num pedaço pequeno da tela: os momentos, as missas e o escolhido
+        de "Em quais missas". Eles disputam a atenção com o "Salvar", que deveria ser o único cheio.</li>
+      <li><b>Moldura dentro de moldura:</b> o quadro "Quando cantar", o de cada indicação e a linha embaixo do número.</li>
+      <li><b>Vermelho em seis lugares:</b> os quatro asteriscos e os dois "Remover". O vermelho é para erro e perigo.</li>
+      <li><b>Três sinais dourados para uma coisa só</b> (o contorno, o "+2" e a frase), e o que mais aparece, o "+2",
+        não diz o quê.</li>
+      <li><b>"Missas *" repete</b> o que o seletor logo acima já diz, e "+ Momento", "+ Missa" e "Também em outro
+        momento" são três contornos tracejados.</li>
+    </ol>
+
+    <h3>O que muda nas opções</h3>
+    <ul>
+      <li>As fichas ficam em <b>azul-claro</b>. O marinho cheio fica só para o "Salvar".</li>
+      <li>Em "Em quais missas", o escolhido fica <b>branco sobre o cinza</b>, como um interruptor.</li>
+      <li>A indicação <b>perde a moldura</b>: uma linha fina separa uma da outra. O número e o "Remover" ficam em
+        cinza; o "Remover" fica vermelho só ao tocar.</li>
+      <li>Saem o rótulo "Missas *" e os tracejados de "+ Momento" e "+ Missa", que viram texto azul.</li>
+      <li><b>Saem o "+2" e o contorno dourado.</b> No lugar, uma frase curta diz onde mais a música vale, com o
+        livro (a fonte) em dourado.</li>
+    </ul>
+    <p>De uma opção para outra, muda <b>onde fica essa frase</b> e se as indicações ficam abertas. Os quatro
+      celulares mostram a mesma música, com a fonte Gradual Simples · Comum dos Santos, e andam juntos: mude num e
+      veja nos outros. O exemplo de cima troca o número de indicações.</p>
+    <div class="controle-missa"><div class="seg-doc" role="group" aria-label="Exemplo" id="exemplo-visual"></div></div>
+    <div class="galeria quatro">
+      <figure class="figura">
+        <div class="rotulo cinza">Como está no app</div>
+        <div class="fone alto" id="fone-v-app"></div>
+        <figcaption><b>O seu print</b>, para comparar.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">A · Fichas suaves</div>
+        <div class="fone alto" id="fone-v-a"></div>
+        <figcaption><b>A menor mudança.</b> As missas continuam em fichas. A ficha que a fonte amplia ganha o livro,
+          e a frase embaixo diz onde mais a música vale.
+          <ul>
+            <li><b>A favor:</b> compacta; muda quase só as cores.</li>
+            <li><b>Contra:</b> a frase continua longe da ficha: quem liga as duas é o livro.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">B · Uma missa por linha</div>
+        <div class="fone alto" id="fone-v-b"></div>
+        <figcaption><b>Como na página da música.</b> Cada missa numa linha, com o X à direita. O que a fonte amplia
+          fica <b>logo embaixo da ficha</b>, com as palavras da página da música: "e, pelo Gradual Simples, no Comum
+          dos Pastores e no Comum dos Doutores da Igreja".
+          <ul>
+            <li><b>A favor:</b> sem número nem legenda, não há o que decifrar; o nome longo cabe inteiro; o
+              formulário mostra o mesmo que a página da música.</li>
+            <li><b>Contra:</b> uma linha por missa: com muitas missas, a indicação cresce.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">C · A B, com as indicações fechadas</div>
+        <div class="fone alto" id="fone-v-c"></div>
+        <figcaption><b>Para quando houver várias.</b> Com mais de uma indicação, cada uma vira um resumo (os
+          momentos, as missas e o que a fonte amplia) e abre em "Editar". Só uma fica aberta por vez, e "Pronto"
+          fecha. Com uma indicação só, é a B.
+          <ul>
+            <li><b>A favor:</b> a tela fica curta com três indicações ou mais, e o resumo já serve de conferência.</li>
+            <li><b>Contra:</b> um toque a mais para mudar. Ao salvar com algo faltando, abre a indicação que falta.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3 id="opcao-d">D · A C, com cada indicação num modal</h3>
+    <p>Na C, a indicação aberta no meio do formulário ainda pesa. Na D, ela sai de lá:</p>
+    <ul>
+      <li>O formulário mostra <b>só os resumos</b>, com uma indicação ou com várias. Tocar num deles abre a
+        indicação num <b>modal</b>: no celular, uma folha que sobe de baixo; no computador, uma janela no meio.</li>
+      <li>O modal mexe numa <b>cópia</b>. "Cancelar", o X e o toque fora descartam; "Concluir" aplica. Os outros
+        celulares desta seção só mudam depois do "Concluir".</li>
+      <li>"Concluir" não fecha sem momento ou sem missa: diz o que falta embaixo do campo. Assim o formulário
+        nunca fica com uma indicação pela metade.</li>
+      <li>"+ Momento" e "+ Missa" abrem, por cima do modal, as janelas que já existem. No app, o "voltar" do
+        celular fecha só a de cima.</li>
+      <li>A janela das missas <b>marca várias de uma vez</b>, como a dos momentos: tocar marca ou desmarca, e
+        "Pronto · 3 missas" fecha (vale também nos outros celulares desta página).</li>
+      <li>"+ Também em outro momento" abre o modal vazio, e a linha só aparece no formulário depois do
+        "Concluir". "Remover esta indicação" fica no fim do modal, em cinza, só com duas indicações ou mais.</li>
+    </ul>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">D · Editar a música</div>
+        <div class="fone alto" id="fone-v-d"></div>
+        <figcaption><b>A mesma música dos quatro de cima</b> (o exemplo lá em cima vale também aqui). Toque num
+          resumo para editar.
+          <ul>
+            <li><b>A favor:</b> o formulário fica curto e calmo; quem edita tem espaço e uma indicação por vez;
+              cancelar fica claro.</li>
+            <li><b>Contra:</b> um toque a mais nas músicas simples, e duas camadas (o modal e, por cima, a janela
+              dos momentos ou das missas).</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">D · Música nova</div>
+        <div class="fone alto" id="fone-v-d-nova"></div>
+        <figcaption><b>Começa com uma linha para tocar:</b> "Escolha os momentos e as missas". Ela já é a 1ª
+          indicação, vazia: escolher a fonte antes ainda preenche as missas, como hoje (experimente "+ Fonte" e
+          depois a linha). "+ Também em outro momento" só aparece depois que a 1ª tiver alguma coisa.</figcaption>
+      </figure>
+    </div>
+    <p class="nota"><b>Recomendação: a D.</b> Junta o que a B e a C têm de bom (uma missa por linha, o que a fonte
+      amplia embaixo da ficha, as indicações em resumo) e tira a edição do meio do formulário. A base leve (as
+      cores, o seletor, sem moldura) vale para ela também. No app, o modal segue o padrão das janelas de hoje: a
+      folha no celular, a janela no computador, e o "voltar" fecha.</p>
+  </section>
+
+  <section class="secao" id="caso">
+    <div class="sobretitulo">O caso</div>
+    <h2>O justo crescerá como a palmeira</h2>
+    <p>Uma música, três missas, dois momentos:</p>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">ENTRADA</span><b>São José</b><p>19/03 · Solenidade</p></div>
+      <div class="cartao-doc"><span class="num">ENTRADA</span><b>Comum dos Santos e Santas</b><p>E, por ele, nos santos que usam esse Comum.</p></div>
+      <div class="cartao-doc"><span class="num">OFERTÓRIO</span><b>Natividade de São João Batista</b><p>24/06 · Solenidade</p></div>
+    </div>
+    <p style="margin-top:20px">Hoje, marcar Entrada e Ofertório faz os dois valerem em todas as missas da música:
+      ela apareceria no Ofertório de São José e na Entrada de São João Batista. Além disso, "Uma missa" aceita uma só.</p>
+    <p class="nota decidido"><b>Decidido: a missa citada vence o Comum.</b> São João Batista usa o Comum dos Santos e
+      Santas. Como a 2ª indicação cita São João Batista pelo nome, lá vale só ela (Ofertório), e a Entrada que viria
+      pelo Comum fica de fora. As indicações de "Todas" e de "Um tempo" continuam somando, como hoje.</p>
+  </section>
+
+  <section class="secao" id="formulario">
+    <div class="sobretitulo">O cadastro</div>
+    <h2>"Quando cantar", com mais de uma indicação</h2>
+    <p>À esquerda, o formulário de hoje. No meio, uma música nova: com uma indicação, quase nada muda. À direita, o
+      exemplo, com as duas indicações.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo cinza">Como está</div>
+        <div class="fone" id="fone-hoje"></div>
+        <figcaption><b>O que não dá para dizer.</b>
+          <ul>
+            <li>Entrada e Ofertório valem juntos, em todas as missas da música.</li>
+            <li>"Uma missa" aceita uma só: o Comum e São João Batista não cabem.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Música nova</div>
+        <div class="fone" id="fone-nova"></div>
+        <figcaption><b>Com uma indicação, é o de hoje.</b>
+          <ul>
+            <li>"Uma missa" vira <b>"Missas"</b>, com várias fichas; "+ Missa" abre a janela de missas que já existe.</li>
+            <li>No fim, <b>"+ Também em outro momento"</b> abre a 2ª indicação.</li>
+            <li>Escolher a fonte com "Missas" vazio preenche a ficha, como hoje. Experimente "+ Fonte".</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">O exemplo</div>
+        <div class="fone" id="fone-justo-1"></div>
+        <figcaption><b>Duas indicações.</b>
+          <ul>
+            <li>Com mais de uma, cada indicação ganha a moldura, o número e o "Remover".</li>
+            <li>A 2ª já começa em "Missas", o caso mais comum.</li>
+            <li>O aviso de erro diz qual indicação falta ("Na 2ª indicação, marque ao menos um momento").</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="secao" id="musica">
+    <div class="sobretitulo">Ver e achar</div>
+    <h2>A página da música e a lista</h2>
+    <p>Os dois celulares mostram "O justo crescerá" como está no formulário acima. Mude as indicações lá e veja aqui.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">A música</div>
+        <div class="fone" id="fone-musica"></div>
+        <figcaption><b>Uma linha por indicação</b>: os momentos em etiquetas e, embaixo, as missas com o ponto da
+          cor litúrgica (os Comuns não têm cor). Com a fonte, a ficha que ela amplia diz onde mais vale. Com uma
+          indicação só, o quadro fica como hoje.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">A lista</div>
+        <div class="fone" id="fone-lista"></div>
+        <figcaption><b>A linha resume</b>: os momentos e a primeira missa, "e mais 2".
+          <ul>
+            <li>Com o filtro de uma missa, a linha diz o momento <b>naquela</b> missa. Toque em "Missa: São João Batista".</li>
+            <li>Os filtros de momento e de missa valem juntos na mesma indicação: "Entrada" + "São João Batista" não acha esta música.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="secao" id="montagem">
+    <div class="sobretitulo">Na montagem</div>
+    <h2>Em cada missa, o momento certo</h2>
+    <p>Escolha a missa. O celular mostra onde "O justo crescerá" é sugerida (as outras músicas ficam de fora do
+      protótipo); ao lado, que indicação valeu e por quê.</p>
+    <div class="controle-missa"><div class="seg-doc" role="group" aria-label="Missa" id="escolha-1"></div></div>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Montar</div>
+        <div class="fone alto" id="fone-montar-1"></div>
+      </figure>
+      <figure class="figura larga">
+        <div class="rotulo">Por quê</div>
+        <div class="cartao-doc porque" id="porque-1"></div>
+        <p class="nota" style="font-size:14px"><b>A regra, em uma frase:</b> numa missa, valem as indicações que a
+          citam pelo nome; só sem nenhuma delas valem as que chegam pelo Comum (pela ficha ou pela fonte que a
+          amplia). "Todas" e "Um tempo" sempre somam. Nas solenidades e memórias, as músicas do tempo continuam
+          escondidas na entrada, no ofertório, na comunhão e no canto final, como hoje.</p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="secao" id="fontes">
+    <div class="sobretitulo">Pergunta 2 · a recomendação A, funcionando</div>
+    <h2>A fonte, funcionando</h2>
+    <p class="nota decidido"><b>Do que você disse:</b> em São João Maria Vianney a música é <b>Entrada</b> (o
+      Ofertório é só da missa de São João Batista), e a etiqueta mostra <b>o que está no cadastro</b>: "Comum dos
+      Santos", não "Comum dos Pastores".</p>
+    <p>Isso ajustou a A. Do jeito que eu tinha descrito, o Comum dos Pastores e o dos Doutores entravam como fichas
+      separadas: a etiqueta em Vianney sairia "Comum dos Pastores", o mesmo erro do seu print. Agora a fonte não cria
+      fichas. Ela <b>amplia a ficha</b> da celebração dela que já está numa indicação:</p>
+    <ul>
+      <li>A ficha "Comum dos Santos e Santas" ganha o contorno dourado e o "+2"; a linha embaixo diz onde mais vale.</li>
+      <li>A música entra nesses Comuns com <b>os momentos daquela indicação</b>. Por isso Vianney é Entrada: a ficha
+        está na 1ª indicação, a da Entrada.</li>
+      <li>A etiqueta na montagem é <b>sempre a ficha da música</b>, "Comum dos Santos e Santas", também nos Comuns
+        a que ela só serve pela fonte. A música é do Comum dos Santos; o Comum dos Pastores nunca vira ficha nem
+        etiqueta.</li>
+      <li>Tudo à vista no formulário e na página da música. Tirou a ficha, a fonte deixa de valer na montagem (e o
+        formulário avisa).</li>
+    </ul>
+
+    <div class="controle-missa"><div class="seg-doc" role="group" aria-label="Missa" id="escolha-2"></div></div>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">O formulário</div>
+        <div class="fone" id="fone-justo-2"></div>
+        <figcaption>O mesmo de "O exemplo", lá em cima: os dois andam juntos.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Montar</div>
+        <div class="fone" id="fone-montar-2"></div>
+      </figure>
+      <figure class="figura larga">
+        <div class="cartao-doc">
+          <b>Experimente</b>
+          <ol class="passos">
+            <li>Na montagem, <b>São João Maria Vianney</b> (Comum dos Pastores): a música não aparece, porque nenhuma
+              ficha é do Comum dos Pastores.</li>
+            <li>No formulário, em "De onde vem", toque em <b>+ Fonte</b> e escolha <b>Gradual Simples · Comum dos
+              Santos</b>.</li>
+            <li>A ficha "Comum dos Santos e Santas" fica com o <b>+2</b> e a linha "vale também no Comum dos Pastores e
+              no Comum dos Doutores da Igreja".</li>
+            <li>Vianney: <b>Entrada</b>, com a etiqueta <b>Comum dos Santos e Santas</b> (a ficha da música), e não
+              "Comum dos Pastores".</li>
+            <li>São João Batista: continua só no <b>Ofertório</b> (a citada vence).</li>
+            <li>Tire a ficha "Comum dos Santos e Santas": a linha some, "De onde vem" avisa que a fonte ficou sem ficha,
+              e Vianney deixa de mostrar a música.</li>
+          </ol>
+        </div>
+        <div class="rotulo" style="margin-top:20px">Por quê</div>
+        <div class="cartao-doc porque" id="porque-2"></div>
+      </figure>
+    </div>
+
+    <h3>Para comparar</h3>
+    <div class="prosecontra">
+      <div class="cartao-doc">
+        <span class="num">HOJE (O SEU PRINT)</span><b>A fonte amplia sem aparecer, e com a etiqueta errada</b>
+        <div class="mini">
+          <p class="rot-peq">Na montagem de São João Maria Vianney · Entrada</p>
+          <b style="font-size:12.5px">O justo como o lírio brotará</b>
+          <div style="font-size:11px;color:var(--tinta-2)">Gradual Simples · Comum dos Santos</div>
+          <span class="selo">Comum dos Pastores</span>
+        </div>
+        <p>A música chega a Vianney pela fonte, mas a etiqueta é o Comum que Vianney usa, e não o que está no cadastro.
+          No formulário nada diz que ela vale ali.</p>
+      </div>
+      <div class="cartao-doc">
+        <span class="num">B</span><b>A fonte continua por trás</b>
+        <ul>
+          <li>As celebrações da fonte valem sem aparecer, com os momentos da <b>1ª indicação</b>.</li>
+          <li><b>A favor:</b> nada muda nas músicas de hoje.</li>
+          <li><b>Contra:</b> a 1ª indicação vira especial (trocar a ordem muda a montagem), e nada na tela explica
+            por que a música aparece em Vianney.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="codigo">
+    <div class="sobretitulo">Para quem vai fazer</div>
+    <h2>O que muda</h2>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th>Onde</th><th>Mudança</th></tr></thead>
+        <tbody>
+          <tr><td>Banco (013)</td><td><code>musicas.usos JSONB</code>, uma lista de <code>{momentos, abrangencia, tempo_liturgico, missas[], semana_de, semana_ate}</code>,
+            com o CHECK <code>usos_validos()</code>. Um trigger confere se as missas existem, e apagar uma missa em uso é
+            bloqueado. <code>momentos</code> vira a soma das indicações; <code>abrangencia</code>, <code>tempo_liturgico</code>,
+            <code>missa_id</code> e <code>semana_*</code> ficam obsoletas, espelhando a 1ª indicação para o app antigo
+            ainda aberto (com 2 ou mais indicações, ele recebe "Atualize o app"). O <code>juntar_momentos</code> passa
+            a trocar dentro de <code>usos</code>. O histórico ignora as colunas espelhadas. Nas músicas com fonte
+            cuja celebração não está em <code>missa_id</code>, a migração põe a ficha da 1ª celebração da fonte:
+            a montagem continua sugerindo nas mesmas missas de hoje.</td></tr>
+          <tr><td>Montagem</td><td>O <code>encaixe()</code> (<code>lib/missas.ts</code>) devolve o encaixe <b>por momento</b>,
+            com a regra da missa citada. A fonte vale junto da ficha de uma das celebrações dela, com os momentos daquela
+            indicação. A etiqueta é sempre a ficha da música (a que a fonte amplia, quando a música chega pela fonte), e
+            nunca o Comum da missa escolhida. O <code>dadosDe</code> (<code>app/page.tsx</code>) usa o encaixe daquele momento.</td></tr>
+          <tr><td>Hoje, já</td><td>A etiqueta errada do print ("Comum dos Pastores" numa música do Comum dos Santos) é um
+            erro do <code>encaixe()</code> atual: o <code>motivo</code> usa o Comum da missa escolhida, e não o Comum
+            da música. A correção: quando a música chega pela fonte, a etiqueta é a missa da música ("Em quais
+            missas"), se a fonte é dela, ou a missa da fonte. Dá para corrigir antes, à parte.</td></tr>
+          <tr><td>Formulário</td><td><code>components/quando-cantar.tsx</code> (novo): as indicações, com o
+            <code>SeletorDeMomentos</code>, o <code>SemanasIndicadas</code> e a janela de missas, que já existem. A ficha
+            ampliada (contorno e "+N", a linha embaixo) e, em "De onde vem", o aviso da fonte sem ficha.
+            <code>aplicarIndicacao</code> preenche a 1ª indicação vazia, como hoje.</td></tr>
+          <tr><td>Telas</td><td>A página da música (uma linha por indicação, com o que a fonte amplia), a lista (resumo e
+            filtros por indicação) e o histórico ("Quando cantar: saiu / entrou"; os registros antigos continuam legíveis).</td></tr>
+          <tr><td>Publicação</td><td>A 013 vai para a nuvem antes do código. Ela depende da 012 (o trigger do
+            histórico): a branch nova sai da <code>develop</code> depois de fechar a do histórico.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ───────────── Dados do protótipo ───────────── */
+const MOMENTOS = ["Entrada", "Ato Penitencial", "Kyrie", "Glória", "Salmo", "Sequência", "Aclamação", "Ofertório",
+  "Santo", "Cordeiro", "Comunhão", "Pós-comunhão", "Final"];
+const DOMINICAL = ["Entrada", "Ato Penitencial", "Kyrie", "Glória", "Salmo", "Aclamação", "Ofertório", "Santo",
+  "Cordeiro", "Comunhão", "Pós-comunhão", "Final"];
+const FERIAL = DOMINICAL.filter((m) => m !== "Glória" && m !== "Pós-comunhão");
+const TEMPOS = ["Advento", "Tempo do Natal", "Quaresma", "Tempo Pascal", "Tempo Comum"];
+
+/* Na ordem do seletor do cadastro: os tempos, os santos pela data, os Comuns. Os Comuns de cada santo são os
+   do catálogo (Vianney, presbítero: Pastores; São José, São João Batista e São Francisco: Santos). */
+const MISSAS = [
+  { id: "adv1", nome: "1º Domingo do Advento", grupo: "Advento", cor: "roxo", comuns: [], tempos: ["Advento"], grau: "Domingo", modelo: DOMINICAL.filter((m) => m !== "Glória") },
+  { id: "tc15", nome: "15º Domingo do Tempo Comum", grupo: "Tempo Comum", cor: "verde", comuns: [], tempos: ["Tempo Comum"], grau: "Domingo", modelo: DOMINICAL },
+  { id: "sj", nome: "São José", data: "19/03", grupo: "Santos · Março", cor: "branco", comuns: ["santos"], tempos: ["Quaresma"], grau: "Solenidade", modelo: DOMINICAL },
+  { id: "sjb", nome: "Natividade de São João Batista", data: "24/06", grupo: "Santos · Junho", cor: "branco", comuns: ["santos"], tempos: ["Tempo Comum"], grau: "Solenidade", modelo: DOMINICAL },
+  { id: "vianney", nome: "São João Maria Vianney", data: "04/08", grupo: "Santos · Agosto", cor: "branco", comuns: ["pastores"], tempos: ["Tempo Comum"], grau: "Memória", modelo: FERIAL },
+  { id: "francisco", nome: "São Francisco de Assis", data: "04/10", grupo: "Santos · Outubro", cor: "branco", comuns: ["santos"], tempos: ["Tempo Comum"], grau: "Memória", modelo: FERIAL },
+  { id: "c-martires", nome: "Comum dos Mártires", grupo: "Comuns", comum: "martires", comuns: [], tempos: [] },
+  { id: "c-pastores", nome: "Comum dos Pastores", grupo: "Comuns", comum: "pastores", comuns: [], tempos: [] },
+  { id: "c-doutores", nome: "Comum dos Doutores da Igreja", grupo: "Comuns", comum: "doutores", comuns: [], tempos: [] },
+  { id: "c-virgens", nome: "Comum das Virgens", grupo: "Comuns", comum: "virgens", comuns: [], tempos: [] },
+  { id: "c-santos", nome: "Comum dos Santos e Santas", grupo: "Comuns", comum: "santos", comuns: [], tempos: [] },
+];
+const MISSA = Object.fromEntries(MISSAS.map((m) => [m.id, m]));
+const rotuloNoSeletor = (m) => (m.data ? `${m.data} · ${m.nome}` : m.nome);
+
+/* As fontes do protótipo: algumas missas do Gradual Simples, com as celebrações de cada uma (como em
+   lib/fontes.ts: o Comum dos Santos do livro serve para os Comuns dos Santos, dos Pastores e dos Doutores), e
+   um livro que não diz missa nenhuma. */
+const FONTES = [
+  { id: "gs:comum-santos", livro: "Gradual Simples", nome: "Comum dos Santos", grupo: "Gradual Simples · Comuns", celebracoes: ["c-santos", "c-pastores", "c-doutores"] },
+  { id: "gs:comum-santas", livro: "Gradual Simples", nome: "Comum das Santas", grupo: "Gradual Simples · Comuns", celebracoes: ["c-virgens", "c-santos"] },
+  { id: "gs:comum-martires", livro: "Gradual Simples", nome: "Comum dos Mártires", grupo: "Gradual Simples · Comuns", celebracoes: ["c-martires"] },
+  { id: "gs:santo-03-19", livro: "Gradual Simples", nome: "São José", grupo: "Gradual Simples · Santos", celebracoes: ["sj"] },
+  { id: "gs:santo-06-24", livro: "Gradual Simples", nome: "Natividade de São João Batista", grupo: "Gradual Simples · Santos", celebracoes: ["sjb"] },
+  { id: "hinario", livro: "Hinário Litúrgico da CNBB", nome: null, grupo: "Outros livros", celebracoes: [] },
+];
+const FONTE = Object.fromEntries(FONTES.map((f) => [f.id, f]));
+const rotuloDaFonte = (id) => { const f = FONTE[id]; return f.nome ? `${f.livro} · ${f.nome}` : f.livro; };
+
+const novaIndicacao = () => ({ momentos: [], onde: "missas", missas: [], tempo: "" });
+/** A indicação ainda sem nada (a da música nova): nem momento, nem onde valer. */
+const indicacaoVazia = (u) => !u.momentos.length && (u.onde === "missas" ? !u.missas.length : u.onde === "tempo" ? !u.tempo : false);
+
+/* "O justo crescerá": o mesmo estado nos formulários, na música, na lista e nas montagens. */
+const JUSTO = {
+  titulo: "O justo crescerá como a palmeira",
+  usos: [
+    { momentos: ["Entrada"], onde: "missas", missas: ["sj", "c-santos"], tempo: "" },
+    { momentos: ["Ofertório"], onde: "missas", missas: ["sjb"], tempo: "" },
+  ],
+  fontes: [],
+};
+const OUTRAS = [
+  { titulo: "Eu sou o pão vivo", autores: "Pe. Tiago Rocha", tem: "cifra, vídeo", fontes: [], usos: [{ momentos: ["Comunhão"], onde: "todas", missas: [], tempo: "" }] },
+  { titulo: "Glória a Deus nas alturas", autores: "L: Ir. Clara Mendes · M: Frei Bento Lima", tem: "cifra", fontes: [], usos: [{ momentos: ["Glória"], onde: "todas", missas: [], tempo: "" }] },
+  { titulo: "Preparai os caminhos", autores: "Frei Bento Lima", tem: "cifra, partitura, vídeo", fontes: [], usos: [{ momentos: ["Entrada", "Final"], onde: "tempo", missas: [], tempo: "Advento" }] },
+  { titulo: "Vem, Senhor, não tardes", autores: "L: Ir. Clara Mendes · M: Pe. Tiago Rocha, SJ", tem: "cifra, vídeo", fontes: [], usos: [{ momentos: ["Entrada"], onde: "missas", missas: ["adv1"], tempo: "" }] },
+];
+
+/* Quem desenha o estado de "O justo crescerá"; quem mudou não se redesenha (perderia o foco). */
+const ouvintes = [];
+const mudou = (origem, grupo = ouvintes) => grupo.forEach((o) => o.dono !== origem && o.f());
+
+/* ───────────── As regras ───────────── */
+const porOrdem = (a, b) => MOMENTOS.indexOf(a) - MOMENTOS.indexOf(b);
+const ordinal = (i) => `${i + 1}ª`;
+const noTempo = (t) => (t === "Quaresma" ? "na Quaresma" : `no ${t}`);
+const nomeDoComum = (c) => MISSAS.find((m) => m.comum === c).nome;
+const juntar = (lista) => (lista.length < 2 ? lista.join("") : `${lista.slice(0, -1).join(", ")} e ${lista[lista.length - 1]}`);
+/** "no Comum dos Pastores e no Comum dos Doutores da Igreja" (como o nasCelebracoes do app) */
+const nasCelebracoes = (ids) => juntar(ids.map((id) => (MISSA[id].comum ? `no ${MISSA[id].nome}` : `em ${MISSA[id].nome}`)));
+
+/**
+ * O que cada fonte amplia nesta indicação: a fonte vale junto da ficha de uma das celebrações dela, e leva a
+ * música às outras (o Comum dos Santos do Gradual Simples, com a ficha "Comum dos Santos e Santas", leva aos
+ * Comuns dos Pastores e dos Doutores). Só nas indicações de "Missas".
+ */
+function ampliacoes(u, fontes) {
+  if (u.onde !== "missas") return [];
+  return fontes.flatMap((id) => {
+    const f = FONTE[id];
+    const ficha = u.missas.find((m) => f.celebracoes.includes(m));
+    const extras = f.celebracoes.filter((c) => !u.missas.includes(c));
+    return ficha && extras.length ? [{ fonte: f, ficha, extras }] : [];
+  });
+}
+
+/** Como a indicação chega à missa: 1 citada, 2 pelo Comum, 4 pelo tempo, 5 todas; null se não chega. */
+function encaixeDaIndicacao(u, missa, fontes) {
+  if (!u.momentos.length) return null;
+  if (u.onde === "todas") return { nivel: 5, motivo: null, como: "vale em todas as missas" };
+  if (u.onde === "tempo")
+    return u.tempo && missa.tempos.includes(u.tempo) ? { nivel: 4, motivo: null, como: `vale ${noTempo(u.tempo)}` } : null;
+  if (u.missas.includes(missa.id)) return { nivel: 1, motivo: "Própria", como: "cita esta missa pelo nome" };
+  // A etiqueta é o que está no cadastro: a ficha (e não o Comum da missa escolhida).
+  const ficha = u.missas.map((id) => MISSA[id]).find((m) => m.comum && missa.comuns.includes(m.comum));
+  if (ficha) return { nivel: 2, motivo: ficha.nome, como: `tem a ficha <b>${ficha.nome}</b>, que esta missa usa` };
+  for (const a of ampliacoes(u, fontes)) {
+    if (a.extras.includes(missa.id))
+      return { nivel: 1, motivo: "Própria", como: `chega pela fonte ${rotuloDaFonte(a.fonte.id)}, junto da ficha ${MISSA[a.ficha].nome}` };
+    const c = a.extras.map((id) => MISSA[id]).find((m) => m.comum && missa.comuns.includes(m.comum));
+    // A etiqueta é a ficha da música (ela é do Comum dos Santos; ao dos Pastores, só serve também).
+    if (c)
+      return {
+        nivel: 2,
+        motivo: MISSA[a.ficha].nome,
+        como: `tem a ficha ${MISSA[a.ficha].nome}, que a fonte <b>${rotuloDaFonte(a.fonte.id)}</b> amplia até o ${c.nome}, que esta missa usa`,
+      };
+  }
+  return null;
+}
+
+/** A missa citada vence o Comum; "Todas" e "Um tempo" somam. Devolve o encaixe de cada momento. */
+function avaliar(musica, missa) {
+  const lista = musica.usos.map((u, i) => ({ u, i, e: encaixeDaIndicacao(u, missa, musica.fontes), fora: false }));
+  const citada = lista.some((x) => x.e && x.e.nivel === 1);
+  const porMomento = new Map();
+  for (const x of lista) {
+    if (!x.e) continue;
+    if (citada && x.e.nivel === 2) { x.fora = true; continue; }
+    for (const mo of x.u.momentos) {
+      const atual = porMomento.get(mo);
+      if (!atual || x.e.nivel < atual.nivel) porMomento.set(mo, x.e);
+    }
+  }
+  return { lista, porMomento };
+}
+
+/** O destino de cada indicação, para os resumos ("São José e mais 2"). */
+function destinos(usos) {
+  return usos.flatMap((u) =>
+    u.onde === "todas" ? ["Todas as missas"] : u.onde === "tempo" ? (u.tempo ? [u.tempo] : []) : u.missas.map((id) => MISSA[id].nome)
+  );
+}
+function resumoDaLinha(usos) {
+  const momentos = [...new Set(usos.flatMap((u) => u.momentos))].sort(porOrdem).join(", ") || "Sem momento";
+  const d = [...new Set(destinos(usos))];
+  const onde = d.length === 0 ? "—" : d.length === 1 ? d[0] : `${d[0]} e mais ${d.length - 1}`;
+  return `${momentos} · ${onde}`;
+}
+
+/** A fonte está junto de alguma ficha? (Sem celebração, como o Hinário, não precisa.) */
+function ondeAFonteVale(musica, id) {
+  const f = FONTE[id];
+  if (!f.celebracoes.length) return { tipo: "nada" };
+  const i = musica.usos.findIndex((u) => u.onde === "missas" && u.missas.some((m) => f.celebracoes.includes(m)));
+  if (i < 0) return { tipo: "solta", f };
+  const u = musica.usos[i];
+  const ficha = u.missas.find((m) => f.celebracoes.includes(m));
+  const extras = f.celebracoes.filter((c) => !u.missas.includes(c));
+  return { tipo: extras.length ? "amplia" : "junto", f, i, ficha, extras, varias: musica.usos.length > 1 };
+}
+
+/* ───────────── Peças do celular ───────────── */
+const ic = (nome, cls = "") => `<svg class="i ${cls}"><use href="#i-${nome}"/></svg>`;
+const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const status = `<div class="f-status"><span>9:41</span><i></i></div>`;
+function abas(ativa) {
+  const lista = [["montar", "Montar"], ["salvos", "Salvos"], ["cifra", "Músicas"], ["conta", "Conta"]];
+  return `<nav class="f-abas">${lista
+    .map(([i, r]) => `<button type="button" class="f-aba ${r === ativa ? "ativa" : ""}"><span class="pilula">${ic(i)}</span>${r}</button>`)
+    .join("")}</nav>`;
+}
+function toast(el, texto) {
+  const t = el.querySelector(".f-toast");
+  if (!t) return;
+  t.textContent = texto;
+  t.classList.add("visivel");
+  clearTimeout(t._tempo);
+  t._tempo = setTimeout(() => t.classList.remove("visivel"), 2800);
+}
+const pontoDe = (m) => (m.cor ? `<span class="ponto-cor"></span>` : "");
+const corDe = (m) => (m.cor ? `data-cor="${m.cor}"` : "");
+
+/* ───────────── O formulário de hoje (estático) ───────────── */
+document.getElementById("fone-hoje").innerHTML = `${status}
+  <div class="f-topo"><button type="button" class="ico-btn">${ic("voltar")}</button>
+    <div class="tit"><h4>Editar música</h4><small>${JUSTO.titulo}</small></div>
+    <button type="button" class="ico-btn">${ic("menu")}</button></div>
+  <div class="f-tela estatico">
+    <section class="bloco"><h5>A música</h5>
+      <div class="campo"><label>Título <span class="obrig">*</span></label><div class="entrada">${JUSTO.titulo}</div></div></section>
+    <section class="bloco"><h5>Quando cantar</h5>
+      <div class="campo"><span class="rot-campo">Momentos <span class="obrig">*</span></span>
+        <div class="fichas"><span class="ficha">Entrada<button type="button">${ic("fechar", "p")}</button></span><span class="ficha">Ofertório<button type="button">${ic("fechar", "p")}</button></span><span class="ficha-mais">${ic("mais", "p")} Momento</span></div></div>
+      <div class="campo"><span class="rot-campo">Em quais missas</span>
+        <div class="seg-f"><button type="button">Todas</button><button type="button">Um tempo</button><button type="button" class="ativo">Uma missa</button></div></div>
+      <div class="campo"><span class="rot-campo">Missa <span class="obrig">*</span></span>
+        <div class="entrada falsa"><span>19/03 · São José</span>${ic("baixo", "p")}</div></div>
+    </section>
+    <section class="bloco"><h5>De onde vem</h5><p class="dica" style="margin:0">Nenhuma fonte.</p></section>
+  </div>
+  <div class="f-barra fim"><button type="button" class="btn btn-fant">Cancelar</button><button type="button" class="btn btn-pri btn-larga">Salvar</button></div>`;
+
+/* ───────────── O formulário proposto (navegável) ───────────── */
+class FoneFormulario {
+  /**
+   * estilo: "proposta" (o desta proposta), "app" (como está no app: o print), "a" (fichas suaves), "b" (uma
+   * missa por linha), "c" (a B, com as indicações fechadas num resumo) ou "d" (a C, com cada indicação num
+   * modal). grupo: os celulares que mostram a mesma música e se redesenham juntos.
+   */
+  constructor(el, musica, { nova = false, compartilhada = false, grupo = null, estilo = "proposta", semTitulo = false } = {}) {
+    this.el = el;
+    this.m = musica;
+    this.nova = nova;
+    this.estilo = estilo;
+    this.semTitulo = semTitulo;
+    this.grupo = grupo ?? (compartilhada ? ouvintes : null);
+    this.janela = null; // { tipo: "momentos" | "missas" | "fontes", i }
+    this.busca = "";
+    this.aviso = null; // { tipo: "ok" | "alerta", texto }: o que a fonte acabou de fazer
+    this.aberta = null; // C: a indicação aberta, com mais de uma
+    this.rascunho = null; // D: o modal aberto, { i (null = nova), u (a cópia que ele edita) }
+    this.erroModal = null; // D: { campo: "momentos" | "onde", texto }, o que falta para o "Concluir"
+    this.animar = false; // D: a folha sobe só ao abrir (não a cada mudança)
+    this.destaque = null; // D: a linha que o "Concluir" acabou de mudar
+    if (estilo === "app") el.classList.add("v-app");
+    else if (estilo !== "proposta") el.classList.add("v-leve");
+    if (estilo === "d") el.classList.add("v-d");
+    el.addEventListener("click", (e) => this.clique(e));
+    el.addEventListener("input", (e) => this.digitou(e));
+    el.addEventListener("change", (e) => this.trocou(e));
+    if (this.grupo) this.grupo.push({ dono: this, f: () => this.render() });
+    this.render();
+  }
+  get leve() { return ["a", "b", "c", "d"].includes(this.estilo); }
+  get emLista() { return ["b", "c", "d"].includes(this.estilo); }
+  alterou() {
+    this.render();
+    if (this.grupo) mudou(this, this.grupo);
+  }
+  /** A indicação de que se fala: a do formulário (pelo número) ou, na D, a cópia que o modal edita ("r"). */
+  ind(i) { return i === "r" ? this.rascunho.u : this.m.usos[i]; }
+  /** Mudou a cópia do modal: só este celular se redesenha (os outros, no "Concluir"). */
+  mexeu(i) {
+    if (i !== "r") return this.alterou();
+    this.erroModal = null;
+    this.render();
+  }
+  /** D: o que falta para o "Concluir"; null se nada. */
+  faltaNa(u) {
+    if (!u.momentos.length) return { campo: "momentos", texto: "Escolha ao menos um momento." };
+    if (u.onde === "missas" && !u.missas.length) return { campo: "onde", texto: "Escolha ao menos uma missa." };
+    if (u.onde === "tempo" && !u.tempo) return { campo: "onde", texto: "Escolha o tempo litúrgico." };
+    return null;
+  }
+  erroNo(i, campo) {
+    if (i !== "r" || this.erroModal?.campo !== campo) return "";
+    return `<p class="erro-campo ${campo === "onde" ? "depois" : ""}">${this.erroModal.texto}</p>`;
+  }
+  abrirModal(i, u, erro = null) {
+    Object.assign(this, { rascunho: { i, u }, erroModal: erro, animar: true, janela: null });
+    this.render();
+  }
+  /** A, B e C: "Pelo Gradual Simples, vale também no Comum dos Pastores e no ..." */
+  fraseDaFonte(a, varias) {
+    const frase = `pelo ${a.fonte.livro}, vale também ${nasCelebracoes(a.extras)}.`;
+    return varias ? `${MISSA[a.ficha].nome}: ${frase}` : frase[0].toUpperCase() + frase.slice(1);
+  }
+  /** B e C: as missas uma por linha; o que a fonte amplia, embaixo da ficha (as palavras da página da música). */
+  missasEmLista(u, i, amplia) {
+    const linhas = u.missas.map((id) => {
+      const m = MISSA[id];
+      const sub = amplia.filter((a) => a.ficha === id).map((a) =>
+        `<small>${ic("livro", "p")}<span>e, pelo ${a.fonte.livro}, ${nasCelebracoes(a.extras)}</span></small>`).join("");
+      return `<li ${corDe(m)}>${m.cor ? `<span class="ponto-cor"></span>` : `<span class="sem-cor"></span>`}
+        <span class="txt">${rotuloNoSeletor(m)}${sub}</span>
+        <button type="button" class="x" data-acao="tirar-missa" data-i="${i}" data-v="${id}" aria-label="Tirar ${m.nome}">${ic("fechar", "p")}</button></li>`;
+    }).join("");
+    return `<div class="campo"><ul class="lista-missas">${linhas}<li class="mais"><button type="button" class="ficha-mais" data-acao="abrir-missas" data-i="${i}">${ic("mais", "p")} ${u.missas.length ? "Missa" : "Escolher a missa"}</button></li></ul></div>`;
+  }
+  /** C: a indicação fechada, em resumo. */
+  resumo(u, i) {
+    const momentos = u.momentos.length ? [...u.momentos].sort(porOrdem).join(", ") : "Sem momento";
+    const onde = u.onde === "todas" ? "Todas as missas"
+      : u.onde === "tempo" ? u.tempo || "Falta escolher o tempo"
+      : u.missas.length ? u.missas.map((id) => MISSA[id].nome).join(", ") : "Falta escolher a missa";
+    const sub = ampliacoes(u, this.m.fontes).map((a) =>
+      `<small>${ic("livro", "p")}<span>e, pelo ${a.fonte.livro}, ${nasCelebracoes(a.extras)}</span></small>`).join("");
+    return `<button type="button" class="resumo-ind" data-acao="abrir-ind" data-i="${i}">
+      <span class="txt"><span class="num">${ordinal(i)} indicação</span><b>${momentos}</b><span class="onde-r">${onde}</span>${sub}</span>
+      <span class="editar">Editar</span></button>`;
+  }
+  /** D: no formulário, cada indicação é uma linha que abre o modal; o número só com mais de uma. */
+  linhaD(u, i, total) {
+    const destaque = this.destaque === i ? "destaque" : "";
+    if (total === 1 && indicacaoVazia(u))
+      return `<button type="button" class="resumo-ind vazia ${destaque}" data-acao="abrir-modal" data-i="${i}">
+        <span class="txt"><b>Escolha os momentos e as missas</b><span class="onde-r">Em que momento a música é cantada, e em quais missas</span></span>${ic("direita")}</button>`;
+    const falta = (t) => `<span class="falta">${t}</span>`;
+    const momentos = u.momentos.length ? [...u.momentos].sort(porOrdem).join(", ") : falta("Escolha o momento");
+    const onde = u.onde === "todas" ? "Todas as missas"
+      : u.onde === "tempo" ? u.tempo || falta("Escolha o tempo")
+      : u.missas.length ? u.missas.map((id) => MISSA[id].nome).join(", ") : falta("Escolha a missa");
+    const sub = ampliacoes(u, this.m.fontes).map((a) =>
+      `<small>${ic("livro", "p")}<span>e, pelo ${a.fonte.livro}, ${nasCelebracoes(a.extras)}</span></small>`).join("");
+    return `<button type="button" class="resumo-ind ${destaque}" data-acao="abrir-modal" data-i="${i}">
+      <span class="txt">${total > 1 ? `<span class="num">${ordinal(i)} indicação</span>` : ""}<b>${momentos}</b><span class="onde-r">${onde}</span>${sub}</span>${ic("direita")}</button>`;
+  }
+  /** D: a indicação num modal (no celular, a folha que sobe de baixo; no computador, uma janela no meio). */
+  modalHtml() {
+    const r = this.rascunho;
+    if (!r) return "";
+    const total = this.m.usos.length;
+    const nova = r.i == null;
+    const sub = nova ? "Nova indicação" : total > 1 ? `${ordinal(r.i)} indicação` : this.m.titulo || "Música nova";
+    const remover = !nova && total > 1 ? `<button type="button" class="remover-ind" data-acao="remover-ind">Remover esta indicação</button>` : "";
+    const entra = this.animar ? "entra" : "";
+    this.animar = false;
+    return `<div class="modal-ind">
+      <div class="folha ${entra}" role="dialog" aria-modal="true" aria-label="Quando cantar">
+        <div class="folha-alca"></div>
+        <div class="folha-cab"><div><h4>Quando cantar</h4><small>${sub}</small></div>
+          <button type="button" class="ico-btn" data-acao="fechar-modal" aria-label="Cancelar">${ic("fechar")}</button></div>
+        <div class="folha-corpo">${this.indicacao(r.u, "r", total)}${remover}</div>
+        <div class="folha-pe"><button type="button" class="btn btn-fant" data-acao="fechar-modal">Cancelar</button>
+          <button type="button" class="btn btn-pri btn-larga" data-acao="concluir">Concluir</button></div>
+      </div></div>`;
+  }
+  indicacao(u, i, total) {
+    const estilo = this.estilo;
+    if (estilo === "d" && i !== "r") return this.linhaD(u, i, total);
+    if (estilo === "c" && total > 1 && this.aberta !== i) return this.resumo(u, i);
+    const momentos = [...u.momentos].sort(porOrdem).map((mo) =>
+      `<span class="ficha">${mo}<button type="button" data-acao="tirar-momento" data-i="${i}" data-v="${mo}" aria-label="Tirar ${mo}">${ic("fechar", "p")}</button></span>`).join("");
+    const seg = [["todas", "Todas"], ["tempo", "Um tempo"], ["missas", "Missas"]]
+      .map(([v, r]) => `<button type="button" data-acao="onde" data-i="${i}" data-v="${v}" class="${u.onde === v ? "ativo" : ""}">${r}</button>`).join("");
+    let onde;
+    if (u.onde === "missas" && this.emLista) {
+      onde = this.missasEmLista(u, i, ampliacoes(u, this.m.fontes));
+    } else if (u.onde === "missas") {
+      const amplia = ampliacoes(u, this.m.fontes);
+      const fichas = u.missas.map((id) => {
+        const m = MISSA[id];
+        const extra = amplia.filter((a) => a.ficha === id).reduce((n, a) => n + a.extras.length, 0);
+        const nome = estilo === "proposta" ? m.nome : rotuloNoSeletor(m);
+        const marca = !extra ? "" : this.leve ? `<span class="livro-f">${ic("livro", "p")}</span>` : `<span class="mais-n">+${extra}</span>`;
+        return `<span class="ficha-missa ${extra && !this.leve ? "ampliada" : ""}" ${corDe(m)}>${pontoDe(m)}<span class="nome">${nome}</span>${marca}<button type="button" data-acao="tirar-missa" data-i="${i}" data-v="${id}" aria-label="Tirar ${m.nome}">${ic("fechar", "p")}</button></span>`;
+      }).join("");
+      const linhas = amplia.map((a) => {
+        const texto = this.leve ? this.fraseDaFonte(a, amplia.length > 1)
+          : estilo === "app" ? `Pela fonte ${rotuloDaFonte(a.fonte.id)}, a ficha ${MISSA[a.ficha].nome} vale também ${nasCelebracoes(a.extras)}.`
+          : `Pela fonte ${rotuloDaFonte(a.fonte.id)}, a ficha ${MISSA[a.ficha].nome} vale também no ${juntar(a.extras.map((x) => MISSA[x].nome))}.`;
+        return `<p class="amplia">${ic("livro", "p")}<span>${texto}</span></p>`;
+      }).join("");
+      // Na A, sai o rótulo "Missas": o seletor logo acima já diz.
+      const rotulo = this.leve ? "" : `<span class="rot-campo">Missas <span class="obrig">*</span></span>`;
+      onde = `<div class="campo">${rotulo}
+        <div class="fichas">${fichas}<button type="button" class="ficha-mais" data-acao="abrir-missas" data-i="${i}">${ic("mais", "p")} Missa</button></div>${linhas}</div>`;
+    } else if (u.onde === "tempo") {
+      onde = `<div class="campo"><label>Tempo litúrgico <span class="obrig">*</span></label>
+        <select class="entrada" data-campo="tempo" data-i="${i}"><option value="">Escolha o tempo...</option>${TEMPOS
+          .map((t) => `<option ${u.tempo === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <p class="dica">As semanas mais indicadas continuam como hoje.</p></div>`;
+    } else {
+      onde = `<p class="dica" style="margin:0 0 8px">Aparece em todas as missas, no momento marcado.</p>`;
+    }
+    const corpo = `
+      <div class="campo"><span class="rot-campo">Momentos <span class="obrig">*</span></span>
+        <div class="fichas">${momentos}<button type="button" class="ficha-mais" data-acao="abrir-momentos" data-i="${i}">${ic("mais", "p")} Momento</button></div>${this.erroNo(i, "momentos")}</div>
+      <div class="campo"><span class="rot-campo">Em quais missas</span><div class="seg-f">${seg}</div></div>
+      ${onde}${this.erroNo(i, "onde")}`;
+    if (total === 1 || i === "r") return corpo;
+    const remover = `<button type="button" class="link perigo" data-acao="remover" data-i="${i}">Remover</button>`;
+    const acoes = this.estilo === "c"
+      ? `<span style="display:flex;gap:14px">${remover}<button type="button" class="link pronto" data-acao="fechar-ind">Pronto</button></span>`
+      : remover;
+    return `<div class="indicacao"><div class="ind-cab"><span>${ordinal(i)} indicação</span>${acoes}</div>${corpo}</div>`;
+  }
+  deOndeVem() {
+    const linhas = this.m.fontes.map((id) => {
+      const v = ondeAFonteVale(this.m, id);
+      const naIndicacao = v.varias ? ` (${ordinal(v.i)} indicação)` : "";
+      // Como está no app: o "+2" também aqui. Nas opções, onde mais vale já está na indicação.
+      const amplia = () => this.estilo === "app" ? `Amplia a ficha ${MISSA[v.ficha].nome}${v.varias ? `, na ${ordinal(v.i)} indicação` : ""} (+${v.extras.length}).`
+        : this.leve ? `Amplia a ficha ${MISSA[v.ficha].nome}${naIndicacao}.`
+        : `Amplia a ficha ${MISSA[v.ficha].nome}${naIndicacao}: vale também no ${juntar(v.extras.map((x) => MISSA[x].nome))}.`;
+      const solta = () => this.estilo === "proposta"
+        ? `Sem ficha numa indicação: não muda a montagem. Para valer, inclua ${MISSA[v.f.celebracoes[0]].nome} numa indicação.`
+        : `Sozinha, não muda a montagem: para valer, ponha ${MISSA[v.f.celebracoes[0]].nome} nas missas de uma indicação.`;
+      const sub =
+        v.tipo === "amplia" ? `<small class="amplia-f">${amplia()}</small>`
+        : v.tipo === "junto" ? `<small>Junto da ficha ${MISSA[v.ficha].nome}${naIndicacao}.</small>`
+        : v.tipo === "solta" ? `<small class="solta">${solta()}</small>`
+        : "";
+      return `<li><span class="txt">${rotuloDaFonte(id)}${sub}</span>
+        <button type="button" class="ico-btn" style="width:26px;height:26px" data-acao="tirar-fonte" data-v="${id}" aria-label="Tirar a fonte">${ic("fechar", "p")}</button></li>`;
+    }).join("");
+    return `<section class="bloco"><h5>De onde vem</h5>
+      ${this.aviso ? `<p class="aviso-f ${this.aviso.tipo}">${this.aviso.texto}</p>` : ""}
+      ${linhas ? `<ul class="fontes-l">${linhas}</ul>` : `<p class="dica" style="margin:0 0 8px">Nenhuma fonte.</p>`}
+      <button type="button" class="ficha-mais" data-acao="abrir-fontes">${ic("mais", "p")} Fonte</button></section>`;
+  }
+  janelaHtml() {
+    if (!this.janela) return "";
+    const total = this.m.usos.length;
+    const fechar = `<button type="button" class="ico-btn" data-acao="fechar">${ic("fechar")}</button>`;
+    if (this.janela.tipo === "fontes") {
+      let html = "", grupo = "";
+      for (const f of FONTES) {
+        if (f.grupo !== grupo) { grupo = f.grupo; html += `<div class="j-grupo">${grupo}</div>`; }
+        const ja = this.m.fontes.includes(f.id);
+        const serve = f.celebracoes.length ? `Serve: ${juntar(f.celebracoes.map((c) => MISSA[c].nome))}` : "Não diz missa nenhuma.";
+        html += `<button type="button" class="opcao ${ja ? "ja" : ""}" data-acao="escolher-fonte" data-v="${f.id}">
+          <span class="txt">${f.nome ?? f.livro}<small>${serve}</small></span>${ja ? `<span class="marca">${ic("check")}</span>` : ""}</button>`;
+      }
+      return `<div class="janela"><div class="j-cab"><div><h4>Escolher a fonte</h4><small>De onde vem a música</small></div>${fechar}</div>
+        <div class="j-lista">${html}<p class="dica" style="padding:8px 14px">No app: o livro, depois a missa (ou a celebração); aqui, só algumas.</p></div></div>`;
+    }
+    const j = this.janela.i;
+    const u = this.ind(j);
+    const n = j === "r" ? this.rascunho.i : j;
+    const de = n == null ? "Nova indicação" : total > 1 ? `${ordinal(n)} indicação` : "Quando cantar";
+    if (this.janela.tipo === "momentos") {
+      return `<div class="janela"><div class="j-cab"><div><h4>Momentos</h4><small>${de}</small></div>${fechar}</div>
+        <div class="j-lista"><div class="j-grupo">Da missa</div>${MOMENTOS.map((mo) =>
+          `<button type="button" class="opcao" data-acao="alternar-momento" data-v="${mo}">${mo}${u.momentos.includes(mo) ? `<span class="marca">${ic("check")}</span>` : ""}</button>`).join("")}
+          <p class="dica" style="padding:8px 14px">E os da paróquia, a busca e "Criar o momento...", como hoje.</p></div>
+        <div class="j-pe"><button type="button" class="btn btn-pri" style="width:100%" data-acao="fechar">Pronto</button></div></div>`;
+    }
+    // Marca várias de uma vez: tocar marca ou desmarca, e "Pronto" fecha.
+    const marcadas = u.missas.length;
+    return `<div class="janela"><div class="j-cab"><div><h4>Escolher as missas</h4><small>${de}</small></div>${fechar}</div>
+      <div class="j-busca"><label class="busca">${ic("busca", "p")}<input type="search" data-campo="busca" placeholder="Buscar: nome, data, grupo" value="${this.busca}"></label></div>
+      <div class="j-lista" data-lista-missas>${this.listaDeMissas()}</div>
+      <div class="j-pe"><button type="button" class="btn btn-pri" style="width:100%" data-acao="fechar">Pronto${marcadas ? ` · ${marcadas} ${marcadas === 1 ? "missa" : "missas"}` : ""}</button></div></div>`;
+  }
+  listaDeMissas() {
+    const u = this.ind(this.janela.i);
+    const termos = semAcento(this.busca).split(" ").filter(Boolean);
+    const achadas = MISSAS.filter((m) => termos.every((t) => semAcento(`${m.nome} ${m.data ?? ""} ${m.grupo}`).includes(t)));
+    if (!achadas.length) return `<p class="vazio">Nenhuma missa com "${this.busca}".</p>`;
+    let html = "", grupo = "";
+    for (const m of achadas) {
+      if (m.grupo !== grupo) { grupo = m.grupo; html += `<div class="j-grupo">${grupo}</div>`; }
+      const ja = u.missas.includes(m.id);
+      html += `<button type="button" class="opcao ${ja ? "marcada" : ""}" role="checkbox" aria-checked="${ja}" data-acao="escolher-missa" data-v="${m.id}" ${corDe(m)}>
+        <span class="caixa-m ${ja ? "ok" : ""}">${ja ? ic("check", "p") : ""}</span>${rotuloNoSeletor(m)}</button>`;
+    }
+    return html;
+  }
+  render() {
+    const total = this.m.usos.length;
+    const rolagem = this.el.querySelector(".f-tela")?.scrollTop ?? 0;
+    const rolagemDoModal = this.el.querySelector(".folha-corpo")?.scrollTop ?? 0;
+    const rolagemDaJanela = this.el.querySelector(".janela .j-lista")?.scrollTop ?? 0;
+    // D, música nova: enquanto a 1ª indicação está vazia, não há "outro" momento.
+    const soAVazia = this.estilo === "d" && total === 1 && indicacaoVazia(this.m.usos[0]);
+    this.el.innerHTML = `${status}
+      <div class="f-topo"><button type="button" class="ico-btn" data-acao="voltar">${ic("voltar")}</button>
+        <div class="tit"><h4>${this.nova ? "Nova música" : "Editar música"}</h4><small>${this.nova ? "Cadastrar no repertório da paróquia" : this.m.titulo}</small></div>
+        ${this.nova ? "" : `<button type="button" class="ico-btn">${ic("menu")}</button>`}</div>
+      <div class="f-tela">
+        ${this.semTitulo ? "" : `<section class="bloco"><h5>A música</h5>
+          <div class="campo"><label>Título <span class="obrig">*</span></label>
+            <input class="entrada" data-campo="titulo" placeholder="Ex.: Acolhe, Senhor" value="${this.m.titulo}"></div></section>`}
+        <section class="bloco"><h5>Quando cantar</h5>
+          ${this.m.usos.map((u, i) => this.indicacao(u, i, total)).join("")}
+          ${soAVazia ? "" : `<button type="button" class="mais-ind" data-acao="mais">${ic("mais", "p")} Também em outro momento</button>`}
+          ${total === 1 && !soAVazia ? `<p class="dica">Ex.: Entrada em São José; Ofertório em São João Batista.</p>` : ""}
+        </section>
+        ${this.deOndeVem()}
+      </div>
+      <div class="f-barra fim"><button type="button" class="btn btn-fant" data-acao="cancelar">${this.nova ? "Voltar" : "Cancelar"}</button>
+        <button type="button" class="btn btn-pri btn-larga" data-acao="salvar">${this.nova ? "Cadastrar música" : "Salvar"}</button></div>
+      <div class="f-toast" role="status"></div>
+      ${this.modalHtml()}
+      ${this.janelaHtml()}`;
+    this.destaque = null;
+    const tela = this.el.querySelector(".f-tela");
+    if (tela) tela.scrollTop = rolagem;
+    const corpo = this.el.querySelector(".folha-corpo");
+    if (corpo) corpo.scrollTop = rolagemDoModal;
+    // Marcar na janela (missas, momentos) não a leva de volta ao começo da lista.
+    const lista = this.el.querySelector(".janela .j-lista");
+    if (lista) lista.scrollTop = rolagemDaJanela;
+  }
+  /* Fonte nova: se alguma indicação tem a ficha de uma das celebrações dela, a fonte amplia essa ficha; senão,
+     com a 1ª indicação ainda vazia, a fonte a preenche (como o aplicarIndicacao de hoje); senão, fica avisado. */
+  adicionarFonte(id) {
+    this.m.fontes.push(id);
+    const f = FONTE[id];
+    this.aviso = null;
+    if (!f.celebracoes.length) return;
+    const v = ondeAFonteVale(this.m, id);
+    if (v.tipo === "amplia") {
+      this.aviso = { tipo: "ok", texto: `A fonte amplia a ficha ${MISSA[v.ficha].nome}: a música vale também no ${juntar(v.extras.map((x) => MISSA[x].nome))}, com os momentos dessa indicação.` };
+      return;
+    }
+    if (v.tipo !== "solta") return;
+    const u0 = this.m.usos[0];
+    const vazia = (u0.onde === "todas" && this.m.usos.length === 1) || (u0.onde === "missas" && !u0.missas.length) || (u0.onde === "tempo" && !u0.tempo);
+    if (vazia) {
+      Object.assign(u0, { onde: "missas", missas: [f.celebracoes[0]], tempo: "" });
+      this.aviso = { tipo: "ok", texto: `"Missas" preenchido pela fonte: ${MISSA[f.celebracoes[0]].nome}.` };
+    }
+  }
+  clique(e) {
+    // D: o toque fora da folha cancela, como o X.
+    if (e.target.classList?.contains("modal-ind")) {
+      Object.assign(this, { rascunho: null, erroModal: null });
+      return this.render();
+    }
+    const b = e.target.closest("[data-acao]");
+    if (!b || !this.el.contains(b)) return;
+    const i = b.dataset.i === "r" ? "r" : Number(b.dataset.i);
+    const v = b.dataset.v;
+    const usos = this.m.usos;
+    switch (b.dataset.acao) {
+      case "tirar-momento": this.ind(i).momentos = this.ind(i).momentos.filter((x) => x !== v); return this.mexeu(i);
+      case "tirar-missa": this.ind(i).missas = this.ind(i).missas.filter((x) => x !== v); this.aviso = null; return this.mexeu(i);
+      case "onde":
+        if (this.ind(i).onde === v) return;
+        Object.assign(this.ind(i), { onde: v, missas: [], tempo: "" });
+        this.aviso = null;
+        return this.mexeu(i);
+      case "abrir-modal": return this.abrirModal(i, structuredClone(usos[i]));
+      case "fechar-modal": Object.assign(this, { rascunho: null, erroModal: null }); return this.render();
+      case "concluir": {
+        const r = this.rascunho;
+        const falta = this.faltaNa(r.u);
+        if (falta) { this.erroModal = falta; return this.render(); }
+        let pos = r.i;
+        if (pos == null || pos >= usos.length) pos = usos.push(r.u) - 1;
+        else usos[pos] = r.u;
+        Object.assign(this, { rascunho: null, erroModal: null, aviso: null, destaque: pos });
+        return this.alterou();
+      }
+      case "remover-ind":
+        usos.splice(this.rascunho.i, 1);
+        Object.assign(this, { rascunho: null, erroModal: null, aviso: null });
+        return this.alterou();
+      case "abrir-momentos": this.janela = { tipo: "momentos", i }; return this.render();
+      case "abrir-missas": this.janela = { tipo: "missas", i }; this.busca = ""; return this.render();
+      case "abrir-fontes": this.janela = { tipo: "fontes" }; return this.render();
+      case "fechar": this.janela = null; return this.render();
+      case "abrir-ind":
+        this.aberta = i;
+        this.render();
+        requestAnimationFrame(() => this.el.querySelector(".indicacao")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        return;
+      case "fechar-ind": this.aberta = null; return this.render();
+      case "alternar-momento": {
+        const j = this.janela.i;
+        const u = this.ind(j);
+        u.momentos = u.momentos.includes(v) ? u.momentos.filter((x) => x !== v) : [...u.momentos, v];
+        return this.mexeu(j);
+      }
+      case "escolher-missa": {
+        // Marca ou desmarca, e a janela fica aberta para marcar outras.
+        const j = this.janela.i;
+        const u = this.ind(j);
+        u.missas = u.missas.includes(v) ? u.missas.filter((x) => x !== v) : [...u.missas, v];
+        this.aviso = null;
+        return this.mexeu(j);
+      }
+      case "escolher-fonte":
+        if (this.m.fontes.includes(v)) return toast(this.el, "Essa fonte já está na música.");
+        this.adicionarFonte(v);
+        this.janela = null;
+        this.alterou();
+        requestAnimationFrame(() => this.el.querySelector(".fontes-l")?.closest(".bloco")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        return;
+      case "tirar-fonte": this.m.fontes = this.m.fontes.filter((x) => x !== v); this.aviso = null; return this.alterou();
+      case "mais":
+        // D: o modal vazio; a linha só entra no formulário no "Concluir".
+        if (this.estilo === "d") return this.abrirModal(null, novaIndicacao());
+        usos.push(novaIndicacao());
+        this.aberta = usos.length - 1; // C: a nova já abre
+        this.alterou();
+        requestAnimationFrame(() => [...this.el.querySelectorAll(".indicacao")].pop()?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        return;
+      case "remover":
+        usos.splice(i, 1);
+        this.aviso = null;
+        this.aberta = null;
+        return this.alterou();
+      case "voltar": case "cancelar": return toast(this.el, "No app, volta para a música sem salvar.");
+      case "salvar": {
+        const erro = this.validar();
+        // D: com algo faltando, abre o modal da indicação que falta, dizendo o quê.
+        if (erro && this.estilo === "d" && this.erroEm != null) {
+          const u = usos[this.erroEm];
+          return this.abrirModal(this.erroEm, structuredClone(u), this.faltaNa(u));
+        }
+        // C: com algo faltando, abre a indicação que falta.
+        if (erro && this.estilo === "c" && this.erroEm != null && usos.length > 1) {
+          this.aberta = this.erroEm;
+          this.render();
+        }
+        return toast(this.el, erro ?? (this.nova ? "Música cadastrada (protótipo)." : "Música salva (protótipo)."));
+      }
+    }
+  }
+  validar() {
+    this.erroEm = null;
+    if (!this.m.titulo.trim()) return "Preencha o título.";
+    const usos = this.m.usos;
+    for (const [i, u] of usos.entries()) {
+      this.erroEm = i;
+      const onde = usos.length > 1 ? `Na ${ordinal(i)} indicação, ` : "";
+      const cap = (s) => (onde ? s : s[0].toUpperCase() + s.slice(1));
+      if (!u.momentos.length) return onde + cap("marque ao menos um momento.");
+      if (u.onde === "missas" && !u.missas.length) return onde + cap('escolha ao menos uma missa em "Missas".');
+      if (u.onde === "tempo" && !u.tempo) return onde + cap("escolha o tempo litúrgico.");
+    }
+    this.erroEm = null;
+    return null;
+  }
+  digitou(e) {
+    const campo = e.target.dataset.campo;
+    if (campo === "titulo") {
+      this.m.titulo = e.target.value;
+      if (this.grupo) mudou(this, this.grupo);
+    } else if (campo === "busca") {
+      this.busca = e.target.value;
+      this.el.querySelector("[data-lista-missas]").innerHTML = this.listaDeMissas();
+    }
+  }
+  trocou(e) {
+    if (e.target.dataset.campo !== "tempo") return;
+    const i = e.target.dataset.i === "r" ? "r" : Number(e.target.dataset.i);
+    this.ind(i).tempo = e.target.value;
+    this.mexeu(i);
+  }
+}
+
+new FoneFormulario(document.getElementById("fone-nova"), { titulo: "", usos: [novaIndicacao()], fontes: [] }, { nova: true });
+new FoneFormulario(document.getElementById("fone-justo-1"), JUSTO, { compartilhada: true });
+new FoneFormulario(document.getElementById("fone-justo-2"), JUSTO, { compartilhada: true });
+
+/* ───────────── "Quando cantar", mais leve: o app e as opções, com a mesma música ───────────── */
+const EXEMPLOS_DO_VISUAL = {
+  1: () => [{ momentos: ["Entrada"], onde: "missas", missas: ["sj", "c-santos"], tempo: "" }],
+  2: () => [
+    { momentos: ["Entrada"], onde: "missas", missas: ["sj", "c-santos"], tempo: "" },
+    { momentos: ["Ofertório"], onde: "missas", missas: ["sjb"], tempo: "" },
+  ],
+  3: () => [
+    { momentos: ["Entrada"], onde: "missas", missas: ["sj", "c-santos"], tempo: "" },
+    { momentos: ["Ofertório"], onde: "missas", missas: ["sjb"], tempo: "" },
+    { momentos: ["Comunhão", "Final"], onde: "tempo", missas: [], tempo: "Tempo Comum" },
+  ],
+};
+const VISUAL = { titulo: JUSTO.titulo, usos: EXEMPLOS_DO_VISUAL[2](), fontes: ["gs:comum-santos"] };
+const ouvintesDoVisual = [];
+const fonesDoVisual = [["app", "fone-v-app"], ["a", "fone-v-a"], ["b", "fone-v-b"], ["c", "fone-v-c"], ["d", "fone-v-d"]].map(([estilo, id]) =>
+  new FoneFormulario(document.getElementById(id), VISUAL, { grupo: ouvintesDoVisual, estilo, semTitulo: true }));
+new FoneFormulario(document.getElementById("fone-v-d-nova"), { titulo: "", usos: [novaIndicacao()], fontes: [] }, { nova: true, estilo: "d" });
+
+const exemploVisual = document.getElementById("exemplo-visual");
+exemploVisual.innerHTML = `<span class="rot">Exemplo</span>${[1, 2, 3].map((n) =>
+  `<button type="button" data-exemplo="${n}" aria-pressed="${n === 2}">${n === 1 ? "Uma indicação" : n === 2 ? "Duas" : "Três"}</button>`).join("")}`;
+exemploVisual.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-exemplo]");
+  if (!b) return;
+  VISUAL.usos = EXEMPLOS_DO_VISUAL[b.dataset.exemplo]();
+  VISUAL.fontes = ["gs:comum-santos"];
+  for (const f of fonesDoVisual) {
+    Object.assign(f, { aberta: null, aviso: null, janela: null, rascunho: null, erroModal: null });
+    f.render();
+    f.el.querySelector(".f-tela").scrollTop = 0;
+  }
+  exemploVisual.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+});
+
+/* ───────────── A música ───────────── */
+function quandoCantar(m) {
+  const momentos = (u) => `<div class="etiquetas">${u.momentos.length ? [...u.momentos].sort(porOrdem).map((mo) => `<span class="etiqueta">${mo}</span>`).join("") : `<span class="dica" style="margin:0">Sem momento</span>`}</div>`;
+  const onde = (u) => {
+    if (u.onde === "todas") return `<div class="onde-lista"><span><span class="sem-cor"></span>Todas as missas</span></div>`;
+    if (u.onde === "tempo") {
+      const cor = { Advento: "roxo", Quaresma: "roxo", "Tempo Comum": "verde", "Tempo do Natal": "branco", "Tempo Pascal": "branco" }[u.tempo];
+      return `<div class="onde-lista"><span ${cor ? `data-cor="${cor}"` : ""}>${cor ? `<span class="ponto-cor"></span>` : `<span class="sem-cor"></span>`}${u.tempo || "—"}</span></div>`;
+    }
+    if (!u.missas.length) return `<div class="onde-lista"><span><span class="sem-cor"></span>—</span></div>`;
+    const amplia = ampliacoes(u, m.fontes);
+    return `<div class="onde-lista">${u.missas.map((id) => {
+      const mi = MISSA[id];
+      const sub = amplia.filter((a) => a.ficha === id).map((a) =>
+        `<span class="sub">e, pelo ${a.fonte.livro}, no ${juntar(a.extras.map((x) => MISSA[x].nome))}</span>`).join("");
+      return `<span ${corDe(mi)}>${mi.cor ? `<span class="ponto-cor"></span>` : `<span class="sem-cor"></span>`}${mi.nome}</span>${sub}`;
+    }).join("")}</div>`;
+  };
+  const fontes = m.fontes.length
+    ? `<p class="rot-peq" style="margin-top:9px">De onde vem</p>${m.fontes.map((id) => `<div style="font-size:11.5px">${rotuloDaFonte(id)}</div>`).join("")}`
+    : "";
+  if (m.usos.length === 1)
+    return `<p class="rot-peq">Momentos</p>${momentos(m.usos[0])}<p class="rot-peq" style="margin-top:9px">Em quais missas</p>${onde(m.usos[0])}${fontes}`;
+  return `<ul class="usos">${m.usos.map((u) => `<li>${momentos(u)}${onde(u)}</li>`).join("")}</ul>${fontes}`;
+}
+
+const foneMusica = document.getElementById("fone-musica");
+function renderMusica() {
+  const rolagem = foneMusica.querySelector(".f-tela")?.scrollTop ?? 0;
+  foneMusica.innerHTML = `${status}
+    <div class="f-topo"><button type="button" class="ico-btn">${ic("voltar")}</button>
+      <div class="tit"><h4>Música</h4><small>Sem autor</small></div>
+      <button type="button" class="btn btn-sec btn-p">${ic("lapis", "p")} Editar</button></div>
+    <div class="f-tela">
+      <div class="m-cab"><h3>${JUSTO.titulo || "(sem título)"}</h3><p>Sem autor</p></div>
+      <div class="m-acoes">
+        <div class="m-acao pri"><span class="m-ic">${ic("cifra", "p")}</span><span><b>Cifra</b><small>Tom D</small></span></div>
+        <div class="m-acao"><span class="m-ic">${ic("ouvir", "p")}</span><span><b>Ouvir</b><small>YouTube</small></span></div>
+      </div>
+      <section class="bloco"><h5>Quando cantar</h5>${quandoCantar(JUSTO)}</section>
+      <section class="bloco"><h5>Cadastro</h5>
+        <p class="dica" style="margin:0">Cadastrada por Ana Admin · Editada por Edu Editor · <span style="color:var(--primaria);font-weight:600">Histórico ›</span></p></section>
+    </div>
+    ${abas("Músicas")}`;
+  foneMusica.querySelector(".f-tela").scrollTop = rolagem;
+}
+ouvintes.push({ dono: null, f: renderMusica });
+renderMusica();
+
+/* ───────────── A lista ───────────── */
+const foneLista = document.getElementById("fone-lista");
+let filtroSJB = false;
+function renderLista() {
+  const todas = [{ ...JUSTO, autores: "Sem autor", tem: "cifra, vídeo", novo: true }, ...OUTRAS];
+  const linhas = todas.flatMap((m) => {
+    if (!filtroSJB) return [{ m, onde: resumoDaLinha(m.usos) }];
+    const { porMomento } = avaliar(m, MISSA.sjb);
+    if (!porMomento.size) return [];
+    const momentos = [...porMomento.keys()].sort(porOrdem).join(", ");
+    const melhor = [...porMomento.values()].sort((a, b) => a.nivel - b.nivel)[0];
+    return [{ m, onde: `${momentos} nesta missa · ${melhor.motivo ?? "Todas as missas"}` }];
+  });
+  foneLista.innerHTML = `${status}
+    <div class="f-topo"><div class="tit"><h4>Músicas</h4><small>As músicas da paróquia</small></div>
+      <button type="button" class="btn btn-pri btn-p">${ic("mais", "p")} Nova</button></div>
+    <div class="f-tela">
+      <label class="busca">${ic("busca", "p")}<input type="search" placeholder="Buscar título ou autor"></label>
+      <div class="filtros">
+        <span class="chip">Momento ${ic("baixo", "p")}</span>
+        <button type="button" class="chip ${filtroSJB ? "marcado" : ""}" data-acao="filtro">Missa: São João Batista ${filtroSJB ? ic("fechar", "p") : ic("baixo", "p")}</button>
+        <span class="chip">Fonte ${ic("baixo", "p")}</span>
+      </div>
+      ${linhas.length ? `<ul class="lista">${linhas.map(({ m, onde }) => `<li><div class="item ${m.novo ? "novo" : ""}"><span class="txt">
+        <b>${m.titulo || "(sem título)"}</b><span class="aut">${m.autores}</span>
+        <span class="onde">${onde} · <span class="tem">${m.tem}</span></span></span>${ic("direita", "p")}</div></li>`).join("")}</ul>`
+        : `<p class="vazio">Nenhuma música nesta missa.</p>`}
+      <p class="dica" style="margin-top:8px">${filtroSJB ? "Só as que servem em São João Batista, com o momento delas lá." : "Toque em “Missa: São João Batista” para filtrar."}</p>
+    </div>
+    ${abas("Músicas")}`;
+}
+foneLista.addEventListener("click", (e) => {
+  if (e.target.closest("[data-acao='filtro']")) { filtroSJB = !filtroSJB; renderLista(); }
+});
+ouvintes.push({ dono: null, f: renderLista });
+renderLista();
+
+/* ───────────── A montagem (duas: a da seção "Na montagem" e a da fonte) ───────────── */
+const ESCOLHAS = [["sj", "São José"], ["sjb", "São João Batista"], ["francisco", "São Francisco"], ["vianney", "S. João M. Vianney"], ["tc15", "15º Dom. Comum"]];
+
+class FoneMontar {
+  constructor(el, porqueEl, seletorEl, inicial, aoNaoAparecer) {
+    this.el = el;
+    this.porqueEl = porqueEl;
+    this.seletorEl = seletorEl;
+    this.missa = inicial;
+    this.aoNaoAparecer = aoNaoAparecer;
+    this.marcados = new Set();
+    seletorEl.innerHTML = `<span class="rot">Missa</span>${ESCOLHAS.map(([id, r]) => `<button type="button" data-missa="${id}">${r}</button>`).join("")}`;
+    seletorEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-missa]");
+      if (b) this.escolher(b.dataset.missa);
+    });
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-acao]");
+      if (!b) return;
+      if (b.dataset.acao === "marcar") {
+        const k = b.dataset.v;
+        this.marcados.has(k) ? this.marcados.delete(k) : this.marcados.add(k);
+        this.render();
+      } else if (b.dataset.acao === "trocar") {
+        const ids = ESCOLHAS.map(([id]) => id);
+        this.escolher(ids[(ids.indexOf(this.missa) + 1) % ids.length]);
+      }
+    });
+    ouvintes.push({ dono: this, f: () => this.render() });
+    this.escolher(inicial);
+  }
+  escolher(id) {
+    this.missa = id;
+    this.seletorEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.missa === id)));
+    this.render();
+    // Rola até o primeiro momento em que a música aparece (o São João Batista está no Ofertório, lá embaixo).
+    const tela = this.el.querySelector(".f-tela");
+    const com = tela.querySelector(".momento.com");
+    tela.scrollTop = com ? Math.max(0, com.offsetTop - 90) : 0;
+  }
+  render() {
+    const missa = MISSA[this.missa];
+    const { lista, porMomento } = avaliar(JUSTO, missa);
+    const preenchidos = missa.modelo.filter((mo) => this.marcados.has(`${missa.id}|${mo}`)).length;
+    const subtitulo = missa.data ? `${missa.data} · ${missa.grau}` : `${missa.tempos[0]} · ${missa.grau}`;
+    const deOndeVem = JUSTO.fontes.length ? `<span class="a">${JUSTO.fontes.map(rotuloDaFonte).join(" · ")}</span>` : "";
+    const rolagem = this.el.querySelector(".f-tela")?.scrollTop ?? 0;
+    this.el.innerHTML = `${status}
+      <div class="f-topo"><div class="tit"><h4>Montar</h4><small>O repertório da celebração</small></div></div>
+      <div class="f-tela" data-cor="${missa.cor}">
+        <div class="celebracao"><b>${missa.nome}</b><small>${subtitulo}</small>
+          <button type="button" class="btn btn-sec btn-p" data-acao="trocar">Trocar</button></div>
+        ${missa.modelo.map((mo) => {
+          const e = porMomento.get(mo);
+          const chave = `${missa.id}|${mo}`;
+          const ok = this.marcados.has(chave);
+          if (!e) return `<div class="momento"><div class="momento-cab"><span class="ponto"></span><b>${mo}</b><small>—</small></div></div>`;
+          return `<div class="momento com"><div class="momento-cab"><span class="ponto ${ok ? "ok" : ""}"></span><b>${mo}</b><small>${ok ? "1 escolhido" : "1 sugestão"}</small></div>
+            <div class="canto"><button type="button" class="canto-sel" data-acao="marcar" data-v="${chave}">
+              <span class="caixa ${ok ? "ok" : ""}">${ok ? ic("check", "p") : ""}</span>
+              <span><b>${JUSTO.titulo || "(sem título)"}</b><span class="a">Sem autor</span>${deOndeVem}${e.motivo ? `<span class="selo">${e.motivo}</span>` : ""}</span>
+            </button></div></div>`;
+        }).join("")}
+      </div>
+      <div class="f-barra"><span class="resumo"><b>${preenchidos} de ${missa.modelo.length} momentos</b><small>com canto escolhido</small></span>
+        <button type="button" class="btn btn-pri btn-p">Revisar e gerar</button></div>
+      ${abas("Montar")}`;
+    this.el.querySelector(".f-tela").scrollTop = rolagem;
+
+    /* o porquê */
+    const itens = lista.map(({ u, i, e, fora }) => {
+      const nome = `${ordinal(i)} indicação`;
+      const momentos = u.momentos.length ? [...u.momentos].sort(porOrdem).join(", ") : "sem momento";
+      if (!e) return `<li><b>${nome}</b> (${momentos}): não chega a esta missa.</li>`;
+      if (fora)
+        return `<li><span class="fora"><b>${nome}</b> (${momentos}): ${e.como}.</span><span class="regra">↳ fica de fora: outra indicação cita esta missa pelo nome, e a citada vence o Comum.</span></li>`;
+      return `<li><b>${nome}</b> (${momentos}): ${e.como}.</li>`;
+    }).join("");
+    const resultado = porMomento.size
+      ? `Aparece em ${[...porMomento.entries()].sort((a, b) => porOrdem(a[0], b[0]))
+          .map(([mo, e]) => `<b>${mo}</b>${e.motivo ? `, com a etiqueta <span class="selo">${e.motivo}</span>` : ""}`).join("; ")}.`
+      : `Não aparece nesta missa.`;
+    const dica = !porMomento.size && missa.id === "vianney" ? `<p style="margin-top:10px;font-size:14px;color:var(--tinta-2)">${this.aoNaoAparecer}</p>` : "";
+    this.porqueEl.innerHTML = `<b>${missa.nome}</b><p>${missa.comuns.length ? `Usa o ${missa.comuns.map(nomeDoComum).join(" e o ")}.` : "Não usa nenhum Comum."}</p>
+      <ol>${itens}</ol><div class="resultado">${resultado}</div>${dica}`;
+  }
+}
+
+new FoneMontar(document.getElementById("fone-montar-1"), document.getElementById("porque-1"), document.getElementById("escolha-1"), "sj",
+  `Nenhuma ficha é do Comum dos Pastores. Com a fonte Gradual Simples · Comum dos Santos, ele passa a mostrar a música: veja <a href="#fontes">A fonte, funcionando</a>.`);
+new FoneMontar(document.getElementById("fone-montar-2"), document.getElementById("porque-2"), document.getElementById("escolha-2"), "vianney",
+  `Nenhuma ficha é do Comum dos Pastores. No formulário ao lado, em "De onde vem", toque em "+ Fonte" e escolha Gradual Simples · Comum dos Santos.`);
+
+/* ───────────── Tema ───────────── */
+document.querySelectorAll("[data-tema]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const tema = b.dataset.tema;
+    if (tema) document.documentElement.dataset.theme = tema;
+    else delete document.documentElement.dataset.theme;
+    document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  })
+);
+</script>
+</body>
+</html>

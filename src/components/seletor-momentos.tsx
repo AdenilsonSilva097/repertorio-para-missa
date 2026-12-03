@@ -55,7 +55,7 @@ export function SeletorDeMomentos({
           return (
             <span
               key={v}
-              className="inline-flex h-9 items-center gap-0.5 rounded-full bg-primary pl-3.5 pr-1 text-sm font-medium text-primary-foreground"
+              className="inline-flex h-9 items-center gap-0.5 rounded-full bg-secondary pl-3.5 pr-1 text-sm font-medium text-secondary-foreground"
             >
               {nome}
               <button
@@ -63,7 +63,7 @@ export function SeletorDeMomentos({
                 onClick={() => aoMudar(valor.filter((x) => x !== v))}
                 aria-label={`Tirar ${nome}`}
                 title={`Tirar ${nome}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full opacity-80 transition-opacity hover:bg-primary-foreground/15 hover:opacity-100"
+                className="flex h-7 w-7 items-center justify-center rounded-full opacity-75 transition-opacity hover:bg-secondary-foreground/10 hover:opacity-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -76,7 +76,7 @@ export function SeletorDeMomentos({
           aria-haspopup="dialog"
           aria-expanded={aberta}
           onClick={() => setAberta(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-primary transition-colors first:-ml-2.5 hover:bg-accent"
         >
           <Plus className="h-4 w-4" />
           {valor.length > 0 ? "Momento" : "Escolher momentos"}

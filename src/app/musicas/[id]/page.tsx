@@ -12,9 +12,11 @@ import { Cabecalho } from "@/components/cabecalho";
 import { CadastroDaMusica } from "@/components/historico-musica";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { Button } from "@/components/ui/button";
-import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
-import { ordenarMomentos, rotuloDoMomento } from "@/lib/momentos";
-import { autoresCurtos, corDaMusica, ondeVale } from "@/lib/musicas";
+import { lerFontes, rotuloDaFonte, type Fonte } from "@/lib/fontes";
+import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
+import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
+import { ordenarMomentos, rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
+import { autoresCurtos, destinosDaIndicacao } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 // O começo da letra usa a chordsheetjs: carregada à parte, só nas músicas com cifra digitada.
@@ -32,19 +34,16 @@ type Musica = {
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
+  /** Quando cantar (lib/indicacoes.ts). */
+  indicacoes: unknown;
   fontes: unknown;
   tem_cifra: boolean;
   cifra_chordpro: string | null;
   tom_original: string | null;
-  missas: { nome: string; tempos: string[]; chave: string | null; tempo: string | null } | null;
 };
 
 const COLUNAS =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, semana_de, semana_ate, fontes, tem_cifra, cifra_chordpro, tom_original, missas(nome, tempos, chave, tempo)";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, cifra_chordpro, tom_original";
 
 /**
  * A música (todos): ver a cifra, ouvir e a partitura; o começo da letra; quando cantar e de onde vem. A
@@ -61,6 +60,8 @@ export default function MusicaPage() {
   const { isEditor } = useAuth();
   const { daParoquia } = useMomentosDaParoquia();
   const [musica, setMusica] = useState<Musica | null>(null);
+  // As missas, para os nomes e as cores de "Em quais missas" (a música cita os ids nas indicações).
+  const [missas, setMissas] = useState<Map<string, MissaDoCadastro>>(new Map());
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [naoAchou, setNaoAchou] = useState(false);
   const [falhou, setFalhou] = useState(false);
@@ -72,26 +73,32 @@ export default function MusicaPage() {
     const recado = pegarRecado();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (recado) setMensagem(recado);
-    createSupabaseBrowser()
-      .from("musicas")
-      .select(COLUNAS)
-      .eq("id", id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) {
-          setFalhou(true);
-          setMensagem({ tipo: "erro", texto: `Erro ao carregar a música: ${error.message}` });
-        } else if (!data) setNaoAchou(true);
-        else setMusica(data as unknown as Musica);
-      });
+    const supabase = createSupabaseBrowser();
+    Promise.all([
+      supabase.from("musicas").select(COLUNAS).eq("id", id).maybeSingle(),
+      supabase.from("missas").select(COLUNAS_MISSA),
+    ]).then(([{ data, error }, rMissas]) => {
+      if (error) {
+        setFalhou(true);
+        setMensagem({ tipo: "erro", texto: `Erro ao carregar a música: ${error.message}` });
+        return;
+      }
+      if (!data) {
+        setNaoAchou(true);
+        return;
+      }
+      // Sem as missas, "Em quais missas" fica sem os nomes, mas a música aparece.
+      setMissas(new Map(((rMissas.data ?? []) as MissaDoCadastro[]).map((m) => [m.id, m])));
+      setMusica(data as unknown as Musica);
+    });
   }, [id]);
 
   // Volta para a lista (ou a montagem, a cifra...) de onde veio; aberta direto, vai para a lista.
   const voltar = () => (window.history.length > 1 ? router.back() : router.push("/musicas"));
 
   const autores = musica ? autoresCurtos(musica) : "";
-  const cor = musica ? corDaMusica(musica) : null;
   const fontes = musica ? lerFontes(musica.fontes) : [];
+  const indicacoes = musica ? lerIndicacoes(musica.indicacoes) : [];
   const rotulo = "text-xs text-muted-foreground";
   const cartao = "rounded-2xl border bg-card p-3.5";
 
@@ -172,36 +179,42 @@ export default function MusicaPage() {
             </section>
           )}
 
-          {/* O rótulo pequeno em cima e o valor embaixo, com a largura toda. "De onde vem" é uma linha daqui:
-              o livro (Gradual Simples, Advento, Missa I) também diz quando cantar. */}
+          {/* O rótulo pequeno em cima e o valor embaixo, com a largura toda. Com mais de uma indicação, uma
+              linha para cada (os momentos e, embaixo, onde valem). "De onde vem" é uma linha daqui: o livro
+              (Gradual Simples, Advento, Missa I) também diz quando cantar. */}
           <section className={cartao}>
             <h2 className="mb-1.5 font-serif text-base font-semibold">Quando cantar</h2>
             <dl className="space-y-2 text-sm">
-              <div>
-                <dt className={rotulo}>Momentos</dt>
-                <dd className="mt-1 flex flex-wrap gap-1.5">
-                  {musica.momentos.length > 0
-                    ? ordenarMomentos(musica.momentos, daParoquia).map((v) => (
-                        <span key={v} className="rounded-full border bg-muted/60 px-2.5 py-0.5 text-xs font-medium">
-                          {rotuloDoMomento(v, daParoquia)}
-                        </span>
-                      ))
-                    : "Sem momento"}
-                </dd>
-              </div>
-              <div>
-                <dt className={rotulo}>Em quais missas</dt>
-                <dd className="mt-0.5 flex items-start gap-2">
-                  {cor && (
-                    <span
-                      data-cor={cor}
-                      aria-hidden
-                      className="mt-[0.45em] h-2 w-2 shrink-0 rounded-full bg-liturgica"
-                    />
-                  )}
-                  {ondeVale(musica)}
-                </dd>
-              </div>
+              {indicacoes.length > 1 ? (
+                <div>
+                  <dt className="sr-only">Momentos e missas</dt>
+                  <dd>
+                    <ul className="divide-y">
+                      {indicacoes.map((ind, i) => (
+                        <li key={i} className="space-y-1 py-2 first:pt-0.5">
+                          <Momentos valor={ind.momentos} daParoquia={daParoquia} />
+                          <Destinos ind={ind} missas={missas} fontes={fontes} />
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <dt className={rotulo}>Momentos</dt>
+                    <dd className="mt-1">
+                      <Momentos valor={indicacoes[0]?.momentos ?? musica.momentos} daParoquia={daParoquia} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={rotulo}>Em quais missas</dt>
+                    <dd className="mt-0.5">
+                      {indicacoes[0] ? <Destinos ind={indicacoes[0]} missas={missas} fontes={fontes} /> : "—"}
+                    </dd>
+                  </div>
+                </>
+              )}
               {fontes.length > 0 && (
                 <div>
                   <dt className={rotulo}>De onde vem</dt>
@@ -230,6 +243,54 @@ export default function MusicaPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Os momentos em etiquetas, na ordem da missa. */
+function Momentos({ valor, daParoquia }: { valor: string[]; daParoquia: MomentoDaParoquia[] }) {
+  if (valor.length === 0) return <span>Sem momento</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {ordenarMomentos(valor, daParoquia).map((v) => (
+        <span key={v} className="rounded-full border bg-muted/60 px-2.5 py-0.5 text-xs font-medium">
+          {rotuloDoMomento(v, daParoquia)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Onde a indicação vale, um lugar por linha, com o ponto da cor litúrgica (cinza sem cor: todas as missas, os
+ * Comuns); embaixo da ficha que a fonte amplia, até onde ("e, pelo Gradual Simples, no Comum dos Pastores..."),
+ * e, no Comum dos Santos e Santas, as memórias dos outros Comuns ("e, nas memórias, nos Comuns dos Mártires...").
+ */
+function Destinos({
+  ind,
+  missas,
+  fontes,
+}: {
+  ind: Indicacao;
+  missas: Map<string, MissaDoCadastro>;
+  fontes: Fonte[];
+}) {
+  return (
+    <ul className="space-y-0.5">
+      {destinosDaIndicacao(ind, (id) => missas.get(id), fontes).map((d) => (
+        <li key={d.chave} className="flex items-start gap-2">
+          <span
+            data-cor={d.cor ?? undefined}
+            aria-hidden
+            className={cn("mt-[0.45em] h-2 w-2 shrink-0 rounded-full", d.cor ? "bg-liturgica" : "bg-border")}
+          />
+          <span className="min-w-0">
+            {d.texto}
+            {d.amplia && <span className="block text-xs text-muted-foreground">{d.amplia}</span>}
+            {d.nasMemorias && <span className="block text-xs text-muted-foreground">{d.nasMemorias}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

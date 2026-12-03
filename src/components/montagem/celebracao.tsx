@@ -4,6 +4,7 @@ import { CalendarSearch, RotateCcw } from "lucide-react";
 import { MenuDeAcoes } from "@/components/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { grauEComunsDa } from "@/lib/catalogo";
 import { rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
 import { TIPOS_DE_MISSA, type TipoDeMissa } from "@/lib/tipos-de-missa";
 
@@ -39,6 +40,7 @@ export function CartaoDaCelebracao({
   aoTrocarMissa: () => void;
   aoComecarDeNovo: () => void;
 }) {
+  const grau = missa.chave ? grauEComunsDa(missa.chave) : "";
   return (
     <section aria-label="Missa escolhida" className="relative rounded-2xl border bg-card py-3.5 pl-5 pr-3">
       {/* A faixa, cortada pelos cantos arredondados; o cartão não corta nada, senão cortava o menu ⋮. */}
@@ -67,6 +69,8 @@ export function CartaoDaCelebracao({
         </div>
       </div>
       <h2 className="mt-0.5 pr-2 font-serif text-xl font-semibold leading-snug">{missa.nome}</h2>
+      {/* O que a missa é (o grau e o Comum), embaixo do nome; o tipo de missa, que se escolhe, por último. */}
+      {grau && <p className="mt-0.5 pr-2 text-sm text-muted-foreground">{grau}</p>}
       <div className="mt-3">
         <Select value={tipo} onValueChange={(v) => aoTrocarTipo(v as TipoDeMissa)}>
           <SelectTrigger aria-label="Tipo de missa" className="h-9 w-auto max-w-full gap-2 rounded-full px-3.5">

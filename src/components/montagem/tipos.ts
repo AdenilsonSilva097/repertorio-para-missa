@@ -10,18 +10,15 @@ export type Musica = {
   youtube_url: string | null;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
-  abrangencia: "todas" | "tempo_liturgico" | "data_especifica";
-  tempo_liturgico: string | null;
-  missa_id: string | null;
-  semana_de: number | null;
-  semana_ate: number | null;
+  /** Quando cantar: os momentos e onde valem (lib/indicacoes.ts). */
+  indicacoes: unknown;
   fontes: unknown;
   tem_cifra: boolean;
   tom_original: string | null;
 };
 
-/** Música que serve na missa escolhida, com o porquê (própria, do Comum, da semana...). */
+/** Música que serve num momento da missa escolhida, com o porquê (própria, do Comum, da semana...). */
 export type Sugerida = Musica & { encaixe: Encaixe };
 
 export const COLUNAS_MUSICA =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, abrangencia, tempo_liturgico, missa_id, semana_de, semana_ate, fontes, tem_cifra, tom_original";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tom_original";

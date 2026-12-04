@@ -14,6 +14,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { noTempo, rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
+import { nomeDoTempoInteiro, TEMPOS_DO_REPERTORIO } from "@/lib/repertorio-do-tempo";
 import {
   corDaMissa,
   corDoTempo,
@@ -115,18 +116,23 @@ export function SeletorDeMissa({
  * Só a janela de escolher a missa, aberta por quem a usa (o cartão da celebração, na montagem): com as
  * fichas dos tempos no alto e o ponto da cor litúrgica em cada missa. O tempo da ficha escolhida vai
  * junto com a missa (`aoEscolher`); fechar sem escolher não muda nada. `aoFechar` deve ser estável.
+ *
+ * Com `aoEscolherTempo` (o "Trocar" do Montar), a ficha de um tempo das músicas mostra embaixo o atalho para o
+ * repertório do tempo inteiro ("Tempo do Advento inteiro"), lib/repertorio-do-tempo.ts.
  */
 export function JanelaDeMissas({
   missas,
   valor,
   tempo,
   aoEscolher,
+  aoEscolherTempo,
   aoFechar,
 }: {
   missas: MissaDoCadastro[];
   valor: string;
   tempo: string | null;
   aoEscolher: (id: string, tempo: string | null) => void;
+  aoEscolherTempo?: (tempo: string) => void;
   aoFechar: () => void;
 }) {
   return createPortal(
@@ -138,6 +144,7 @@ export function JanelaDeMissas({
       titulo="Escolher a missa"
       comFichas
       aoEscolher={aoEscolher}
+      aoEscolherTempo={aoEscolherTempo}
       aoFechar={aoFechar}
     />,
     document.body,
@@ -204,6 +211,7 @@ function JanelaDeBusca({
   titulo,
   comFichas = false,
   aoEscolher,
+  aoEscolherTempo,
   aoFechar,
 }: {
   missas: MissaDoCadastro[];
@@ -220,6 +228,8 @@ function JanelaDeBusca({
   /** As fichas dos tempos no alto e o ponto da cor litúrgica em cada missa. */
   comFichas?: boolean;
   aoEscolher: (valor: string, tempo: string | null) => void;
+  /** O atalho do repertório do tempo inteiro, com a ficha de um tempo das músicas. */
+  aoEscolherTempo?: (tempo: string) => void;
   aoFechar: () => void;
 }) {
   const base = useId();
@@ -516,6 +526,26 @@ function JanelaDeBusca({
               {escolhidas.length > 0 &&
                 ` · ${escolhidas.length} ${escolhidas.length === 1 ? "missa" : "missas"}`}
             </Button>
+          </div>
+        )}
+
+        {aoEscolherTempo && tempoAtual && TEMPOS_DO_REPERTORIO.includes(tempoAtual) && (
+          <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                sair();
+                aoEscolherTempo(tempoAtual);
+              }}
+            >
+              {nomeDoTempoInteiro(tempoAtual)} inteiro
+            </Button>
+            <p className="mt-1.5 text-center text-xs text-muted-foreground">
+              O repertório do tempo: as músicas {tempoAtual === "Quaresma" ? "da" : "do"} {tempoAtual} e as de todas as
+              missas.
+            </p>
           </div>
         )}
 

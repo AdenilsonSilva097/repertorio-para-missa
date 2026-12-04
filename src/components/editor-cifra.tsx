@@ -40,8 +40,9 @@ com as lâmpadas acesas na mão;`;
 export type TextosDaMusica = { titulo: string; autorLetra: string; autorMelodia: string };
 
 /**
- * Cifra em texto no cadastro da música: cola-se a cifra de qualquer site (acordes em cima da letra), o app
- * reconhece os acordes e o tom provável e mostra a prévia. Ao salvar, o texto vira ChordPro
+ * A letra ou a cifra em texto no cadastro da música: cola-se de qualquer site, com os acordes em cima da letra ou
+ * só a letra (migração 016: sem acordes, a música tem a "Letra"; com eles, a "Cifra" e a "Letra"). O app
+ * reconhece os acordes e o tom provável e mostra a prévia; sem acordes, o tom sai (fica nulo). Ao salvar, o texto vira ChordPro
  * (`prepararCifraParaSalvar`), que é o que permite mudar o tom depois. Com a letra em maiúsculas (comum
  * nas cifras da internet), oferece "Passar para minúsculas", que dá para desfazer.
  *
@@ -110,16 +111,18 @@ export function EditorDeCifra({
 
   const explicacao = (
     <p className="text-xs text-muted-foreground">
-      Cole a cifra de qualquer site, com os acordes em cima da letra. Com ela dá para mudar o tom na tela
-      e no PDF do repertório.
+      Cole a letra, com ou sem os acordes (em cima da letra), de qualquer site. Com os acordes, dá para mudar o
+      tom na tela e no PDF do repertório.
     </p>
   );
+  // Só a letra: sem o tom (e, no celular, sem a prévia, que seria o mesmo texto).
+  const semAcordes = Boolean(analise && analise.linhasComAcordes === 0);
 
   const editor = (
     <div className="min-w-0 space-y-2">
       {/* Lado a lado, em bloco como o título "Prévia": a caixa e a prévia começam na mesma altura. */}
       <Label htmlFor={id} className={cn(ladoALado && "block")}>
-        Cifra em texto
+        Letra ou cifra
       </Label>
       {!ladoALado && explicacao}
       <Textarea
@@ -200,9 +203,12 @@ export function EditorDeCifra({
                 )}
               </>
             ) : (
-              "Nenhum acorde reconhecido: a música fica só com a letra."
+              <>
+                <strong>Sem acordes:</strong> a música fica com a <strong>Letra</strong>. Com acordes, fica com a
+                Cifra e a Letra.
+              </>
             )}
-            {!ladoALado && (
+            {!ladoALado && !semAcordes && (
               <>
                 {" · "}
                 <button
@@ -217,12 +223,13 @@ export function EditorDeCifra({
           </div>
         </div>
       )}
-      {!ladoALado && analise && verPrevia && (
+      {!ladoALado && analise && verPrevia && !semAcordes && (
         <div className="max-h-96 overflow-auto rounded-md border bg-background p-3">
           <Cifra musica={lerChordPro(analise.chordpro)} className="text-sm" />
         </div>
       )}
 
+      {!semAcordes && (
       <div className="space-y-2 pt-1">
         <Label htmlFor={`${id}-tom`}>Tom original</Label>
         <Select
@@ -253,6 +260,7 @@ export function EditorDeCifra({
           </SelectContent>
         </Select>
       </div>
+      )}
     </div>
   );
 
@@ -275,7 +283,7 @@ export function EditorDeCifra({
             </div>
           ) : (
             <div className="grid min-h-56 place-items-center rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-              Cole a cifra ao lado: aqui aparece como ela vai ficar.
+              Cole a letra ou a cifra ao lado: aqui aparece como ela vai ficar.
             </div>
           )}
         </section>
@@ -292,7 +300,7 @@ export const cifraParaEditar = (chordpro: string | null) => paraAcordesEmCima(ch
 
 /**
  * O que vai para o banco: o texto convertido para ChordPro (null se vazio) e o tom (o informado ou, sem
- * ele, o deduzido pelos acordes). Na edição, com `guardada` (a cifra como estava no banco) e o texto igual
+ * ele, o deduzido pelos acordes; só a letra, sem acordes, não tem tom). Na edição, com `guardada` (a cifra como estava no banco) e o texto igual
  * ao que foi aberto para editar (`aberta`), a cifra fica como estava: a volta para o ChordPro poderia
  * mudar algum detalhe.
  */
@@ -304,8 +312,9 @@ export function prepararCifraParaSalvar(
   const chordpro =
     edicao && cifra === edicao.aberta && edicao.guardada ? edicao.guardada : paraChordPro(cifra);
   if (!chordpro) return { cifra_chordpro: null, tom_original: tomOriginal || null };
+  const analise = analisarCifra(chordpro);
   return {
     cifra_chordpro: chordpro,
-    tom_original: tomOriginal || analisarCifra(chordpro).tomProvavel || null,
+    tom_original: analise.linhasComAcordes === 0 ? null : tomOriginal || analise.tomProvavel || null,
   };
 }

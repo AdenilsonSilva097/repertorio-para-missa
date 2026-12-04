@@ -6,12 +6,24 @@
 // a home e a tela de Repertórios Salvos compartilhem a mesma lógica.
 
 import type { CifraParaPdf } from "./cifra-pdf";
+import type { OpcoesDoPdf } from "./folheto-pdf";
+
+/** O que o PDF mostra de cada canto (o momento, o título, os autores, o "Ouvir"). */
+export type DadosDoItem = {
+  momento?: string;
+  titulo?: string;
+  autores?: string | null;
+  youtube?: string | null;
+  /** O que o PDF do Storage é: "Partitura na página 5" ou "Cifra na página 5". */
+  formato?: "cifra" | "partitura";
+};
 
 /**
- * Um item do PDF, na ordem: um PDF do Storage (cifra ou partitura) ou a cifra
- * digitada, que o servidor desenha já no tom escolhido.
+ * Um item do PDF, na ordem: um PDF do Storage (cifra ou partitura), a cifra
+ * ou a letra digitada, que o servidor desenha (a cifra já no tom escolhido),
+ * ou só o título (a música sem nada no formato).
  */
-export type ItemPdf = { url: string } | { cifra: CifraParaPdf };
+export type ItemPdf = ({ url: string } | { cifra: CifraParaPdf } | { soTitulo: true }) & DadosDoItem;
 
 export type MergeProgresso = {
   fase: "download" | "merge";
@@ -34,14 +46,16 @@ type MergeEvento = {
   error?: string;
 };
 
+/** `opcoes`: as da folha "Gerar PDF" (lib/folha-pdf.ts), com o papel, o jeito, o título e a cor. */
 export async function gerarPdfMesclado(
   itens: ItemPdf[],
-  onProgress?: (p: MergeProgresso) => void
+  onProgress?: (p: MergeProgresso) => void,
+  opcoes?: OpcoesDoPdf
 ): Promise<ResultadoMerge> {
   const res = await fetch("/api/merge-pdfs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ itens }),
+    body: JSON.stringify({ itens, opcoes }),
   });
 
   // Erros de validação (400/401) chegam como JSON normal, antes do stream.

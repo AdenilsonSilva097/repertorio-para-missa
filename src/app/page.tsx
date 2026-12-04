@@ -39,8 +39,10 @@ import {
 } from "@/lib/missas";
 import type { MomentoDaParoquia } from "@/lib/momentos";
 import { proximasMissas } from "@/lib/proximas-missas";
+import { idDoTempo, missaDoTempo, tempoDoId } from "@/lib/repertorio-do-tempo";
 import {
   COLUNAS_DO_SALVO,
+  idNaMontagem,
   montagemDoSalvo,
   pegarAbertura,
   type PedidoDeAbertura,
@@ -73,6 +75,7 @@ const NA_REVISAO = "revisarRepertorio";
  */
 const CHAVE_DA_MONTAGEM = "repertorio-montagem";
 type MontagemGuardada = {
+  /** O id da missa ou, no repertório do tempo, "tempo:Advento" (lib/repertorio-do-tempo.ts). */
   missaId: string;
   tempo: string;
   tipo: TipoDeMissa;
@@ -110,7 +113,13 @@ function guardarMontagem(m: MontagemGuardada) {
 }
 
 /** Os repertórios salvos, em resumo: para a faixa "Começar por ele" e as etiquetas "Salvo". */
-const COLUNAS_DO_RESUMO = "id, nome, missa_id, updated_at, repertorio_musicas(count)";
+const COLUNAS_DO_RESUMO = "id, nome, missa_id, tempo, updated_at, repertorio_musicas(count)";
+
+/** A missa do id da montagem: a do banco ou, no repertório do tempo, o tempo (`missaDoTempo`). */
+function missaDoId(id: string, missas: Missa[]): Missa | null {
+  const tempo = tempoDoId(id);
+  return tempo ? missaDoTempo(tempo) : (missas.find((m) => m.id === id) ?? null);
+}
 
 /** Os vazios não contam: não há por onde começar. */
 function resumosDosSalvos(data: unknown): ResumoDoSalvo[] {
@@ -134,7 +143,9 @@ function esquecerMontagem() {
  * A montagem fica guardada na sessão (`CHAVE_DA_MONTAGEM`): a cifra abre no próprio app e o "voltar" a
  * encontra como estava.
  *
- * A missa sai da lista dos próximos dias (o motor litúrgico, `proximasMissas`) ou da janela. Um repertório salvo
+ * A missa sai da lista dos próximos dias (o motor litúrgico, `proximasMissas`) ou da janela; ou, no lugar dela, um
+ * tempo inteiro (o repertório do tempo, lib/repertorio-do-tempo.ts: só as músicas do tempo e as de todas as missas,
+ * com os momentos de um domingo). Um repertório salvo
  * volta à montagem pela página dele (o pedido na sessão, `pegarAbertura`) ou pela faixa "Começar por ele", na
  * montagem ainda vazia de uma missa que já tem salvo.
  */
@@ -236,16 +247,16 @@ export default function Home() {
       return;
     }
     const rep = data as unknown as RepertorioSalvo;
-    const missa = listaDeMissas.find((m) => m.id === (pedido.missaId ?? rep.missa_id));
+    const missa = missaDoId(pedido.missaId ?? idNaMontagem(rep), listaDeMissas);
     if (!missa) {
       setRecado({ tipo: "erro", texto: "A missa deste repertório não foi encontrada." });
       return;
     }
-    const outraMissa = missa.id !== rep.missa_id;
+    const outraMissa = missa.id !== idNaMontagem(rep);
     if (!outraMissa && atual?.salvo?.id === rep.id && atual.missaId === missa.id) return;
     const cantos = atual?.itens.reduce((n, i) => n + i.musicas.length, 0) ?? 0;
     if (atual && cantos > 0) {
-      const daAtual = listaDeMissas.find((m) => m.id === atual.missaId)?.nome ?? "outra missa";
+      const daAtual = missaDoId(atual.missaId, listaDeMissas)?.nome ?? "outra missa";
       const forte = "font-semibold text-foreground";
       // Sem artigo antes dos nomes ("do"/"da" muda com a missa): entre parênteses e "na missa".
       const ok = await confirmar({
@@ -268,7 +279,7 @@ export default function Home() {
       });
       if (!ok) return;
     }
-    carregarSalvo(rep, missa, pedido.tempo ?? null, porId, momentosDaParoquia);
+    carregarSalvo(rep, missa, pedido.tempo ?? rep.tempo ?? null, porId, momentosDaParoquia);
   }
 
   /* os repertórios salvos de novo (depois de salvar em "Revisar e gerar") */
@@ -304,7 +315,7 @@ export default function Home() {
       setMissas(listaDeMissas);
       setTodasMusicas(musicas);
       const g = lerMontagem();
-      const guardada = g && listaDeMissas.some((m) => m.id === g.missaId) ? g : null;
+      const guardada = g && missaDoId(g.missaId, listaDeMissas) ? g : null;
       if (guardada) {
         continuarNumeracao(guardada.itens);
         setMissaId(guardada.missaId);
@@ -402,8 +413,12 @@ export default function Home() {
   /* Na janela das missas, o tempo (a ficha) vem junto: Santo André no Advento traz as do Advento. Na lista dos
      próximos dias, o tempo em que a missa cai; a data, não: o repertório é da missa, não de um dia. */
   function escolherMissa(id: string, tempo: string | null) {
-    setTempoSelecionado(tempo ?? "");
+    // O repertório do tempo: o tempo é o dele.
+    setTempoSelecionado(tempoDoId(id) ?? tempo ?? "");
     if (id === missaId) return;
+    // Do tempo para uma missa (ou o contrário), o formato padrão de cada um: as letras no repertório do tempo (o
+    // folheto), a cifra no da missa.
+    if (Boolean(tempoDoId(id)) !== Boolean(tempoDoId(missaId))) setTipoExportacao(tempoDoId(id) ? "letra" : "cifra");
     setTipoPorMusica({});
     setTomPorMusica({});
     setItemAberto(undefined);
@@ -413,7 +428,7 @@ export default function Home() {
     setSalvo(null);
     setDesmarcadas({});
     setMissaId(id);
-    const missa = missas.find((m) => m.id === id);
+    const missa = missaDoId(id, missas);
     if (!missa) {
       setItens([]);
       return;
@@ -451,10 +466,9 @@ export default function Home() {
 
   const fecharEscolha = useCallback(() => setEscolhendoMissa(false), []);
 
-  const missaSelecionada = useMemo(
-    () => missas.find((m) => m.id === missaId) ?? null,
-    [missas, missaId]
-  );
+  const missaSelecionada = useMemo(() => missaDoId(missaId, missas), [missas, missaId]);
+  // O repertório de um tempo inteiro: o tempo; null no de uma missa.
+  const tempoInteiro = tempoDoId(missaId);
 
   function trocarTipo(tipo: TipoDeMissa) {
     if (!missaSelecionada || tipo === tipoMissa) return;
@@ -528,8 +542,8 @@ export default function Home() {
 
   /* missas dos próximos dias (a lista de "Qual é a missa?") e as que já têm repertório salvo */
   const proximas = useMemo(() => proximasMissas(new Date(), missas), [missas]);
-  const comSalvo = (id: string) => salvos.some((s) => s.missa_id === id);
-  const salvosDaMissa = salvos.filter((s) => s.missa_id === missaId);
+  const comSalvo = (id: string) => salvos.some((s) => idNaMontagem(s) === id);
+  const salvosDaMissa = salvos.filter((s) => idNaMontagem(s) === missaId);
 
   /* ---------- momentos ---------- */
   const avisos = missaSelecionada
@@ -566,6 +580,7 @@ export default function Home() {
       posicao,
       cantos,
       fora,
+      etiquetaDeFora: tempoInteiro ? "Fora das sugestões deste tempo" : "Fora das sugestões desta missa",
       doTempo,
       mostrandoTempo: comTempo.has(item.id),
       escolhidas: item.musicas.map((id) => musicaPorId.get(id)).filter((m): m is Musica => Boolean(m)),
@@ -733,6 +748,7 @@ export default function Home() {
       <div data-cor={cor ?? undefined}>
         <Revisar
           missa={missaSelecionada}
+          cor={cor}
           tipoMissa={tipoMissa}
           salvoId={salvo?.id ?? null}
           aoSalvar={(id, nome) => {
@@ -771,6 +787,7 @@ export default function Home() {
         tempo={tempoDasMusicas}
         salvo={salvo?.nome ?? null}
         tipo={tipoMissa}
+        tempoInteiro={tempoInteiro}
         semTempo={Boolean(contexto && !contexto.tempo)}
         aoTrocarTipo={trocarTipo}
         aoTrocarMissa={() => setEscolhendoMissa(true)}
@@ -781,6 +798,7 @@ export default function Home() {
         <ComecarPeloSalvo
           key={missaId}
           salvos={salvosDaMissa}
+          doTempo={Boolean(tempoInteiro)}
           abrindo={abrindoSalvo}
           aoComecar={(id) => void comecarPeloSalvo(id)}
         />
@@ -823,6 +841,7 @@ export default function Home() {
             proximas={proximas}
             comSalvo={comSalvo}
             aoEscolherProxima={(p) => escolherMissa(p.missa.id, p.tempo)}
+            aoEscolherTempo={(t) => escolherMissa(idDoTempo(t), t)}
             aoEscolher={() => setEscolhendoMissa(true)}
           />
         </div>
@@ -918,6 +937,7 @@ export default function Home() {
           valor={missaId}
           tempo={tempoSelecionado || null}
           aoEscolher={escolherMissa}
+          aoEscolherTempo={(t) => escolherMissa(idDoTempo(t), t)}
           aoFechar={fecharEscolha}
         />
       )}

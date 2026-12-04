@@ -1,11 +1,13 @@
 /**
  * O repertório salvo de volta à montagem ("Editar" e "Usar em outra missa", na página do repertório,
- * e "Começar por ele", no Montar) e o PDF dele (os Salvos e a página do repertório).
+ * e "Começar por ele", no Montar) e os cantos dele para a folha do PDF (os Salvos e a página do repertório).
+ * O salvo é de uma missa (`missa_id`) ou, desde a 016, de um tempo inteiro (`tempo`).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "./merge-pdfs-client";
-import { buscarCifras, itemDoPdf, usaCifraDigitada, type Formato, type MusicaDoPdf } from "./itens-pdf";
+import type { CantoDaFolha } from "./folha-pdf";
+import { COLUNAS_DA_MUSICA_DO_PDF, formatoDe, type Formato, type MusicaDoPdf } from "./itens-pdf";
 import { momentoComONome, rotuloDoMomento, type MomentoDaParoquia } from "./momentos";
+import { idDoTempo } from "./repertorio-do-tempo";
 import {
   lugarNaMissa,
   momentosDoTipo,
@@ -28,7 +30,10 @@ export type MusicaDoSalvo = {
 export type RepertorioSalvo = {
   id: string;
   nome: string;
-  missa_id: string;
+  /** A missa; nula no repertório do tempo. */
+  missa_id: string | null;
+  /** O tempo inteiro (016); nulo no repertório da missa. */
+  tempo: string | null;
   tipo_exportacao: string;
   tipo_missa: string | null;
   updated_at: string;
@@ -36,9 +41,11 @@ export type RepertorioSalvo = {
 };
 
 export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tipo_exportacao, tipo_missa, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
+  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
 
-export const formatoDe = (tipo: string | null): Formato => (tipo === "partitura" ? "partitura" : "cifra");
+/** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
+export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>
+  rep.missa_id ?? (rep.tempo ? idDoTempo(rep.tempo) : "");
 
 /** Na ordem em que foram salvas (a posição); as do app antigo, sem posição, no fim, como vieram. */
 export function emOrdem<T extends Pick<MusicaDoSalvo, "posicao">>(linhas: T[]): T[] {
@@ -73,8 +80,8 @@ function momentoDoNome(nome: string, daParoquia: MomentoDaParoquia[]) {
  *   cantos", no fim;
  * - o formato de cada canto (só quando difere do formato do repertório) e o tom (só quando não é o original).
  *
- * O tipo é o salvo; em outra missa, o da missa nova (`tipoSugerido`), menos o "livre", que fica. As músicas que
- * já não existem ficam de fora (`musicaDe` devolve undefined).
+ * O tipo é o salvo; em outra missa, o da missa nova (`tipoSugerido`), menos o "livre", que fica. O repertório do
+ * tempo não tem tipo: o dominical. As músicas que já não existem ficam de fora (`musicaDe` devolve undefined).
  */
 export function montagemDoSalvo(
   salvo: RepertorioSalvo,
@@ -84,7 +91,11 @@ export function montagemDoSalvo(
 ): MontagemDoSalvo {
   const tipoDoSalvo = TIPOS_DE_MISSA.find((t) => t.valor === salvo.tipo_missa)?.valor ?? null;
   const tipo: TipoDeMissa =
-    missa.id === salvo.missa_id ? (tipoDoSalvo ?? tipoSugerido(missa)) : tipoDoSalvo === "livre" ? "livre" : tipoSugerido(missa);
+    missa.id === idNaMontagem(salvo)
+      ? (tipoDoSalvo ?? tipoSugerido(missa))
+      : tipoDoSalvo === "livre"
+        ? "livre"
+        : tipoSugerido(missa);
   const linhas = emOrdem(salvo.repertorio_musicas).filter((l) => musicaDe(l.musica_id));
 
   const itens: ItemDoRepertorio[] = [];
@@ -164,58 +175,47 @@ export function pegarAbertura(): PedidoDeAbertura | null {
 }
 
 // ------------------------------------------------------------------------------------------------
-// O PDF do salvo
+// Os cantos do salvo, para a folha do PDF
 // ------------------------------------------------------------------------------------------------
 
-export const COLUNAS_DA_MUSICA_DO_PDF =
-  "id, titulo, autor_letra, autor_melodia, cifra_pdf_url, partitura_pdf_url, tem_cifra, tom_original";
-
 /**
- * O PDF de novo, como foi salvo: na ordem das posições, cada música no formato salvo (cifra ou partitura) e a
- * cifra digitada no tom salvo. Erro (com o texto para a tela) quando não há músicas ou nada para o PDF.
+ * Os cantos do salvo, na ordem das posições: cada um com o momento salvo, o formato e o tom salvos. As linhas do
+ * app antigo, sem momento, vão para "Outros cantos"; as músicas que já não existem ficam de fora.
  */
-export async function pdfDoSalvo(
-  supabase: SupabaseClient,
-  salvas: Pick<MusicaDoSalvo, "musica_id" | "posicao" | "tipo_exportacao" | "tom">[],
-  aoProgredir: (p: MergeProgresso) => void,
-): Promise<Blob> {
-  const linhas = emOrdem(salvas);
-  const ids = [...new Set(linhas.map((l) => l.musica_id))];
-  if (ids.length === 0) throw new Error("Este repertório não tem músicas.");
+export function cantosDasLinhas(
+  salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[],
+  musicaDe: (id: string) => MusicaDoPdf | undefined,
+): CantoDaFolha[] {
+  return emOrdem(salvas).flatMap((l) => {
+    const musica = musicaDe(l.musica_id);
+    return musica
+      ? [{ momento: l.momento ?? "Outros cantos", musica, formato: formatoDe(l.tipo_exportacao), tom: l.tom }]
+      : [];
+  });
+}
 
+/** Os cantos do salvo (`cantosDasLinhas`), com as músicas buscadas agora. Erro com o texto para a tela. */
+export async function cantosDoSalvo(
+  supabase: SupabaseClient,
+  salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[],
+): Promise<CantoDaFolha[]> {
+  const ids = [...new Set(salvas.map((l) => l.musica_id))];
+  if (ids.length === 0) throw new Error("Este repertório não tem músicas.");
   const { data, error } = await supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids);
   if (error) throw new Error(`Erro ao carregar as músicas: ${error.message}`);
   const porId = new Map(((data ?? []) as MusicaDoPdf[]).map((m) => [m.id, m]));
-
-  const cifras = await buscarCifras(
-    supabase,
-    linhas
-      .filter((l) => {
-        const m = porId.get(l.musica_id);
-        return m && usaCifraDigitada(m, formatoDe(l.tipo_exportacao));
-      })
-      .map((l) => l.musica_id),
-  );
-  const itens = linhas
-    .map((l) => {
-      const m = porId.get(l.musica_id);
-      return m ? itemDoPdf(m, formatoDe(l.tipo_exportacao), l.tom, cifras) : null;
-    })
-    .filter((i): i is ItemPdf => i !== null);
-  if (itens.length === 0) throw new Error("Nenhuma música possui PDF no formato salvo.");
-
-  const { blob } = await gerarPdfMesclado(itens, aoProgredir);
-  return blob;
+  const cantos = cantosDasLinhas(salvas, (id) => porId.get(id));
+  if (cantos.length === 0) throw new Error("As músicas deste repertório não existem mais.");
+  return cantos;
 }
 
-/** Baixa o arquivo com o nome do repertório. */
-export function baixarPdf(blob: Blob, nome: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${nome.replace(/[^a-zA-Z0-9À-ú\s_-]/g, "")}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+/** O formato do repertório para a tela, pelo de cada canto: "Letras", "Cifras e partituras"... */
+export function rotuloDosFormatos(rep: Pick<RepertorioSalvo, "tipo_exportacao" | "repertorio_musicas">): string {
+  const tipos = new Set<Formato>(rep.repertorio_musicas.map((l) => formatoDe(l.tipo_exportacao)));
+  if (tipos.size === 0) tipos.add(formatoDe(rep.tipo_exportacao));
+  const nomes = (["letra", "cifra", "partitura"] as const)
+    .filter((f) => tipos.has(f))
+    .map((f) => ({ letra: "letras", cifra: "cifras", partitura: "partituras" })[f]);
+  const juntos = nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0];
+  return juntos.charAt(0).toUpperCase() + juntos.slice(1);
 }

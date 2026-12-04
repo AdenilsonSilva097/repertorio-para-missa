@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, CirclePlay, FileMusic, Music2 } from "lucide-react";
+import { Check, CirclePlay, FileMusic, FileText, Music2 } from "lucide-react";
 import { IconeDaObservacao } from "@/components/observacao";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { autoresCurtos } from "@/lib/musicas";
@@ -22,14 +22,16 @@ const botaoPequeno =
  * É um atalho: quem escolhe sem ter lido vê a observação antes (a montagem pede a confirmação). Por isso o
  * ícone pode ficar sozinho, sem texto (a exceção à regra dos botões).
  *
- * `fora`: escolhida (num repertório salvo, ou antes de trocar o tempo) e não sugerida nesta missa. Vem no alto
- * do momento, com a etiqueta cinza, para dar para ver e desmarcar.
+ * `fora`: escolhida (num repertório salvo, ou antes de trocar o tempo) e não sugerida nesta missa (ou neste
+ * tempo): a etiqueta cinza. Vem no alto do momento, para dar para ver e desmarcar.
+ *
+ * A música só com a letra (sem acordes, migração 016) tem o botão "Letra", que abre a letra no app.
  */
 export function LinhaDoCanto({
   musica,
   escolhida,
   tom,
-  fora = false,
+  fora,
   aoAlternar,
   aoVerObservacao,
 }: {
@@ -38,15 +40,18 @@ export function LinhaDoCanto({
   escolhida: boolean;
   /** Tom da cifra digitada no repertório (o escolhido ou o original). */
   tom: string | null;
-  fora?: boolean;
+  /** A etiqueta de quando ela não é sugerida aqui ("Fora das sugestões desta missa"). */
+  fora?: string;
   aoAlternar: () => void;
   aoVerObservacao: () => void;
 }) {
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
   const autores = autoresCurtos(musica);
   const temLinks = Boolean(
-    musica.youtube_url || musica.tem_cifra || musica.cifra_pdf_url || musica.partitura_pdf_url
+    musica.youtube_url || musica.tem_letra || musica.cifra_pdf_url || musica.partitura_pdf_url
   );
+  // Só a letra (sem acordes): o botão "Letra", que abre a letra no app.
+  const soLetra = musica.tem_letra && !musica.tem_cifra;
 
   return (
     <div
@@ -77,14 +82,22 @@ export function LinhaDoCanto({
             {fontes.length > 0 && (
               <span className="block truncate text-xs text-muted-foreground">{fontes.join(" · ")}</span>
             )}
+            {/* A etiqueta do porquê; a das de todas as missas (no repertório do tempo), em cinza. */}
             {musica.encaixe?.motivo && (
-              <span className="mt-1 inline-flex whitespace-nowrap rounded-full bg-dourado-suave px-2 py-0.5 text-[11px] font-semibold text-dourado-texto">
+              <span
+                className={cn(
+                  "mt-1 inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                  musica.encaixe.nivel === 6
+                    ? "border bg-muted text-muted-foreground"
+                    : "bg-dourado-suave text-dourado-texto"
+                )}
+              >
                 {musica.encaixe.motivo}
               </span>
             )}
             {fora && (
               <span className="mt-1 inline-flex whitespace-nowrap rounded-full border bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                Fora das sugestões desta missa
+                {fora}
               </span>
             )}
           </span>
@@ -117,6 +130,12 @@ export function LinhaDoCanto({
               <CirclePlay />
               Ouvir
             </a>
+          )}
+          {soLetra && (
+            <Link href={`/cifra/${musica.id}?modo=letra`} className={botaoPequeno} title="A letra, no app">
+              <FileText />
+              Letra
+            </Link>
           )}
           {musica.tem_cifra ? (
             <Link

@@ -124,11 +124,14 @@ export function ondeValeCurto(
 /** "cifra, partitura, vídeo": só o que a música tem (a cifra digitada ou em PDF); vazio se nada. */
 export function oQueTem(m: {
   tem_cifra: boolean;
+  tem_letra: boolean;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
   youtube_url: string | null;
 }): string {
   return [
+    // Só a letra (o texto sem acordes, 016): "letra"; com acordes, a cifra já tem a letra.
+    m.tem_letra && !m.tem_cifra && "letra",
     (m.tem_cifra || m.cifra_pdf_url) && "cifra",
     m.partitura_pdf_url && "partitura",
     m.youtube_url && "vídeo",

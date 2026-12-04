@@ -13,7 +13,10 @@ export type Musica = {
   /** Quando cantar: os momentos e onde valem (lib/indicacoes.ts). */
   indicacoes: unknown;
   fontes: unknown;
+  /** O texto digitado tem acordes (016). */
   tem_cifra: boolean;
+  /** Há texto digitado, com ou sem acordes (016): a letra. */
+  tem_letra: boolean;
   tom_original: string | null;
   /** A orientação de uso (migração 015): no Montar, aparece antes de escolher a música. */
   observacao: string | null;
@@ -23,4 +26,4 @@ export type Musica = {
 export type Sugerida = Musica & { encaixe: Encaixe };
 
 export const COLUNAS_MUSICA =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tom_original, observacao";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tem_letra, tom_original, observacao";

@@ -21,6 +21,8 @@ type MusicaComCifra = {
   autor_letra: string | null;
   autor_melodia: string | null;
   cifra_chordpro: string | null;
+  /** O texto tem acordes (016); sem eles, a música só tem a letra. */
+  tem_cifra: boolean;
   tom_original: string | null;
   fontes: unknown;
 };
@@ -124,7 +126,7 @@ function Conteudo() {
     const supabase = createSupabaseBrowser();
     supabase
       .from("musicas")
-      .select("id, titulo, autor_letra, autor_melodia, cifra_chordpro, tom_original, fontes")
+      .select("id, titulo, autor_letra, autor_melodia, cifra_chordpro, tem_cifra, tom_original, fontes")
       .eq("id", id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -137,6 +139,8 @@ function Conteudo() {
           return;
         }
         const m = data as MusicaComCifra;
+        // Só a letra (sem acordes): não há cifra para mostrar.
+        if (!m.tem_cifra) setModo("letra");
         const base = m.cifra_chordpro ? tomBaseDa(m.cifra_chordpro, m.tom_original) : null;
         if (base && tomPedido) setDelta(normalizar(distanciaEntreTons(base, tomPedido)));
         setMusica(m);
@@ -264,6 +268,7 @@ function Conteudo() {
               ) : (
                 <span />
               )}
+              {musica.tem_cifra && (
               <div role="group" aria-label="Mostrar" className="flex overflow-hidden rounded-lg border">
                 {(["cifra", "letra"] as const).map((m) => (
                   <button
@@ -280,6 +285,7 @@ function Conteudo() {
                   </button>
                 ))}
               </div>
+              )}
               <div className="flex items-center">
                 <button
                   type="button"

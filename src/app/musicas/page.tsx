@@ -56,6 +56,7 @@ type Musica = {
   indicacoes: unknown;
   fontes: unknown;
   tem_cifra: boolean;
+  tem_letra: boolean;
 };
 
 type ComIndicacoes = Musica & { lidas: Indicacao[] };
@@ -165,7 +166,7 @@ export default function MusicasPage() {
       supabase
         .from("musicas")
         .select(
-          "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra"
+          "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tem_letra"
         )
         .order("titulo", { ascending: true }),
     ]).then(([rMissas, rMusicas]) => {

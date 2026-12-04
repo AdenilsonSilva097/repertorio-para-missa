@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Repertório do tempo e PDF das letras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#C78824, #E3AA4C);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --erro: light-dark(#B42318, #F08A7E);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  --roxo: light-dark(#6E3FA3, #A983DD);
+  --rosa: light-dark(#B5527A, #E59AB8);
+  --verde: light-dark(#2F7D4F, #62B587);
+  --vermelho: light-dark(#B42318, #F08A7E);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+[data-cor="dourado"] { --lit: var(--dourado); }
+[data-cor="roxo"] { --lit: var(--roxo); }
+[data-cor="rosa"] { --lit: var(--rosa); }
+[data-cor="verde"] { --lit: var(--verde); }
+[data-cor="vermelho"] { --lit: var(--vermelho); }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1180px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.seg-doc { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 800px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 18px/1.3 var(--serif); margin: 28px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 820px; }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc > b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc > p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc > p + p { margin-top: 8px; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+.cartao-doc .rec { display: block; margin-top: 10px; font-size: 14px; color: var(--ok); font-weight: 600; }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 820px; }
+.nota b { color: var(--dourado-texto); }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 36px 30px; justify-content: center; margin-top: 28px; align-items: flex-start; }
+.figura { margin: 0; width: 318px; max-width: 100%; }
+.figura.leitor-fig { width: 460px; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+figcaption { margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--tinta-2); }
+figcaption b { color: var(--tinta); }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+
+/* ───────────── O celular ───────────── */
+.fone {
+  width: 318px; max-width: 100%; height: 680px;
+  border: 9px solid var(--bezel); border-radius: 42px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 12.5px/1.4 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 32px -12px rgb(0 0 0 / .25);
+}
+.fone.alto { height: 760px; }
+.fone button, .fone input, .fone textarea { font: inherit; color: inherit; }
+.fone button { cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.i.p { width: 13px; height: 13px; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 22px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 22px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo.com-voltar { padding-left: 6px; }
+.f-topo .tit { flex: 1; min-width: 0; }
+.f-topo h4 { font: 600 16px/1.2 var(--serif); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-topo small { display: block; color: var(--tinta-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ico-btn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: none; color: var(--tinta-2) !important; flex-shrink: 0; }
+.f-tela { flex: 1; overflow-y: auto; padding: 12px; position: relative; scrollbar-width: none; }
+.f-tela::-webkit-scrollbar { display: none; }
+.f-abas { display: flex; background: var(--superficie); border-top: 1px solid var(--linha); padding: 6px 2px 14px; flex-shrink: 0; }
+.f-aba { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--tinta-2); }
+.f-aba .pilula { display: grid; place-items: center; width: 50px; height: 26px; border-radius: 13px; }
+.f-aba.ativa { color: var(--tinta); font-weight: 600; }
+.f-aba.ativa .pilula { background: var(--primaria-suave); color: var(--primaria); }
+.f-barra { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.f-barra .resumo { flex: 1; min-width: 0; }
+.f-barra .resumo b { display: block; font-size: 13px; }
+.f-barra .resumo small { color: var(--tinta-2); font-size: 11px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 11px; font: 600 12.5px var(--sans) !important; border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta) !important; }
+.btn-p { height: 30px; padding: 0 10px; border-radius: 9px; font-size: 11.5px !important; }
+.btn-larga { flex: 1; }
+.link { border: 0; background: none; padding: 0; color: var(--primaria) !important; font-weight: 600; font-size: 11px; }
+.destaque { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dourado) 55%, transparent); }
+
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.bloco h5 { font: 600 13px var(--serif); margin: 0 0 6px; }
+.entrada { display: block; width: 100%; min-height: 32px; border: 1px solid var(--linha); border-radius: 9px; background: var(--papel); padding: 6px 10px; font-size: 12px; }
+textarea.entrada { resize: none; line-height: 1.45; min-height: 128px; }
+.entrada:focus { outline: 2px solid var(--dourado); outline-offset: 1px; }
+.dica { font-size: 10.5px; color: var(--tinta-2); margin: 4px 0 0; line-height: 1.45; }
+.rot-campo { display: block; font-size: 11px; font-weight: 600; margin: 10px 0 4px; }
+.rot-campo:first-child { margin-top: 0; }
+
+/* As fichas e o seletor de segmentos */
+.fichas { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px 10px; padding: 0 12px 2px; scrollbar-width: none; }
+.fichas::-webkit-scrollbar { display: none; }
+.ficha { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linha); background: var(--superficie); font-size: 11.5px; font-weight: 500; }
+.ficha.ativa { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.seg { display: flex; padding: 3px; border-radius: 11px; background: var(--superficie-2); border: 1px solid var(--linha); gap: 2px; }
+.seg button { flex: 1; min-width: 0; height: 30px; border: 0; border-radius: 8px; background: none; font-size: 11.5px !important; font-weight: 500; color: var(--tinta-2) !important; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg button[aria-pressed="true"] { background: var(--superficie); color: var(--tinta) !important; font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.seg.grande button { height: 34px; font-size: 12.5px !important; }
+
+/* O interruptor */
+.chave-linha { display: flex; align-items: flex-start; gap: 10px; width: 100%; border: 0; background: none; padding: 7px 0; text-align: left; border-top: 1px solid var(--linha); }
+.chave-linha:first-of-type { border-top: 0; padding-top: 2px; }
+.chave-linha .txt { flex: 1; min-width: 0; }
+.chave-linha b { display: block; font-size: 12px; font-weight: 600; }
+.chave-linha small { display: block; font-size: 10.5px; color: var(--tinta-2); line-height: 1.4; }
+.interruptor { position: relative; width: 36px; height: 21px; border-radius: 999px; background: color-mix(in srgb, var(--tinta-2) 35%, transparent); flex-shrink: 0; transition: background .15s; margin-top: 1px; }
+.interruptor::after { content: ""; position: absolute; left: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+.interruptor.ligado { background: var(--primaria); }
+.interruptor.ligado::after { transform: translateX(15px); }
+
+/* No Montar */
+.pergunta { font: 600 19px/1.25 var(--serif); margin: 2px 2px 10px; }
+.rot-lista { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 12px 2px 6px; }
+.prox { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border: 1px solid var(--linha); border-radius: 11px; background: var(--superficie); margin-bottom: 6px; overflow: hidden; }
+.prox::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lit); }
+.prox .dia { width: 56px; white-space: nowrap; font-size: 10.5px; font-weight: 600; color: var(--tinta-2); flex-shrink: 0; }
+.prox b { display: block; font: 600 12.5px/1.3 var(--serif); }
+.prox small { display: block; font-size: 10.5px; color: var(--tinta-2); }
+.tempos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tempo-btn { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--linha); border-radius: 11px; background: var(--superficie); font: 600 12px/1.25 var(--serif); text-align: left; }
+.tempo-btn.largo { grid-column: 1 / -1; }
+.ponto-cor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lit, var(--dourado)); flex-shrink: 0; }
+.celebracao { position: relative; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 70px 10px 16px; margin-bottom: 10px; overflow: hidden; }
+.celebracao::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lit, var(--dourado)); }
+.celebracao b { display: block; font: 600 15px/1.25 var(--serif); }
+.celebracao small { display: block; color: var(--tinta-2); font-size: 10.5px; line-height: 1.4; margin-top: 2px; }
+.celebracao .btn { position: absolute; right: 10px; top: 10px; }
+.momento { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: 6px; overflow: hidden; }
+.momento.aberto { box-shadow: 0 0 0 1px color-mix(in srgb, var(--primaria) 15%, transparent), 0 1px 3px rgb(0 0 0 / .08); }
+.momento-cab { display: flex; align-items: center; gap: 8px; padding: 9px 12px; }
+.momento-cab .txt { flex: 1; min-width: 0; }
+.momento-cab b { display: block; font-size: 12.5px; }
+.momento-cab small { display: block; color: var(--tinta-2); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.momento-cab .ponto { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--linha); flex-shrink: 0; }
+.momento-cab .ponto.ok { background: var(--lit); border-color: var(--lit); }
+.momento-cab > .i { color: var(--tinta-2); }
+.cantos { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; }
+.canto { border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); }
+.canto.sel { border-color: color-mix(in srgb, var(--lit) 70%, transparent); background: color-mix(in srgb, var(--lit) 8%, var(--superficie)); }
+.canto-sel { display: flex; gap: 9px; width: 100%; padding: 9px 10px; text-align: left; }
+.caixa { width: 18px; height: 18px; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--tinta-2) 50%, transparent); flex-shrink: 0; display: grid; place-items: center; margin-top: 1px; color: var(--superficie); }
+.caixa.ok { background: var(--lit, var(--primaria)); border-color: var(--lit, var(--primaria)); }
+.caixa .i { width: 12px; height: 12px; stroke-width: 3; }
+.canto-sel .txt { flex: 1; min-width: 0; }
+.canto-sel b { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.canto-sel .a { display: block; font-size: 10.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.selo { display: inline-flex; border-radius: 999px; font-size: 10px; font-weight: 600; padding: 1px 7px; margin-top: 4px; background: color-mix(in srgb, var(--lit) 14%, var(--superficie)); color: color-mix(in srgb, var(--lit) 80%, var(--tinta)); }
+.selo.cinza { background: var(--superficie-2); color: var(--tinta-2); }
+
+/* Os salvos */
+.rep { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 6px 8px 14px; border: 1px solid var(--linha); border-radius: 11px; background: var(--superficie); margin-bottom: 6px; overflow: hidden; }
+.rep::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lit, var(--linha)); }
+.rep .txt { flex: 1; min-width: 0; }
+.rep b { display: block; font: 600 12.5px/1.3 var(--serif); }
+.rep small { display: block; font-size: 10.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rep .btn-p { height: 28px; font-size: 10.5px !important; padding: 0 8px; }
+.grupo-tit { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 12px 2px 6px; }
+
+/* A página da música */
+.m-cab h3 { font: 600 19px/1.25 var(--serif); margin: 2px 0 4px; }
+.m-cab p { margin: 0; color: var(--tinta-2); font-size: 11.5px; }
+.m-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.m-acao { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); text-align: left; }
+.m-acao .m-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primaria-suave); color: var(--primaria); flex-shrink: 0; }
+.m-acao b { display: block; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.m-acao small { display: block; font-size: 10.5px; color: var(--tinta-2); }
+.m-acao.pri { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
+.m-acao.pri .m-ic { background: color-mix(in srgb, var(--primaria-texto) 16%, transparent); color: inherit; }
+.m-acao.pri small { color: inherit; opacity: .8; }
+.m-acao.off { opacity: .45; }
+.previa { font-size: 12px; line-height: 1.45; color: var(--tinta-2); -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.aviso-cadastro { display: flex; gap: 7px; align-items: flex-start; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: var(--primaria-suave); font-size: 11px; line-height: 1.45; }
+.aviso-cadastro .i { color: var(--primaria); margin-top: 1px; }
+
+/* A folha que sobe de baixo */
+.modal { position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: flex-end; background: light-dark(rgb(0 0 0 / .38), rgb(0 0 0 / .62)); }
+.folha { display: flex; flex-direction: column; max-height: 92%; background: var(--superficie); border: 1px solid light-dark(transparent, var(--linha)); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / .18); }
+.folha-alca { width: 36px; height: 4px; border-radius: 2px; background: var(--linha); margin: 7px auto 0; flex-shrink: 0; }
+.folha-cab { display: flex; align-items: center; gap: 6px; padding: 2px 8px 8px 16px; border-bottom: 1px solid var(--linha); flex-shrink: 0; }
+.folha-cab div { flex: 1; min-width: 0; }
+.folha-cab h4 { margin: 0; font: 600 16px var(--serif); }
+.folha-cab small { display: block; color: var(--tinta-2); font-size: 11px; }
+.folha-corpo { padding: 10px 14px 4px; overflow-y: auto; scrollbar-width: none; }
+.folha-corpo::-webkit-scrollbar { display: none; }
+.folha-pe { display: flex; align-items: center; gap: 8px; padding: 10px 12px 16px; border-top: 1px solid var(--linha); flex-shrink: 0; }
+.folha-pe small { flex: 1; color: var(--tinta-2); font-size: 11px; line-height: 1.35; }
+.grupo-op { margin-bottom: 12px; }
+.grupo-op > .rot-campo { margin-top: 0; }
+.aviso-sem { margin: 6px 2px 0; font-size: 10.5px; color: var(--dourado-texto); line-height: 1.4; }
+
+/* ───────────── O PDF ───────────── */
+.leitor { width: 460px; max-width: 100%; height: 820px; overflow-y: auto; background: #3c4043; border-radius: 16px; padding: 14px 14px 4px; box-shadow: 0 12px 32px -12px rgb(0 0 0 / .35); }
+.leitor .num { display: flex; justify-content: space-between; color: #bdc1c6; font: 11px var(--mono); padding: 5px 2px 14px; }
+.pdf { --c: #5b3a76; color: #1d1b20; font-family: Helvetica, Arial, sans-serif; background: #fff; margin: 0 auto; }
+.pdf .serif { font-family: "Times New Roman", Times, serif; }
+
+/* A4: 794 × 1123 px (96 dpi), mostrado pela metade */
+.a4 { width: 794px; height: 1123px; padding: 52px 52px 48px; position: relative; overflow: hidden; zoom: .54; }
+.a4-cab { border-bottom: 2px solid var(--c); padding-bottom: 12px; margin-bottom: 20px; }
+.a4-cab .t { font: 30px/1.15 "Times New Roman", Times, serif; }
+.a4-cab .s { font-size: 13px; color: #555; margin-top: 4px; }
+.a4-cols { display: flex; gap: 34px; }
+.a4-col { width: 328px; flex-shrink: 0; }
+.a4-col + .a4-col { border-left: 1px solid #ddd; padding-left: 33px; width: 362px; }
+.a4-rodape { position: absolute; left: 52px; right: 52px; bottom: 22px; display: flex; justify-content: space-between; font-size: 10px; color: #888; }
+.mom { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; color: var(--c); margin: 0 0 8px; padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, #fff); }
+.can { margin-bottom: 16px; }
+.can-tit { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.can-tit .n { color: var(--c); margin-right: 5px; }
+.can-aut { font-size: 10.5px; font-style: italic; color: #666; margin: 1px 0 6px; }
+.let { font-size: 12.5px; line-height: 1.45; }
+.let .estrofe { margin: 0 0 7px; }
+.let .estrofe:last-child { margin-bottom: 0; }
+.let .refrao { border-left: 2px solid var(--c); padding-left: 9px; }
+.let .linha { white-space: pre-wrap; }
+.sem-letra { font-size: 11px; font-style: italic; color: #888; }
+.ref-pdf { display: inline-block; font-size: 11px; font-weight: 700; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 35%, #fff); border-radius: 999px; padding: 1px 9px; }
+/* Cifra: o acorde sobre a sílaba */
+.lc { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.lc .sg { display: inline-flex; flex-direction: column; }
+.lc .ac { font-weight: 700; font-size: .86em; color: var(--c); min-height: 1.15em; white-space: pre; padding-right: 3px; }
+.lc .tx { white-space: pre; }
+/* Uma por folha (A4) */
+.a4.uma .mom { display: inline-block; border: 0; margin-bottom: 14px; }
+.a4.uma .can-tit { font: 26px/1.2 "Times New Roman", Times, serif; }
+.a4.uma .can-aut { font-size: 12.5px; margin-bottom: 22px; }
+.a4.uma .let { font-size: 16px; line-height: 1.5; }
+.a4.uma .let .estrofe { margin-bottom: 14px; }
+/* Página que vem de um PDF (partitura ou cifra em PDF) */
+.anexo { display: grid; place-items: center; background: repeating-linear-gradient(0deg, #fff 0 22px, #eef0f2 22px 23px); }
+.anexo .caixa-anexo { width: 74%; padding: 26px 28px; background: #fff; border: 2px dashed #b9bec5; border-radius: 14px; text-align: center; color: #444; font-size: 17px; line-height: 1.45; }
+.anexo .caixa-anexo b { display: block; font-size: 22px; color: #1d1b20; margin: 6px 0; }
+.anexo .caixa-anexo small { display: block; font-size: 13px; color: #777; }
+
+/* Celular: 400 px de largura, a altura de cada página é a do conteúdo (o layout aprovado) */
+.cel { width: 400px; padding: 0 18px; }
+.cel-cab { text-align: center; padding: 40px 0 30px; }
+.cel-cab .ch { font-size: 11px; letter-spacing: .26em; text-transform: uppercase; color: var(--c); font-weight: 600; }
+.cel-cab .t { font: 34px/1.15 "Times New Roman", Times, serif; margin: 8px 0 6px; overflow-wrap: anywhere; }
+.cel-cab .s { font-size: 15px; }
+.velas { display: flex; justify-content: center; gap: 8px; margin: 16px 0 16px; }
+.velas i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.velas i.rosa { background: #b44a72; }
+.cel-cab .dica-cel { font-size: 14px; color: #6b6570; margin: 0; }
+.atalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 22px; }
+.atalhos .tt { grid-column: 1 / -1; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; color: #6b6570; }
+.atalhos span.at { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 54px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+.atalhos span.at small { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 2px; }
+.atalhos span.at.largo { grid-column: 1 / -1; }
+.cel-sec { padding: 26px 0 26px; }
+.faixa { display: flex; align-items: center; gap: 10px; font: 24px/1.2 "Times New Roman", Times, serif; color: #fff; background: var(--c); padding: 14px 14px 15px 18px; border-radius: 14px; margin-bottom: 14px; }
+.faixa .nome { flex: 1; min-width: 0; }
+.faixa .nome small { display: block; font: 700 11px Helvetica, Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; opacity: .85; margin-bottom: 3px; }
+.faixa .ini { flex: none; font: 700 12px Helvetica, Arial, sans-serif; white-space: nowrap; background: rgba(255, 255, 255, .2); border-radius: 999px; padding: 7px 12px; }
+.cel-can { background: color-mix(in srgb, var(--c) 7%, #fff); border-radius: 12px; padding: 12px 14px 14px 16px; margin-bottom: 10px; }
+.cel-can .topo-can { display: flex; align-items: flex-start; gap: 10px; }
+.cel-can .topo-can > div { flex: 1; min-width: 0; }
+.cel-can .can-tit { font-size: 17px; }
+.cel-can .can-aut { font-size: 13px; margin-bottom: 8px; }
+.cel-can .let { font-size: 15px; line-height: 1.5; }
+.ouvir { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; background: var(--c); border-radius: 999px; padding: 7px 13px 7px 12px; }
+.ouvir::before { content: ""; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.cel.anexo { height: 566px; }
+.cel.anexo .caixa-anexo { width: 84%; font-size: 15px; }
+
+.lado { flex: 1; min-width: 300px; max-width: 360px; }
+
+.tabela-rolagem { overflow-x: auto; margin-top: 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+th { font-weight: 600; background: var(--superficie-2); font-size: 13px; color: var(--tinta-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-direita" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+    <symbol id="i-editar" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-compartilhar" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
+    <symbol id="i-letra" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 10h16"/><path d="M4 14h10"/><path d="M4 18h12"/></symbol>
+    <symbol id="i-cifra" viewBox="0 0 24 24"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></symbol>
+    <symbol id="i-ouvir" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="i-partitura" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="16" r="2"/><path d="M12 16v-6l3 1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-montar" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+    <symbol id="i-salvos" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-conta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></symbol>
+  </defs>
+</svg>
+
+<div class="pagina">
+  <header class="doc-topo">
+    <div>
+      <b>Repertório para Missa</b>
+      <small>Proposta · Repertório do tempo e PDF das letras · 04/12/2026</small>
+    </div>
+    <div class="seg-doc" role="group" aria-label="Tema">
+      <button type="button" data-tema="" aria-pressed="true">Auto</button>
+      <button type="button" data-tema="light" aria-pressed="false">Claro</button>
+      <button type="button" data-tema="dark" aria-pressed="false">Escuro</button>
+    </div>
+  </header>
+
+  <h1>Repertório do tempo e PDF das letras</h1>
+  <p class="lede">O repertório de um tempo inteiro é montado como o de uma missa, só com as músicas do tempo e as de todas as missas. O PDF sai com as letras, em A4 ou para o celular, em colunas como os folhetos de igreja ou uma música por folha. Os exemplos usam as músicas e as letras do banco de teste.</p>
+
+  <div class="cartoes">
+    <div class="cartao-doc"><span class="num">1 · MONTAR</span><b>Para um tempo, como para uma missa</b><p>Em “Qual é a missa?”, a opção de um tempo inteiro. Os momentos são os da missa; as sugestões, as do tempo e as de todas as missas.</p></div>
+    <div class="cartao-doc"><span class="num">2 · SALVOS</span><b>Missas e tempos separados</b><p>Na aba Salvos, “Missas” e “Tempos” são duas listas. O Revisar só oferece os salvos do mesmo tipo.</p></div>
+    <div class="cartao-doc"><span class="num">3 · CADASTRO</span><b>Só a letra, como no Cantate</b><p>O texto da cifra aceita a letra sem acordes. A música passa a ter “Letra”, e a “Cifra” só quando há acordes.</p></div>
+    <div class="cartao-doc"><span class="num">4 · PDF</span><b>Do jeito de cada um</b><p>Letra, cifra ou partitura; A4 ou celular; folheto em colunas ou uma por folha; com ou sem o Ordinário e a Aclamação.</p></div>
+  </div>
+
+  <!-- ───────────── 1 ───────────── -->
+  <section class="secao" id="montar">
+    <span class="sobretitulo">1 · Montar para um tempo</span>
+    <h2>A mesma montagem, com outras sugestões</h2>
+    <p>Em “Qual é a missa?”, abaixo das missas dos próximos dias, entra <b>“Ou um tempo inteiro”</b>. Escolhido o tempo, a montagem é a de hoje: os momentos da missa num acordeão, os cantos para marcar, “Incluir momento”, mover e remover momentos, e o “Revisar e gerar”.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Qual é a missa?</div>
+        <div class="fone" id="fone-qual"></div>
+        <figcaption>Os cinco tempos das músicas. O Tríduo fica de fora: ele não é um tempo das músicas no cadastro.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">Montagem do tempo</div>
+        <div class="fone" id="fone-montagem"></div>
+        <figcaption>
+          <ul>
+            <li><b>Só as do tempo e as de todas as missas.</b> As de uma missa ficam de fora: “Vem, Senhor, não tardes” (do 1º Domingo), “Alegrai-vos sempre no Senhor” (do Gaudete) e “Imaculada, Mãe de Deus”.</li>
+            <li><b>Etiquetas:</b> a do tempo, com as semanas mais indicadas quando a música as tem. “Todas as missas” vai em cinza. As do tempo vêm primeiro.</li>
+            <li><b>Momentos:</b> os de uma missa de domingo e, no Tempo Pascal, a Sequência. Não há o seletor de tipo de missa nem o aviso do Glória. O aviso do “Aleluia” na Quaresma continua.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── 2 ───────────── -->
+  <section class="secao" id="salvos">
+    <span class="sobretitulo">2 · Salvos separados</span>
+    <h2>“Missas” e “Tempos”, cada um na sua lista</h2>
+    <p>No alto da aba Salvos, um seletor separa os repertórios de missa dos repertórios de tempo. Cada lista tem os seus grupos e as suas fichas. <b>Toque em “Missas” e “Tempos”</b> no celular abaixo.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Salvos</div>
+        <div class="fone" id="fone-salvos"></div>
+        <figcaption>
+          <ul>
+            <li>A página do repertório do tempo é a mesma dos outros: Editar, PDF e Compartilhar. O “Usar em outra missa” não aparece.</li>
+            <li>No Revisar, “Salvar como” só oferece os salvos do mesmo tempo, e a faixa “Começar pelo salvo” do Montar faz o mesmo.</li>
+            <li>Os dois repertórios do tempo desta tela são exemplos: o banco de teste ainda não tem nenhum.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── 3 ───────────── -->
+  <section class="secao" id="cadastro">
+    <span class="sobretitulo">3 · Só a letra no cadastro</span>
+    <h2>A letra sem acordes vale como letra</h2>
+    <p>Em produção, só 1 das 65 músicas tem o texto digitado; as outras 59 têm só o PDF. Para o PDF das letras ter conteúdo, as letras precisam ser cadastradas, e nem toda música tem cifra. Como no Cantate, o mesmo campo aceita <b>a cifra ou só a letra</b>: com acordes, a música tem “Cifra” e “Letra”; sem acordes, só “Letra”.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Editar música · o bloco do texto</div>
+        <div class="fone" id="fone-cadastro"></div>
+        <figcaption>O bloco “Cifra digitada” passa a se chamar <b>“Letra ou cifra”</b>. Colar de qualquer site e o “Passar para minúsculas” continuam iguais. Sem acordes, o tom provável e a prévia da cifra somem, e o aviso diz o que a música vai ter. No exemplo, a música do banco de teste foi cadastrada sem os acordes.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">A página da música</div>
+        <div class="fone" id="fone-musica"></div>
+        <figcaption>Sem acordes, o botão é <b>“Letra”</b> e abre a tela da letra, que já existe (<code>/cifra/[id]?modo=letra</code>). Na lista das músicas, o “que tem” mostra “Letra”.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── 4 ───────────── -->
+  <section class="secao" id="pdf">
+    <span class="sobretitulo">4 · Gerar o PDF</span>
+    <h2>A folha “Gerar PDF” e o resultado</h2>
+    <p>O “PDF” abre esta folha em três lugares: na página do repertório, na lista de salvos e no “Revisar e gerar”. As escolhas ficam guardadas no aparelho, então da próxima vez é só tocar em “Gerar PDF”. O PDF é feito na hora e não fica guardado. <b>Mexa nas opções:</b> o PDF ao lado muda junto.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Gerar PDF · celular</div>
+        <div class="fone alto" id="fone-pdf"></div>
+        <figcaption>No computador, a mesma folha vira uma janela no meio da tela. No “Revisar e gerar”, o formato de cada canto continua na lista dos cantos, onde já está.</figcaption>
+      </figure>
+      <figure class="figura leitor-fig">
+        <div class="rotulo" id="rotulo-leitor">O PDF</div>
+        <div class="leitor" id="leitor"></div>
+      </figure>
+    </div>
+
+    <div class="cartoes">
+      <div class="cartao-doc"><b>Sem a letra, como o Cantate</b><p>Quem pede a letra recebe, quando a música não a tem, a cifra e, por último, a partitura. Quem pede a cifra recebe a letra e depois a partitura; quem pede a partitura, a cifra e depois a letra. Sem nada disso, sai só o título. A folha avisa antes: “2 sem letra (saem com a partitura)”.</p></div>
+      <div class="cartao-doc"><b>Em colunas</b><p>No A4, duas colunas, com o momento em cima e os cantos numerados. O canto que sai em PDF (partitura ou cifra em PDF) fica no lugar dele, com o título e “Partitura na página 5”, e a página do arquivo vai para o fim. Assim o folheto não fica com páginas pela metade. Em “uma por folha”, a página do arquivo fica no lugar.</p></div>
+      <div class="cartao-doc"><b>Celular</b><p>É o layout aprovado em novembro: a capa com o “Ir para”, uma faixa por momento e uma página por momento, cada uma na altura dela. O “Ouvir” é opcional e só aparece no celular.</p></div>
+      <div class="cartao-doc"><b>Repertório de missa</b><p>A mesma folha vale para ele. Para o PDF de uma missa, o padrão é o de hoje: A4, uma por folha, no formato salvo.</p></div>
+    </div>
+  </section>
+
+  <!-- ───────────── 5 ───────────── -->
+  <section class="secao" id="como">
+    <span class="sobretitulo">5 · O que muda</span>
+    <h2>Por parte do app</h2>
+    <div class="tabela-rolagem">
+      <table>
+        <tr><th>Parte</th><th>O que muda</th></tr>
+        <tr><td>Banco (016)</td><td>
+          <ul style="margin:0;padding-left:18px">
+            <li>Na música, <code>tem_cifra</code> passa a ser “tem acordes”, como no Cantate, e entra <code>tem_letra</code>, “tem texto”. A única música com texto em produção tem acordes, então nada muda nela.</li>
+            <li>No repertório, o <code>tempo</code> entra e a missa deixa de ser obrigatória: tem de haver uma das duas.</li>
+            <li>O formato <code>'letra'</code> entra ao lado de cifra e partitura.</li>
+            <li>O <code>salvar_repertorio</code> passa a aceitar o tempo. As regras de segurança são as de hoje.</li>
+          </ul>
+        </td></tr>
+        <tr><td>Cadastro</td><td>O bloco “Letra ou cifra”, com o aviso do que a música vai ter. Na página e na lista, “Letra” ao lado de “Cifra”.</td></tr>
+        <tr><td>Montar</td><td>
+          <ul style="margin:0;padding-left:18px">
+            <li>Em “Qual é a missa?”, o “Ou um tempo inteiro”.</li>
+            <li>O cartão do tempo e as sugestões do tempo: <code>encaixeNoTempo</code>, só “Um tempo” daquele tempo e “Todas”.</li>
+            <li>A montagem guardada na sessão passa a lembrar também o tempo.</li>
+          </ul>
+        </td></tr>
+        <tr><td>Revisar e gerar</td><td>A “Letra” entre os formatos, para todos os cantos e para cada um. “Salvar como” só oferece os salvos do mesmo tipo. “Gerar PDF” abre a folha.</td></tr>
+        <tr><td>Salvos</td><td>O seletor “Missas · Tempos”. O PDF da lista e da página abre a folha.</td></tr>
+        <tr><td>PDF</td><td>
+          <ul style="margin:0;padding-left:18px">
+            <li>A rota de hoje (<code>/api/merge-pdfs</code>) recebe as opções e desenha com a <code>pdf-lib</code>:
+              <ul style="margin:4px 0 0;padding-left:18px">
+                <li>a letra e a cifra digitada em colunas ou uma por folha;</li>
+                <li>o celular em 400 px, com uma página por momento;</li>
+                <li>os PDFs das partituras entram como página inteira.</li>
+              </ul>
+            </li>
+            <li>A escolha do formato de cada canto segue o Cantate (<code>formatoNaFolha</code>).</li>
+          </ul>
+        </td></tr>
+        <tr><td>Teste e docs</td><td>No seed, músicas só com letra e dois repertórios de tempo. Atualizo o CLAUDE.md.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ───────────── 6 ───────────── -->
+  <section class="secao" id="decidir">
+    <span class="sobretitulo">6 · Para confirmar</span>
+    <h2>Quatro detalhes</h2>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">1</span><b>O que é “Ordinário”</b><p>Na proposta, o interruptor tira o Ato penitencial, o Kyrie, o Glória, o Santo e o Cordeiro, como no Ordinário do folheto da paróquia. O Ato penitencial entra nessa conta?</p></div>
+      <div class="cartao-doc"><span class="num">2</span><b>O subtítulo</b><p>É um texto livre, por exemplo o nome da paróquia, guardado no aparelho como as outras escolhas. Assim o nome não vai para o código nem pede migração.</p></div>
+      <div class="cartao-doc"><span class="num">3</span><b>Numerar os cantos</b><p>Uma opção que você não pediu, mas comum nos folhetos de igreja: o número ajuda a anunciar “canto 12”. Fica ligada por padrão?</p></div>
+      <div class="cartao-doc"><span class="num">4</span><b>Os autores</b><p>Na proposta, embaixo de cada título, em itálico, como na lista das músicas. O Cantate os junta no fim da folha. Qual dos dois?</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ───────────── As músicas do banco de teste (supabase/seed.sql), com o texto como está no banco ───────────── */
+const CANTOS = [{"t":"Acende a vela da esperança","al":"Comunidade São José","am":null,"yt":false,"cpdf":false,"part":false,"cp":"[C]Acende a vela da espe[F]rança,\n[G]a primeira luz já [C]brilhou;\n[C]a coroa verde a[F]vança,\n[G]o Senhor já se apro[C]ximou."},{"t":"Aleluia, aleluia (festivo)","al":null,"am":"Comunidade São José","yt":true,"cpdf":false,"part":false,"cp":"{soc}\n[G]Aleluia, ale[C]luia, ale[D]luia!\n[G]Aleluia, ale[C]lu[D]ia, ale[G]luia!\n{eoc}"},{"t":"Antífona de comunhão (1ª semana do Advento)","al":"Texto litúrgico","am":null,"yt":false,"cpdf":false,"part":false,"cp":"[D]O Senhor dará a sua bên[G]ção\n[A]e a nossa terra dará o seu [D]fruto."},{"t":"Bendito seja Deus pelo dízimo","al":"Comunidade São José","am":null,"yt":false,"cpdf":false,"part":false,"cp":"[G]Bendito seja [C]Deus que nos dá o [D]pão,\n[G]partilhamos com a[C]mor o que vem de [D]suas [G]mãos."},{"t":"Cordeiro de Deus (Missa da Comunidade)","al":"Texto litúrgico","am":"Frei Bento Lima","yt":false,"cpdf":false,"part":false,"cp":"[G]Cordeiro de Deus, que ti[C]rais o pecado do [D]mundo,\n[Em]tende pie[C]dade de [D]nós.\n[G]Cordeiro de Deus, que ti[C]rais o pecado do [D]mundo,\n[Em]dai-nos a [C][D]paz."},{"t":"Eu sou o pão vivo","al":"Pe. Tiago Rocha","am":"Pe. Tiago Rocha","yt":true,"cpdf":false,"part":false,"cp":"{soc}\n[D]Eu sou o pão [G]vivo descido do [A]céu,\n[D]quem come deste [G]pão vive[A]rá para [D]sempre.\n{eoc}\n\n[D]Na última [G]ceia Jesus nos dei[A]xou\n[D]seu corpo e seu [G]sangue em [A]sinal de a[D]mor."},{"t":"Glória a Deus nas alturas (festivo)","al":"Texto litúrgico","am":"Ir. Clara Mendes","yt":true,"cpdf":false,"part":false,"cp":"{soc}\n[D]Glória a Deus nas al[G]turas\n[A]e paz na terra aos [D]homens por ele a[A]mados!\n{eoc}\n\n[D]Senhor Deus, rei dos [G]céus,\n[Em]Deus Pai todo-pode[A]roso:\n[D]nós vos louvamos, nós vos ben[G]dizemos,\n[Em]nós vos ado[A]ramos, nós vos glori[D]ficamos.\n\n[D]Senhor Jesus Cristo, Filho u[G]nigênito,\n[Em]Senhor Deus, Cordeiro de [A]Deus,\n[D]vós que tirais o pecado do [G]mundo,\n[Em]tende pie[A]dade de [D]nós.\n\n[D]Só vós sois o [G]Santo, só vós o Se[A]nhor,\n[D]com o Espírito [G]Santo, na [A]glória de Deus [D]Pai."},{"t":"Ide pelo mundo","al":"Frei Bento Lima","am":"Frei Bento Lima","yt":false,"cpdf":false,"part":false,"cp":"{soc}\n[G]Ide pelo mundo, anun[C]ciai\n[D]a Boa-Nova a toda cria[G]tura!\n{eoc}"},{"t":"Kyrie eleison (gregoriano)","al":"Tradicional","am":"Gregoriano","yt":false,"cpdf":false,"part":true,"cp":""},{"t":"Maranatha (só YouTube)","al":"Ministério Vem","am":"Ministério Vem","yt":true,"cpdf":false,"part":false,"cp":""},{"t":"Ó vem, ó vem, Emanuel","al":"Tradicional","am":"Tradicional (séc. XII)","yt":false,"cpdf":false,"part":true,"cp":""},{"t":"Obrigado, Senhor","al":"Comunidade São José","am":null,"yt":false,"cpdf":false,"part":false,"cp":"[C]Obrigado, Se[Am]nhor, pelo [F]pão da [G]vida,\n[C]obrigado, Se[Am]nhor, por [F]tua [G]paz."},{"t":"Preparai os caminhos","al":"Frei Bento Lima","am":"Frei Bento Lima","yt":true,"cpdf":true,"part":true,"cp":"{soc}\n[G]Preparai os ca[C]minhos do Se[G]nhor,\n[Em]aplainai as [Am]veredas do a[D]mor!\n{eoc}\n\n[G]Uma voz no de[D]serto a cla[Em]mar:\n[C]convertei-vos, o [D]Reino vai che[G]gar.\n\n[G]Todo monte será [D]rebai[Em]xado,\n[C]todo vale se[D]rá ele[G]vado."},{"t":"Recebe, ó Pai, nossas ofertas","al":"Ir. Clara Mendes","am":null,"yt":false,"cpdf":false,"part":false,"cp":"[A]Recebe, ó Pai, o [D]pão e o vinho,\n[E]fruto da terra e do tra[A]balho,\n[A]nossa vida, nossos [D]sonhos,\n[E]tudo é teu, Se[A]nhor."},{"t":"Santo (Missa da Comunidade)","al":"Texto litúrgico","am":"Frei Bento Lima","yt":false,"cpdf":false,"part":false,"cp":"[G]Santo, Santo, [C]Santo,\n[D]Senhor Deus do uni[G]verso!\n[G]O céu e a terra pro[C]clamam a vossa [D]glória.\n[G]Hosana nas al[C]tu[D]ras!"},{"t":"Senhor, tende piedade (Advento)","al":null,"am":"Pe. Tiago Rocha","yt":false,"cpdf":false,"part":false,"cp":"[Dm]Senhor, que vieste salvar os [Gm]corações arrepen[A]didos,\n[Dm]tende pie[A]dade de [Dm]nós.\n\n[Dm]Cristo, que vieste chamar os [Gm]pecadores à conver[A]são,\n[Dm]tende pie[A]dade de [Dm]nós."},{"t":"Senhor, tende piedade (Kyrie simples)","al":null,"am":null,"yt":false,"cpdf":false,"part":false,"cp":"[Em]Senhor, tende pie[Am]dade de [B7]nós.\n[Em]Cristo, tende pie[Am]dade de [B7]nós.\n[Em]Senhor, tende pie[Am]dade de [Em]nós."}];
+const M = Object.fromEntries(CANTOS.map((c) => [c.t, c]));
+// O repertório do tempo do exemplo: [momento, título]
+const REPERTORIO = [
+  ["Entrada", "Preparai os caminhos"],
+  ["Entrada", "Ó vem, ó vem, Emanuel"],
+  ["Acendimento da coroa do Advento", "Acende a vela da esperança"],
+  ["Ato Penitencial", "Senhor, tende piedade (Advento)"],
+  ["Kyrie", "Senhor, tende piedade (Kyrie simples)"],
+  ["Kyrie", "Kyrie eleison (gregoriano)"],
+  ["Glória", "Glória a Deus nas alturas (festivo)"],
+  ["Aclamação", "Aleluia, aleluia (festivo)"],
+  ["Ofertório", "Recebe, ó Pai, nossas ofertas"],
+  ["Ofertório", "Bendito seja Deus pelo dízimo"],
+  ["Ofertório", "Maranatha (só YouTube)"],
+  ["Santo", "Santo (Missa da Comunidade)"],
+  ["Cordeiro", "Cordeiro de Deus (Missa da Comunidade)"],
+  ["Comunhão", "Eu sou o pão vivo"],
+  ["Comunhão", "Antífona de comunhão (1ª semana do Advento)"],
+  ["Pós-comunhão", "Obrigado, Senhor"],
+  ["Final", "Ide pelo mundo"],
+  ["Final", "Preparai os caminhos"],
+];
+const ORDINARIO = ["Ato Penitencial", "Kyrie", "Glória", "Santo", "Cordeiro"];
+
+/* ───────────── As opções do PDF ───────────── */
+const op = {
+  formato: "letra", papel: "a4", jeito: "folheto",
+  ordinario: true, aclamacao: true, numerar: true, ouvir: true,
+  titulo: "Tempo do Advento", subtitulo: "Paróquia São Sebastião · Missa das 19h",
+};
+const ROTULO = { letra: "letra", cifra: "cifra", partitura: "partitura" };
+const PREFERENCIA = { letra: ["letra", "cifra", "partitura"], cifra: ["cifra", "letra", "partitura"], partitura: ["partitura", "cifra", "letra"] };
+const temAcordes = (c) => /\[[^\]]+\]/.test(c.cp || "");
+function formatosDe(c) {
+  const f = [];
+  if ((c.cp || "").trim()) f.push("letra");
+  if (temAcordes(c) || c.cpdf) f.push("cifra");
+  if (c.part) f.push("partitura");
+  return f;
+}
+const formatoNaFolha = (c, pedido) => PREFERENCIA[pedido].find((f) => formatosDe(c).includes(f)) ?? null;
+const autores = (c) => {
+  const l = (c.al || "").trim(), m = (c.am || "").trim();
+  if (l && m && l.toLowerCase() === m.toLowerCase()) return l;
+  return [l && `L: ${l}`, m && `M: ${m}`].filter(Boolean).join(" · ");
+};
+
+function cantosDoPdf() {
+  let n = 0;
+  return REPERTORIO
+    .filter(([mo]) => (op.ordinario || !ORDINARIO.includes(mo)) && (op.aclamacao || mo !== "Aclamação"))
+    .map(([momento, t]) => {
+      const c = M[t];
+      const formato = formatoNaFolha(c, op.formato);
+      return { momento, c, formato, n: ++n };
+    });
+}
+
+/* ───────────── O texto: ChordPro → estrofes ───────────── */
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+function estrofes(cp) {
+  const blocos = [];
+  let atual = null, refrao = false;
+  for (const bruta of cp.split("\n")) {
+    const linha = bruta.replace(/\s+$/, "");
+    if (/^\{(soc|start_of_chorus)\}$/i.test(linha)) { refrao = true; atual = null; continue; }
+    if (/^\{(eoc|end_of_chorus)\}$/i.test(linha)) { refrao = false; atual = null; continue; }
+    if (/^\{.*\}$/.test(linha)) continue;
+    if (!linha.trim()) { atual = null; continue; }
+    if (!atual) { atual = { refrao, linhas: [] }; blocos.push(atual); }
+    atual.linhas.push(linha);
+  }
+  return blocos;
+}
+function linhaHTML(linha, comAcordes) {
+  if (!comAcordes || !/\[/.test(linha)) return `<div class="linha">${esc(linha.replace(/\[[^\]]*\]/g, ""))}</div>`;
+  const partes = linha.split(/(\[[^\]]*\])/);
+  const segs = [];
+  let acorde = "";
+  for (const p of partes) {
+    if (/^\[.*\]$/.test(p)) { if (acorde) segs.push([acorde, ""]); acorde = p.slice(1, -1); }
+    else if (p || acorde) { segs.push([acorde, p]); acorde = ""; }
+  }
+  if (acorde) segs.push([acorde, ""]);
+  return `<div class="lc">${segs.map(([a, t]) => `<span class="sg"><span class="ac">${esc(a || " ")}</span><span class="tx">${esc(t || " ")}</span></span>`).join("")}</div>`;
+}
+function textoHTML(c, comAcordes) {
+  return `<div class="let">${estrofes(c.cp).map((e) => `<div class="estrofe${e.refrao ? " refrao" : ""}">${e.linhas.map((l) => linhaHTML(l, comAcordes)).join("")}</div>`).join("")}</div>`;
+}
+function cantoHTML(x, { celular = false } = {}) {
+  const tit = `<div class="can-tit">${op.numerar ? `<span class="n">${x.n}.</span>` : ""}${esc(x.c.t)}</div>`;
+  const aut = autores(x.c) ? `<div class="can-aut">${esc(autores(x.c))}</div>` : "";
+  let corpo;
+  if (x.formato === "letra" || (x.formato === "cifra" && temAcordes(x.c))) corpo = textoHTML(x.c, x.formato === "cifra");
+  else if (x.formato === null) corpo = `<div class="sem-letra">Sem letra cadastrada</div>`;
+  else corpo = `<div class="ref-pdf">${x.formato === "partitura" ? "Partitura" : "Cifra"} na página @@PAG${x.n}@@</div>`; // vem do PDF: a página vai para o fim
+  if (!celular) return `<div class="can">${tit}${aut}${corpo}</div>`;
+  const ouvir = op.ouvir && x.c.yt ? `<span class="ouvir">Ouvir</span>` : "";
+  return `<div class="cel-can"><div class="topo-can"><div>${tit}${aut}</div>${ouvir}</div>${corpo}</div>`;
+}
+const vemDePdf = (x) => (x.formato === "partitura") || (x.formato === "cifra" && !temAcordes(x.c));
+function anexoHTML(x, classe) {
+  const doque = x.formato === "partitura" ? "Partitura em PDF" : "Cifra em PDF";
+  return `<div class="pdf ${classe} anexo"><div class="caixa-anexo"><small>${op.numerar ? `Canto ${x.n} · ` : ""}${esc(x.momento)}</small><b>${esc(x.c.t)}</b>${doque}: a página do arquivo entra inteira aqui.</div></div>`;
+}
+const cabA4 = () => `<div class="a4-cab"><div class="t">${esc(op.titulo || "Repertório")}</div>${op.subtitulo.trim() ? `<div class="s">${esc(op.subtitulo)}</div>` : ""}</div>`;
+const grupos = (lista) => {
+  const g = [];
+  lista.forEach((x) => { const u = g[g.length - 1]; if (u && u.momento === x.momento) u.itens.push(x); else g.push({ momento: x.momento, itens: [x] }); });
+  return g;
+};
+
+/* ───────────── As páginas ───────────── */
+function paginasA4Folheto(lista) {
+  // Mede cada bloco na largura da coluna e enche as colunas, uma depois da outra.
+  const medidor = document.getElementById("medidor");
+  const paginas = [];
+  let pagina = null, col = 0, usado = 0, altura = 0;
+  const ALTURA = 1123 - 52 - 48 - 30;
+  const novaPagina = (primeira) => {
+    pagina = { cab: primeira, cols: [[], []] };
+    paginas.push({ tipo: "cols", p: pagina });
+    col = 0; usado = 0;
+    altura = ALTURA - (primeira ? medir(cabA4(), 690) + 20 : 0);
+  };
+  const medir = (html, largura = 328) => {
+    medidor.innerHTML = `<div class="pdf" style="width:${largura}px;display:flow-root">${html}</div>`;
+    return medidor.firstElementChild.getBoundingClientRect().height;
+  };
+  novaPagina(true);
+  const anexos = [];
+  for (const g of grupos(lista)) {
+    g.itens.forEach((x, i) => {
+      // O canto que vem de um PDF fica no lugar, com o título e a página; o PDF vai para o fim.
+      if (vemDePdf(x)) anexos.push(x);
+      const html = (i === 0 ? `<div class="mom">${esc(g.momento)}</div>` : "") + cantoHTML(x);
+      const h = medir(html) + 2;
+      if (usado > 0 && usado + h > altura) {
+        col++; usado = 0;
+        if (col > 1) novaPagina(false);
+      }
+      pagina.cols[col].push(html);
+      usado += h;
+    });
+  }
+  anexos.forEach((x) => paginas.push({ tipo: "anexo", x }));
+  return paginas;
+}
+function desenharA4Folheto(lista) {
+  const paginas = paginasA4Folheto(lista);
+  const total = paginas.length;
+  const paginaDo = {};
+  paginas.forEach((p, i) => { if (p.tipo === "anexo") paginaDo[p.x.n] = i + 1; });
+  return paginas.map((p, i) => {
+    const rodape = `<div class="a4-rodape"><span>${esc(op.titulo)}</span><span>${i + 1} / ${total}</span></div>`;
+    const html = p.tipo === "anexo" ? anexoHTML(p.x, "a4")
+      : `<div class="pdf a4">${p.p.cab ? cabA4() : ""}<div class="a4-cols"><div class="a4-col">${p.p.cols[0].join("")}</div><div class="a4-col">${p.p.cols[1].join("")}</div></div>${rodape}</div>`;
+    return { html: html.replace(/@@PAG(\d+)@@/g, (_, n) => paginaDo[n]), rotulo: "A4" };
+  });
+}
+function desenharA4Uma(lista) {
+  const paginas = [];
+  lista.forEach((x, i) => {
+    if (vemDePdf(x)) { paginas.push(anexoHTML(x, "a4")); return; }
+    paginas.push(`<div class="pdf a4 uma">${i === 0 ? cabA4() : ""}<div class="mom">${esc(x.momento)}</div>${cantoHTML(x)}<div class="a4-rodape"><span>${esc(op.titulo)}</span><span></span></div></div>`);
+  });
+  return paginas.map((html, i) => ({ html: html.replace(/<span><\/span><\/div><\/div>$/, `<span>${i + 1} / ${paginas.length}</span></div></div>`), rotulo: "A4" }));
+}
+function desenharCelular(lista) {
+  const gs = grupos(lista);
+  const velas = op.titulo.includes("Advento") ? `<div class="velas"><i></i><i></i><i class="rosa"></i><i></i></div>` : `<div class="velas"><i></i><i></i><i></i><i></i></div>`;
+  // As páginas de conteúdo: uma por momento (folheto) ou uma por canto; os anexos logo depois.
+  const conteudo = [];
+  if (op.jeito === "folheto") {
+    gs.forEach((g) => {
+      const doTexto = g.itens.filter((x) => !vemDePdf(x));
+      conteudo.push({ atalho: g.momento, html: `<div class="cel-sec"><div class="faixa"><span class="nome">${esc(g.momento)}</span><span class="ini">↑ Início</span></div>${doTexto.map((x) => cantoHTML(x, { celular: true })).join("") || `<div class="sem-letra">Os cantos deste momento vêm nas páginas seguintes, em PDF.</div>`}</div>` });
+      g.itens.filter(vemDePdf).forEach((x) => conteudo.push({ anexo: true, html: anexoHTML(x, "cel") }));
+    });
+  } else {
+    gs.forEach((g) => g.itens.forEach((x, i) => {
+      if (vemDePdf(x)) { conteudo.push({ atalho: i === 0 ? g.momento : null, anexo: true, html: anexoHTML(x, "cel") }); return; }
+      conteudo.push({ atalho: i === 0 ? g.momento : null, html: `<div class="cel-sec"><div class="faixa"><span class="nome"><small>${esc(g.momento)}</small>${op.numerar ? `${x.n}. ` : ""}${esc(x.c.t)}</span><span class="ini">↑ Início</span></div>${cantoHTML({ ...x }, { celular: true }).replace(/<div class="can-tit">.*?<\/div>/, "")}</div>` });
+    }));
+  }
+  const atalhos = [];
+  conteudo.forEach((p, i) => { if (p.atalho) atalhos.push({ nome: p.atalho, pagina: i + 2 }); });
+  const at = atalhos.map((a, i) => `<span class="at${i === atalhos.length - 1 && atalhos.length % 2 ? " largo" : ""}">${esc(a.nome)}<small>página ${a.pagina}</small></span>`).join("");
+  const capa = `<div class="pdf cel"><div class="cel-cab"><div class="ch">Repertório do tempo</div><div class="t">${esc(op.titulo || "Repertório")}</div>${op.subtitulo.trim() ? `<div class="s">${esc(op.subtitulo)}</div>` : ""}${velas}${op.ouvir ? `<p class="dica-cel">Toque em “Ouvir” para ouvir a melodia.</p>` : ""}<div class="atalhos"><span class="tt">Ir para</span>${at}</div></div></div>`;
+  return [capa, ...conteudo.map((p) => p.anexo ? p.html : `<div class="pdf cel">${p.html}</div>`)].map((html) => ({ html, rotulo: "cel" }));
+}
+
+function desenharPdf() {
+  const lista = cantosDoPdf();
+  const paginas = op.papel === "celular" ? desenharCelular(lista) : op.jeito === "folheto" ? desenharA4Folheto(lista) : desenharA4Uma(lista);
+  const leitor = document.getElementById("leitor");
+  const topo = leitor.scrollTop;
+  leitor.innerHTML = paginas.map((p, i) => `${p.html}<div class="num"><span>${i + 1} / ${paginas.length}</span><span class="alt">${p.rotulo === "A4" ? "A4 · 210 × 297 mm" : ""}</span></div>`).join("");
+  leitor.scrollTop = topo;
+  leitor.querySelectorAll(".pdf.cel").forEach((el) => {
+    const alt = el.nextElementSibling?.querySelector(".alt");
+    if (alt && !alt.textContent) alt.textContent = `400 × ${Math.ceil(el.getBoundingClientRect().height)} px`;
+  });
+  document.getElementById("rotulo-leitor").textContent = `${op.titulo || "Repertório"}.pdf · ${paginas.length} ${paginas.length === 1 ? "página" : "páginas"}`;
+  return paginas.length;
+}
+
+/* ───────────── As telas ───────────── */
+const ic = (id, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const STATUS = `<div class="f-status"><span>9:41</span><i></i></div>`;
+const ABAS = (ativa) => `<div class="f-abas">${[["montar", "Montar"], ["salvos", "Salvos"], ["musica", "Músicas"], ["conta", "Conta"]].map(([i, r]) => `<span class="f-aba${r === ativa ? " ativa" : ""}"><span class="pilula">${ic(i)}</span>${r}</span>`).join("")}</div>`;
+
+function telaQual() {
+  const prox = [["roxo", "Dom 6/12", "2º Domingo do Advento", "Domingo"], ["dourado", "Ter 8/12", "Imaculada Conceição de Nossa Senhora", "Solenidade · dia santo de guarda"], ["rosa", "Dom 13/12", "3º Domingo do Advento", "Gaudete"]];
+  const tempos = [["roxo", "Advento"], ["dourado", "Tempo do Natal"], ["roxo", "Quaresma"], ["dourado", "Tempo Pascal"], ["verde", "Tempo Comum", " largo"]];
+  return `${STATUS}<div class="f-topo"><div class="tit"><h4>Montar</h4><small>Monte o repertório e gere o PDF</small></div></div>
+    <div class="f-tela"><div class="pergunta">Qual é a missa?</div>
+      <div class="rot-lista">Nos próximos dias</div>
+      ${prox.map(([cor, dia, nome, det]) => `<div class="prox" data-cor="${cor}"><span class="dia">${dia}</span><span><b>${nome}</b><small>${det}</small></span></div>`).join("")}
+      <button class="btn btn-sec" type="button" style="width:100%;margin-top:2px">Escolher outra missa</button>
+      <div class="rot-lista" style="margin-top:18px">Ou um tempo inteiro</div>
+      <div class="tempos destaque" style="border-radius:12px">${tempos.map(([cor, nome, largo = ""]) => `<button class="tempo-btn${largo}" type="button" data-cor="${cor}"><span class="ponto-cor"></span>${nome}</button>`).join("")}</div>
+      <p class="dica" style="margin-top:8px">Para o repertório do tempo: as músicas do tempo e as de todas as missas.</p>
+    </div>${ABAS("Montar")}`;
+}
+
+function telaMontagem() {
+  const entrada = [
+    ["Preparai os caminhos", "Frei Bento Lima", "Advento · semanas 1 e 2", true],
+    ["Ó vem, ó vem, Emanuel", "L: Tradicional · M: Tradicional (séc. XII)", "Advento", true],
+    ["Canto de entrada para as celebrações da comunidade quando a missa é presidida pelo bispo…", "L: Maria Aparecida dos Santos Oliveira…", null, false],
+  ];
+  const outros = [
+    ["Acendimento da coroa do Advento", "Acende a vela da esperança"], ["Ato Penitencial", "Senhor, tende piedade (Advento)"],
+    ["Kyrie", "2 cantos"], ["Glória", "Glória a Deus nas alturas (festivo)"], ["Salmo", null], ["Aclamação", "Aleluia, aleluia (festivo)"],
+    ["Ofertório", "3 cantos"], ["Santo", "Santo (Missa da Comunidade)"], ["Cordeiro", "Cordeiro de Deus (Missa da Comunidade)"],
+    ["Comunhão", "2 cantos"], ["Pós-comunhão", "Obrigado, Senhor"], ["Final", "2 cantos"],
+  ];
+  return `${STATUS}<div class="f-topo"><div class="tit"><h4>Montar</h4><small>Repertório do tempo</small></div></div>
+    <div class="f-tela" data-cor="roxo">
+      <div class="celebracao" data-cor="roxo"><b>Tempo do Advento</b><small>Repertório do tempo · as músicas do Advento e as de todas as missas</small><span class="btn btn-sec btn-p">Trocar</span></div>
+      <div class="momento aberto"><div class="momento-cab"><span class="ponto ok"></span><span class="txt"><b>Entrada</b><small>2 escolhidos</small></span>${ic("baixo")}</div>
+        <div class="cantos">${entrada.map(([t, a, selo, sel]) => `<div class="canto${sel ? " sel" : ""}"><div class="canto-sel"><span class="caixa${sel ? " ok" : ""}">${sel ? ic("check") : ""}</span><span class="txt"><b>${t}</b><span class="a">${a}</span><span class="selo${selo ? "" : " cinza"}">${selo || "Todas as missas"}</span></span></div></div>`).join("")}</div></div>
+      ${outros.map(([m, s]) => `<div class="momento"><div class="momento-cab"><span class="ponto${s ? " ok" : ""}"></span><span class="txt"><b>${m}</b><small>${s || "Nenhum escolhido"}</small></span>${ic("direita")}</div></div>`).join("")}
+    </div>
+    <div class="f-barra"><div class="resumo"><b>18 cantos</b><small>Tempo do Advento</small></div><button class="btn btn-pri" type="button">Revisar e gerar</button></div>`;
+}
+
+let listaSalvos = "tempos";
+function telaSalvos() {
+  const tempos = `<div class="fichas"><span class="ficha ativa">Todos</span><span class="ficha">Advento</span><span class="ficha">Quaresma</span></div>
+    <div class="grupo-tit">Advento</div>
+    <div class="rep" data-cor="roxo"><div class="txt"><b>Tempo do Advento</b><small>Repertório do tempo</small><small>18 cantos · Letras · 04/12/2026</small></div><span class="btn btn-sec btn-p">PDF</span></div>
+    <div class="grupo-tit">Quaresma</div>
+    <div class="rep" data-cor="roxo"><div class="txt"><b>Quaresma — coral</b><small>Repertório do tempo</small><small>22 cantos · Partituras · 10/03/2026</small></div><span class="btn btn-sec btn-p">PDF</span></div>`;
+  const missas = `<div class="fichas"><span class="ficha ativa">Todos</span><span class="ficha">Advento</span><span class="ficha">Quaresma</span><span class="ficha">Tempo Pascal</span><span class="ficha">Tempo Comum</span></div>
+    <div class="grupo-tit">Advento</div>
+    ${[["dourado", "Imaculada Conceição — partituras", "Imaculada Conceição de Nossa Senhora", "4 cantos · Partituras"], ["vermelho", "Santo André (dia de semana)", "Santo André", "4 cantos · Cifras"], ["rosa", "3º Domingo do Advento — missa das crianças", "3º Domingo do Advento", "3 cantos · Partituras"], ["roxo", "1º Domingo do Advento — completo", "1º Domingo do Advento", "12 cantos · Cifras"]]
+      .map(([cor, n, m, d]) => `<div class="rep" data-cor="${cor}"><div class="txt"><b>${n}</b><small>${m}</small><small>${d}</small></div><span class="btn btn-sec btn-p">PDF</span></div>`).join("")}`;
+  return `${STATUS}<div class="f-topo"><div class="tit"><h4>Repertórios salvos</h4><small>Abra um repertório para ver os cantos, editar ou gerar o PDF</small></div></div>
+    <div class="f-tela"><div class="seg grande destaque" role="group" aria-label="Quais salvos" style="margin-bottom:12px">
+      <button type="button" data-salvos="missas" aria-pressed="${listaSalvos === "missas"}">Missas · 12</button>
+      <button type="button" data-salvos="tempos" aria-pressed="${listaSalvos === "tempos"}">Tempos · 2</button></div>
+      ${listaSalvos === "tempos" ? tempos : missas}</div>${ABAS("Salvos")}`;
+}
+
+function telaCadastro() {
+  const letra = (M["Acende a vela da esperança"]?.cp || "").replace(/\[[^\]]*\]/g, "");
+  return `${STATUS}<div class="f-topo com-voltar"><button class="ico-btn" type="button" aria-label="Voltar">${ic("voltar")}</button><div class="tit"><h4>Editar música</h4><small>Acende a vela da esperança</small></div><button class="ico-btn" type="button" aria-label="Mais ações">${ic("menu")}</button></div>
+    <div class="f-tela">
+      <div class="bloco"><h5>Letra ou cifra</h5>
+        <p class="dica" style="margin:0 0 8px">Cole a letra, com ou sem os acordes, de qualquer site.</p>
+        <textarea class="entrada" aria-label="Letra ou cifra">${letra}</textarea>
+        <div class="aviso-cadastro">${ic("info", "p")}<span><b>Sem acordes:</b> a música fica com a <b>Letra</b>. Com acordes, fica com a Cifra e a Letra.</span></div>
+        <div style="display:flex;gap:6px;margin-top:8px"><span class="btn btn-sec btn-p">Passar para minúsculas</span></div>
+      </div>
+      <div class="bloco" style="opacity:.55"><h5>Arquivos</h5><p class="dica" style="margin:0">Cifra em PDF · Partitura em PDF</p></div>
+    </div>
+    <div class="f-barra"><button class="btn btn-sec" type="button">Cancelar</button><button class="btn btn-pri btn-larga" type="button">Salvar</button></div>`;
+}
+
+function telaMusica() {
+  const c = M["Acende a vela da esperança"];
+  const letra = estrofes((c?.cp || "").replace(/\[[^\]]*\]/g, ""))[0]?.linhas.slice(0, 4) || [];
+  return `${STATUS}<div class="f-topo com-voltar"><button class="ico-btn" type="button" aria-label="Voltar">${ic("voltar")}</button><div class="tit"><h4>Música</h4></div><span class="btn btn-sec btn-p">Editar</span></div>
+    <div class="f-tela">
+      <div class="m-cab"><h3>Acende a vela da esperança</h3><p>Comunidade São José</p></div>
+      <div class="m-acoes">
+        <div class="m-acao pri destaque"><span class="m-ic">${ic("letra", "p")}</span><span><b>Letra</b><small>No app</small></span></div>
+        <div class="m-acao off"><span class="m-ic">${ic("ouvir", "p")}</span><span><b>Ouvir</b><small>Sem vídeo</small></span></div>
+      </div>
+      <div class="bloco"><div class="previa">${letra.map((l) => `<div>${esc(l)}</div>`).join("")}</div><button class="link" type="button" style="margin-top:4px">Ver a letra completa ›</button></div>
+      <div class="bloco"><p class="dica" style="margin:0 0 3px">Momentos</p><span style="font-size:11.5px">Acendimento da coroa do Advento</span>
+        <p class="dica" style="margin:8px 0 3px">Em quais missas</p><span style="font-size:11.5px;display:flex;align-items:center;gap:6px" data-cor="roxo"><span class="ponto-cor"></span>Advento</span></div>
+    </div>${ABAS("Músicas")}`;
+}
+
+function avisoSem() {
+  const lista = cantosDoPdf();
+  const outros = lista.filter((x) => x.formato !== op.formato);
+  if (!outros.length) return "";
+  const por = {};
+  outros.forEach((x) => { const k = x.formato ?? "titulo"; por[k] = (por[k] || 0) + 1; });
+  const partes = Object.entries(por).map(([k, n]) => k === "titulo" ? `${n} só com o título` : `${n} com a ${ROTULO[k]}`);
+  return `${outros.length} sem ${ROTULO[op.formato]}: ${outros.length === 1 ? "sai" : "saem"} ${partes.join(" e ")}.`;
+}
+function telaPdf(paginas) {
+  const seg = (campo, opcoes) => `<div class="seg" role="group">${opcoes.map(([v, r]) => `<button type="button" data-op="${campo}" data-v="${v}" aria-pressed="${op[campo] === v}">${r}</button>`).join("")}</div>`;
+  const chave = (campo, titulo, sub) => `<button class="chave-linha" type="button" data-tg="${campo}" aria-pressed="${op[campo]}"><span class="txt"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="interruptor${op[campo] ? " ligado" : ""}"></span></button>`;
+  const aviso = avisoSem();
+  const jeitos = op.papel === "a4" ? [["folheto", "Folheto, em colunas"], ["uma", "Uma por folha"]] : [["folheto", "Folheto, seguidas"], ["uma", "Uma por folha"]];
+  return `${STATUS}<div class="f-topo com-voltar"><button class="ico-btn" type="button" aria-label="Voltar">${ic("voltar")}</button><div class="tit"><h4>Repertório</h4></div><button class="ico-btn" type="button" aria-label="Mais ações">${ic("menu")}</button></div>
+    <div class="f-tela"><div class="m-cab"><h3>Tempo do Advento</h3><p>Repertório do tempo · 18 cantos</p></div>
+      <div class="m-acoes"><div class="m-acao"><span class="m-ic">${ic("editar", "p")}</span><span><b>Editar</b></span></div><div class="m-acao pri"><span class="m-ic">${ic("pdf", "p")}</span><span><b>PDF</b></span></div></div></div>
+    <div class="modal"><div class="folha"><div class="folha-alca"></div>
+      <div class="folha-cab"><div><h4>Gerar PDF</h4><small>Tempo do Advento · 18 cantos</small></div><button class="ico-btn" type="button" aria-label="Fechar">${ic("fechar")}</button></div>
+      <div class="folha-corpo">
+        <div class="grupo-op"><span class="rot-campo">Cada canto sai como</span>${seg("formato", [["letra", "Letra"], ["cifra", "Cifra"], ["partitura", "Partitura"]])}${aviso ? `<p class="aviso-sem">${aviso}</p>` : ""}</div>
+        <div class="grupo-op"><span class="rot-campo">Papel</span>${seg("papel", [["a4", "A4, para imprimir"], ["celular", "Celular"]])}</div>
+        <div class="grupo-op"><span class="rot-campo">Jeito</span>${seg("jeito", jeitos)}</div>
+        <div class="grupo-op"><span class="rot-campo">Incluir</span>
+          ${chave("ordinario", "Cantos do Ordinário", "Ato penitencial, Kyrie, Glória, Santo e Cordeiro")}
+          ${chave("aclamacao", "Aclamação")}
+          ${chave("numerar", "Numerar os cantos")}
+          ${op.papel === "celular" ? chave("ouvir", "Botão “Ouvir”", "Abre o vídeo, quando a música tem") : ""}</div>
+        <div class="grupo-op"><span class="rot-campo">Título</span><input class="entrada" data-campo="titulo" value="${esc(op.titulo)}">
+          <span class="rot-campo">Subtítulo</span><input class="entrada" data-campo="subtitulo" value="${esc(op.subtitulo)}" placeholder="Ex.: o nome da paróquia"><p class="dica">Guardado neste aparelho, com as outras escolhas.</p></div>
+      </div>
+      <div class="folha-pe"><small>${op.papel === "a4" ? "A4" : "Celular"} · ${paginas} ${paginas === 1 ? "página" : "páginas"}</small><button class="btn btn-pri" type="button">${ic("pdf", "p")} Gerar PDF</button></div>
+    </div></div>`;
+}
+
+function desenharFolhaPdf() {
+  const paginas = desenharPdf();
+  const fone = document.getElementById("fone-pdf");
+  const rolagem = fone.querySelector(".folha-corpo")?.scrollTop ?? 0;
+  fone.innerHTML = telaPdf(paginas);
+  fone.querySelector(".folha-corpo").scrollTop = rolagem;
+}
+
+/* ───────────── Eventos ───────────── */
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.op) { op[b.dataset.op] = b.dataset.v; desenharFolhaPdf(); }
+  else if (b.dataset.tg) { op[b.dataset.tg] = !op[b.dataset.tg]; desenharFolhaPdf(); }
+  else if (b.dataset.salvos) { listaSalvos = b.dataset.salvos; document.getElementById("fone-salvos").innerHTML = telaSalvos(); }
+  else if (b.dataset.tema !== undefined) {
+    const tema = b.dataset.tema;
+    if (tema) document.documentElement.dataset.theme = tema; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }
+});
+document.addEventListener("input", (ev) => {
+  const campo = ev.target.dataset?.campo;
+  if (!campo) return;
+  op[campo] = ev.target.value;
+  const n = desenharPdf();
+  const pe = document.querySelector("#fone-pdf .folha-pe small");
+  if (pe) pe.textContent = `${op.papel === "a4" ? "A4" : "Celular"} · ${n} ${n === 1 ? "página" : "páginas"}`;
+});
+
+const medidor = document.createElement("div");
+medidor.id = "medidor";
+medidor.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden";
+document.body.appendChild(medidor);
+
+document.getElementById("fone-qual").innerHTML = telaQual();
+document.getElementById("fone-montagem").innerHTML = telaMontagem();
+document.getElementById("fone-salvos").innerHTML = telaSalvos();
+document.getElementById("fone-cadastro").innerHTML = telaCadastro();
+document.getElementById("fone-musica").innerHTML = telaMusica();
+desenharFolhaPdf();
+document.fonts?.ready.then(desenharFolhaPdf);
+</script>
+</body>
+</html>

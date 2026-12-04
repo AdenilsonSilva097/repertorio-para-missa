@@ -22,6 +22,8 @@ export type DadosDoMomento = {
    * desmarcados depois: ficam no alto, com a etiqueta, até a montagem acabar (dá para voltar atrás).
    */
   fora: Musica[];
+  /** A etiqueta deles: "Fora das sugestões desta missa" (ou "deste tempo", no repertório do tempo). */
+  etiquetaDeFora: string;
   /** Solenidade, festa ou memória: quantos do tempo ficaram de fora (ou estão à mostra, se pediu). */
   doTempo: number;
   mostrandoTempo: boolean;
@@ -168,7 +170,7 @@ export function CantosDoMomento({
           musica={m}
           escolhida={item.musicas.includes(m.id)}
           tom={acoes.tomDe(m)}
-          fora
+          fora={dados.etiquetaDeFora}
           aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
           aoVerObservacao={() => acoes.verObservacao(item.id, m)}
         />

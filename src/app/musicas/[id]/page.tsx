@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronRight, CirclePlay, FileMusic, Loader2, Music2, Pencil } from "lucide-react";
+import { ChevronRight, CirclePlay, FileMusic, FileText, Loader2, Music2, Pencil } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
@@ -38,7 +38,10 @@ type Musica = {
   /** Quando cantar (lib/indicacoes.ts). */
   indicacoes: unknown;
   fontes: unknown;
+  /** O texto digitado tem acordes (016). */
   tem_cifra: boolean;
+  /** Há texto digitado, com ou sem acordes (016): a letra. */
+  tem_letra: boolean;
   cifra_chordpro: string | null;
   tom_original: string | null;
   /** A orientação de uso (migração 015). */
@@ -46,7 +49,7 @@ type Musica = {
 };
 
 const COLUNAS =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, cifra_chordpro, tom_original, observacao";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tem_letra, cifra_chordpro, tom_original, observacao";
 
 /**
  * A música (todos): ver a cifra, ouvir e a partitura; o começo da letra; quando cantar e de onde vem. A
@@ -166,7 +169,7 @@ export default function MusicaPage() {
           {/* O começo da letra: é por ela que se reconhece a música. O cartão todo leva à letra completa (a
               tela da cifra no modo letra; a cifra é o primeiro botão). O z-10 põe a área do link sobre a
               prévia, que vem depois e, com a máscara, ficava por cima. */}
-          {musica.tem_cifra && musica.cifra_chordpro && (
+          {musica.tem_letra && musica.cifra_chordpro && (
             <section className={cn(cartao, "relative transition-colors hover:bg-accent/40")}>
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <h2 className="font-serif text-base font-semibold">Letra</h2>
@@ -318,7 +321,8 @@ type Ladrilho = {
 
 /**
  * O que dá para abrir: a cifra (a digitada, no app, no tom original; sem ela, o PDF), ouvir, a partitura e,
- * quando há as duas, a cifra em PDF. A primeira é a principal. Duas colunas no celular, com o ícone ao lado
+ * quando há as duas, a cifra em PDF. A música só com a letra (o texto sem acordes, 016) tem a "Letra" no lugar
+ * da cifra digitada (e o PDF da cifra, se houver, em seguida). A primeira é a principal. Duas colunas no celular, com o ícone ao lado
  * do texto (em quatro, em pé, ficavam espremidos); quatro no computador.
  */
 function OQueAbrir({ musica: m }: { musica: Musica }) {
@@ -332,7 +336,16 @@ function OQueAbrir({ musica: m }: { musica: Musica }) {
       rotulo: "Cifra",
       detalhe: m.tom_original ? `Tom ${m.tom_original}` : "Digitada",
     });
-  else if (m.cifra_pdf_url)
+  else if (m.tem_letra)
+    itens.push({
+      chave: "letra",
+      href: `/cifra/${m.id}?modo=letra`,
+      interno: true,
+      icone: <FileText />,
+      rotulo: "Letra",
+      detalhe: "No app",
+    });
+  if (!m.tem_cifra && m.cifra_pdf_url && !m.tem_letra)
     itens.push({ chave: "cifra-pdf", href: m.cifra_pdf_url, icone: <Music2 />, rotulo: "Cifra", detalhe: "PDF" });
   if (m.youtube_url)
     itens.push({ chave: "ouvir", href: m.youtube_url, icone: <CirclePlay />, rotulo: "Ouvir", detalhe: "YouTube" });
@@ -344,11 +357,11 @@ function OQueAbrir({ musica: m }: { musica: Musica }) {
       rotulo: "Partitura",
       detalhe: "PDF",
     });
-  if (m.tem_cifra && m.cifra_pdf_url)
+  if ((m.tem_cifra || m.tem_letra) && m.cifra_pdf_url)
     itens.push({ chave: "cifra-pdf", href: m.cifra_pdf_url, icone: <Music2 />, rotulo: "Cifra", detalhe: "Em PDF" });
 
   if (itens.length === 0)
-    return <p className="text-sm text-muted-foreground">Sem cifra, partitura nem vídeo.</p>;
+    return <p className="text-sm text-muted-foreground">Sem letra, cifra, partitura nem vídeo.</p>;
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">

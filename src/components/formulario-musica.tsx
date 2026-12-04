@@ -63,7 +63,7 @@ type EstadoDoPdf = { arquivo: File | null; remover: boolean };
 
 /**
  * O formulário da música, o mesmo para "Nova" e para editar (`musica`). Em blocos: a música, quando
- * cantar, de onde vem, os arquivos e a cifra digitada; "Salvar" fica fixo embaixo.
+ * cantar, de onde vem, os arquivos e a letra ou a cifra digitada; "Salvar" fica fixo embaixo.
  *
  * Os PDFs vão para o Storage antes de gravar a música; se a gravação falhar, os recém-enviados saem do
  * Storage, e os substituídos ou removidos só saem depois que ela deu certo (best-effort). A cifra digitada

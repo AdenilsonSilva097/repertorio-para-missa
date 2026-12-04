@@ -9,18 +9,25 @@ import { Aviso, deixarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
 import { MenuDeAcoes } from "@/components/menu-acoes";
+import { FolhaDoPdf } from "@/components/gerar-pdf";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
-import type { MergeProgresso } from "@/lib/merge-pdfs-client";
-import { COLUNAS_MISSA, corDaMissa, type MissaDoCadastro } from "@/lib/missas";
-import { usaCifraDigitada, type MusicaDoPdf } from "@/lib/itens-pdf";
+import { corDoPdf } from "@/lib/folha-pdf";
 import {
-  baixarPdf,
   COLUNAS_DA_MUSICA_DO_PDF,
+  formatoDe,
+  formatoQueSai,
+  resumoDosFormatos,
+  rotuloDoFormato,
+  usaCifraDigitada,
+  type MusicaDoPdf,
+} from "@/lib/itens-pdf";
+import { COLUNAS_MISSA, corDaMissa, corDoTempo, type MissaDoCadastro } from "@/lib/missas";
+import { nomeDoTempoInteiro } from "@/lib/repertorio-do-tempo";
+import {
+  cantosDasLinhas,
   COLUNAS_DO_SALVO,
   emOrdem,
-  formatoDe,
-  pdfDoSalvo,
   pedirAbertura,
   type MusicaDoSalvo,
   type RepertorioSalvo,
@@ -28,28 +35,18 @@ import {
 import { rotuloDoTipo } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 
-/** A música do salvo: o que vai no PDF e o vídeo (para compartilhar). */
-type MusicaDaPagina = MusicaDoPdf & { youtube_url: string | null };
-
 /** O grupo do salvo, como na lista: o tempo principal da missa; os sacramentos à parte. */
 function grupoDa(missa: MissaDoCadastro | null): string {
   if (missa?.chave?.startsWith("sacramento:")) return "Sacramento";
   return missa?.tempo ?? "Celebração";
 }
 
-/** "Cifras", "Partituras" ou "Cifras e partituras", pelo que cada canto tem no salvo. */
-function rotuloDoFormato(rep: RepertorioSalvo): string {
-  const tipos = new Set(rep.repertorio_musicas.map((l) => formatoDe(l.tipo_exportacao)));
-  if (tipos.size > 1) return "Cifras e partituras";
-  return (tipos.values().next().value ?? formatoDe(rep.tipo_exportacao)) === "partitura" ? "Partituras" : "Cifras";
-}
-
 /**
- * O repertório salvo (todos): os cantos na ordem da missa, com o que de cada um vai no PDF (a cifra digitada no
- * tom salvo, abre no app; o PDF da cifra ou da partitura, fora dele). "Editar" leva a montagem como foi
- * salva à tela inicial; "PDF" gera de novo; "Compartilhar" manda para quem canta o texto com os cantos e os links
- * do YouTube (lib/compartilhar.ts). No ⋮, "Usar em outra missa" (os cantos, na missa escolhida na janela) e
- * "Excluir…".
+ * O repertório salvo (todos): os cantos na ordem da missa, com o que de cada um vai no PDF (a letra e a cifra
+ * digitadas, no tom salvo, abrem no app; o PDF da cifra ou da partitura, fora dele). "Editar" leva a montagem
+ * como foi salva à tela inicial; "PDF" abre a folha das escolhas do PDF (components/gerar-pdf.tsx);
+ * "Compartilhar" manda para quem canta o texto com os cantos e os links do YouTube (lib/compartilhar.ts). No ⋮,
+ * "Usar em outra missa" (os cantos, na missa escolhida na janela; não no repertório do tempo) e "Excluir…".
  */
 export default function RepertorioPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,11 +54,10 @@ export default function RepertorioPage() {
   const confirmar = useConfirmar();
   const [rep, setRep] = useState<RepertorioSalvo | null>(null);
   const [missas, setMissas] = useState<MissaDoCadastro[]>([]);
-  const [musicas, setMusicas] = useState<Map<string, MusicaDaPagina>>(new Map());
+  const [musicas, setMusicas] = useState<Map<string, MusicaDoPdf>>(new Map());
   const [naoAchou, setNaoAchou] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
-  const [gerando, setGerando] = useState(false);
-  const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
+  const [folhaAberta, setFolhaAberta] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [escolhendoMissa, setEscolhendoMissa] = useState(false);
 
@@ -82,10 +78,10 @@ export default function RepertorioPage() {
       const salvo = data as unknown as RepertorioSalvo;
       const ids = [...new Set(salvo.repertorio_musicas.map((l) => l.musica_id))];
       const rMusicas = ids.length
-        ? await supabase.from("musicas").select(`${COLUNAS_DA_MUSICA_DO_PDF}, youtube_url`).in("id", ids)
+        ? await supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids)
         : { data: [], error: null };
       if (rMusicas.error) setMensagem({ tipo: "erro", texto: `Erro ao carregar as músicas: ${rMusicas.error.message}` });
-      setMusicas(new Map(((rMusicas.data ?? []) as MusicaDaPagina[]).map((m) => [m.id, m])));
+      setMusicas(new Map(((rMusicas.data ?? []) as MusicaDoPdf[]).map((m) => [m.id, m])));
       setMissas((rMissas.data ?? []) as MissaDoCadastro[]);
       setRep(salvo);
     });
@@ -95,7 +91,10 @@ export default function RepertorioPage() {
   const voltar = () => (window.history.length > 1 ? router.back() : router.push("/repertorios"));
 
   const missa = rep ? (missas.find((m) => m.id === rep.missa_id) ?? null) : null;
-  const cor = missa ? corDaMissa(missa, null) : null;
+  // O repertório de um tempo inteiro (016): o tempo no lugar da missa.
+  const tempo = rep?.tempo ?? null;
+  const cor = tempo ? corDoTempo(tempo) : missa ? corDaMissa(missa, null) : null;
+  const nomeDaCelebracao = tempo ? nomeDoTempoInteiro(tempo) : (missa?.nome ?? null);
   const linhas = rep ? emOrdem(rep.repertorio_musicas).filter((l) => musicas.has(l.musica_id)) : [];
 
   function editarNoMontar() {
@@ -120,21 +119,6 @@ export default function RepertorioPage() {
     setTimeout(ir, 600);
   }
 
-  async function gerarPdf() {
-    if (!rep) return;
-    setGerando(true);
-    setMensagem(null);
-    try {
-      baixarPdf(await pdfDoSalvo(createSupabaseBrowser(), rep.repertorio_musicas, setProgresso), rep.nome);
-      setMensagem({ tipo: "sucesso", texto: `PDF de "${rep.nome}" gerado.` });
-    } catch (err) {
-      setMensagem({ tipo: "erro", texto: err instanceof Error ? err.message : "Erro ao gerar PDF." });
-    } finally {
-      setGerando(false);
-      setProgresso(null);
-    }
-  }
-
   async function compartilhar() {
     if (!rep) return;
     setMensagem(null);
@@ -142,7 +126,7 @@ export default function RepertorioPage() {
       const m = musicas.get(l.musica_id)!;
       return { momento: l.momento ?? "Outros cantos", titulo: m.titulo, youtube: m.youtube_url };
     });
-    const titulo = missa?.nome ?? rep.nome;
+    const titulo = nomeDaCelebracao ?? rep.nome;
     setMensagem(avisoDoCompartilhar(await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos))));
   }
 
@@ -185,18 +169,23 @@ export default function RepertorioPage() {
             "Repertório"
           )
         }
-        descricao={missa?.nome}
+        descricao={nomeDaCelebracao ?? undefined}
         aoVoltar={voltar}
         acoes={
           rep && (
             <MenuDeAcoes
               rotulo={`Mais ações de ${rep.nome}`}
               acoes={[
-                {
-                  rotulo: "Usar em outra missa",
-                  icone: <Repeat />,
-                  aoEscolher: () => setEscolhendoMissa(true),
-                },
+                // O repertório do tempo não vai para uma missa: as sugestões de uma missa são outras.
+                ...(tempo
+                  ? []
+                  : [
+                      {
+                        rotulo: "Usar em outra missa",
+                        icone: <Repeat />,
+                        aoEscolher: () => setEscolhendoMissa(true),
+                      },
+                    ]),
                 {
                   rotulo: "Excluir…",
                   icone: <Trash2 />,
@@ -232,15 +221,25 @@ export default function RepertorioPage() {
           <div>
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span aria-hidden className={cn("h-2 w-2 rounded-full", cor ? "bg-liturgica" : "bg-border")} />
-              {grupoDa(missa)}
+              {tempo ? `${tempo} · repertório do tempo` : grupoDa(missa)}
             </p>
             {/* No computador o nome já é o título da página. */}
             <h2 className="mt-1 font-serif text-xl font-semibold leading-snug sm:hidden">{rep.nome}</h2>
-            <p className="mt-0.5 text-sm sm:hidden">{missa?.nome ?? "—"}</p>
+            {/* O nome da missa (ou do tempo), quando o do repertório é outro. */}
+            {nomeDaCelebracao !== rep.nome && <p className="mt-0.5 text-sm sm:hidden">{nomeDaCelebracao ?? "—"}</p>}
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {rotuloDoTipo(rep.tipo_missa)} · {rotuloDoFormato(rep)} · salvo em{" "}
-              {new Date(rep.updated_at).toLocaleDateString("pt-BR")}
+              {[!tempo && rotuloDoTipo(rep.tipo_missa), `salvo em ${new Date(rep.updated_at).toLocaleDateString("pt-BR")}`]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
+            {/* Como os cantos saem no PDF "Como salvo": as mesmas palavras da folha e do "Revisar e gerar". */}
+            {linhas.length > 0 && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {resumoDosFormatos(
+                  linhas.map((l) => ({ musica: musicas.get(l.musica_id)!, formato: formatoDe(l.tipo_exportacao) }))
+                )}
+              </p>
+            )}
           </div>
 
           {/* No celular, Editar e PDF lado a lado e o Compartilhar embaixo; no computador, os três numa linha. */}
@@ -253,17 +252,11 @@ export default function RepertorioPage() {
               aoTocar={editarNoMontar}
             />
             <Acao
-              icone={gerando ? <Loader2 className="animate-spin" /> : <FileDown />}
+              icone={<FileDown />}
               rotulo="PDF"
-              detalhe={
-                gerando
-                  ? progresso?.fase === "download"
-                    ? `Baixando ${progresso.baixados}/${progresso.total}...`
-                    : "Gerando..."
-                  : "No formato e no tom salvos"
-              }
-              desabilitada={gerando || linhas.length === 0}
-              aoTocar={() => void gerarPdf()}
+              detalhe="Para imprimir ou o celular"
+              desabilitada={linhas.length === 0}
+              aoTocar={() => setFolhaAberta(true)}
             />
             <Acao
               className="col-span-2 sm:col-span-1"
@@ -276,7 +269,7 @@ export default function RepertorioPage() {
           </div>
 
           <section className="rounded-2xl border bg-card px-3.5 pb-1 pt-3">
-            <h2 className="font-serif text-base font-semibold">Na ordem da missa</h2>
+            <h2 className="font-serif text-base font-semibold">{tempo ? "Na ordem dos momentos" : "Na ordem da missa"}</h2>
             {linhas.length === 0 ? (
               <p className="py-3 text-sm text-muted-foreground">Este repertório não tem músicas.</p>
             ) : (
@@ -291,16 +284,33 @@ export default function RepertorioPage() {
           </section>
           {linhas.length > 0 && (
             <p className="px-1 text-xs text-muted-foreground">
-              Tocar num canto abre a cifra no tom salvo (ou o PDF).
+              Tocar num canto abre a letra ou a cifra (no tom salvo), ou o PDF.
             </p>
           )}
         </div>
       )}
 
+      {folhaAberta && rep && (
+        <FolhaDoPdf
+          tipo={tempo ? "tempo" : "missa"}
+          resumo={`${rep.nome} · ${linhas.length} ${linhas.length === 1 ? "canto" : "cantos"}`}
+          capa={{
+            titulo: nomeDaCelebracao ?? rep.nome,
+            chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
+            cor: corDoPdf(cor),
+          }}
+          cantos={cantosDasLinhas(rep.repertorio_musicas, (id) => musicas.get(id))}
+          escolherFormato
+          nomeDoArquivo={rep.nome}
+          aoGerado={setMensagem}
+          aoFechar={() => setFolhaAberta(false)}
+        />
+      )}
+
       {escolhendoMissa && rep && (
         <JanelaDeMissas
           missas={missas.filter((m) => m.tempos.length > 0)}
-          valor={rep.missa_id}
+          valor={rep.missa_id ?? ""}
           tempo={null}
           aoEscolher={usarEmOutraMissa}
           aoFechar={() => setEscolhendoMissa(false)}
@@ -357,30 +367,58 @@ function Acao({
 }
 
 /**
- * Um canto do salvo: o momento, o título e o que vai no PDF. A cifra digitada abre no app, no tom salvo (o
- * "voltar" volta para cá); o PDF da cifra ou da partitura abre fora. Sem nada no formato salvo, não abre.
+ * Um canto do salvo: o momento, o título e o que vai no PDF (o formato salvo ou, sem ele, o próximo que a música
+ * tem, `formatoQueSai`; quando troca, a linha avisa). A letra e a cifra digitadas abrem no app, a cifra no tom
+ * salvo (o "voltar" volta para cá); o PDF da cifra ou da partitura abre fora. Sem nada, não abre: no PDF, sai só
+ * o título.
  */
 function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaDoPdf }) {
-  const formato = formatoDe(linha.tipo_exportacao);
+  const salvo = formatoDe(linha.tipo_exportacao);
+  const formato = formatoQueSai(musica, salvo);
+  // O formato salvo, que a música não tem (a partitura saiu depois, por exemplo): sai o próximo que ela tiver.
+  const trocou = formato !== null && formato !== salvo;
   const tom = linha.tom ?? musica.tom_original;
-  const pdf = formato === "cifra" ? musica.cifra_pdf_url : musica.partitura_pdf_url;
   const digitada = usaCifraDigitada(musica, formato);
+  const letra = formato === "letra";
+  const pdf =
+    formato === "cifra" && !digitada ? musica.cifra_pdf_url : formato === "partitura" ? musica.partitura_pdf_url : null;
 
-  const etiqueta = digitada ? (tom ?? "Cifra") : pdf ? (formato === "cifra" ? "Cifra" : "Partitura") : "Sem PDF";
+  const etiqueta = digitada ? (
+    <>
+      Cifra{tom && <span className="font-mono"> · {tom}</span>}
+    </>
+  ) : letra ? (
+    "Letra"
+  ) : pdf && formato ? (
+    rotuloDoFormato(formato)
+  ) : (
+    "Só o título"
+  );
   const classe = "grid grid-cols-[5.5rem_minmax(0,1fr)_auto_1rem] items-center gap-2 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto_1rem]";
   const conteudo = (
     <>
       <span className="text-xs text-muted-foreground">{linha.momento ?? ""}</span>
-      <span className="text-sm leading-snug">{musica.titulo}</span>
+      <span className="text-sm leading-snug">
+        {musica.titulo}
+        {trocou && (
+          <span className="mt-0.5 block text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+            Salvo em {rotuloDoFormato(salvo).toLowerCase()}, que esta música não tem
+          </span>
+        )}
+      </span>
       <span
         className={cn(
-          "rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
-          digitada ? "bg-muted font-mono text-muted-foreground" : pdf ? "bg-muted text-muted-foreground" : "text-amber-700 dark:text-amber-400"
+          "whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
+          trocou
+            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+            : digitada || pdf || letra
+              ? "bg-muted text-muted-foreground"
+              : "text-amber-700 dark:text-amber-400"
         )}
       >
         {etiqueta}
       </span>
-      {digitada ? (
+      {digitada || letra ? (
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
       ) : pdf ? (
         <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -390,10 +428,10 @@ function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaD
     </>
   );
 
-  if (digitada)
+  if (digitada || letra)
     return (
       <Link
-        href={`/cifra/${musica.id}${tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
+        href={`/cifra/${musica.id}${letra ? "?modo=letra" : tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
         className={cn(classe, "-mx-1.5 rounded-lg px-1.5 transition-colors hover:bg-accent/50")}
       >
         {conteudo}

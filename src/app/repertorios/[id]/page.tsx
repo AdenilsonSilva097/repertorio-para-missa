@@ -3,13 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowUpRight, ChevronRight, FileDown, Loader2, Pencil, Repeat, Trash2 } from "lucide-react";
+import { ArrowUpRight, ChevronRight, FileDown, Loader2, Pencil, Repeat, Share2, Trash2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, deixarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
 import { MenuDeAcoes } from "@/components/menu-acoes";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
+import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import type { MergeProgresso } from "@/lib/merge-pdfs-client";
 import { COLUNAS_MISSA, corDaMissa, type MissaDoCadastro } from "@/lib/missas";
 import { usaCifraDigitada, type MusicaDoPdf } from "@/lib/itens-pdf";
@@ -27,6 +28,9 @@ import {
 import { rotuloDoTipo } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 
+/** A música do salvo: o que vai no PDF e o vídeo (para compartilhar). */
+type MusicaDaPagina = MusicaDoPdf & { youtube_url: string | null };
+
 /** O grupo do salvo, como na lista: o tempo principal da missa; os sacramentos à parte. */
 function grupoDa(missa: MissaDoCadastro | null): string {
   if (missa?.chave?.startsWith("sacramento:")) return "Sacramento";
@@ -43,8 +47,9 @@ function rotuloDoFormato(rep: RepertorioSalvo): string {
 /**
  * O repertório salvo (todos): os cantos na ordem da missa, com o que de cada um vai no PDF (a cifra digitada no
  * tom salvo, abre no app; o PDF da cifra ou da partitura, fora dele). "Editar" leva a montagem como foi
- * salva à tela inicial; "PDF" gera de novo. No ⋮, "Usar em outra missa" (os cantos, na missa escolhida na janela)
- * e "Excluir…".
+ * salva à tela inicial; "PDF" gera de novo; "Compartilhar" manda para quem canta o texto com os cantos e os links
+ * do YouTube (lib/compartilhar.ts). No ⋮, "Usar em outra missa" (os cantos, na missa escolhida na janela) e
+ * "Excluir…".
  */
 export default function RepertorioPage() {
   const { id } = useParams<{ id: string }>();
@@ -52,7 +57,7 @@ export default function RepertorioPage() {
   const confirmar = useConfirmar();
   const [rep, setRep] = useState<RepertorioSalvo | null>(null);
   const [missas, setMissas] = useState<MissaDoCadastro[]>([]);
-  const [musicas, setMusicas] = useState<Map<string, MusicaDoPdf>>(new Map());
+  const [musicas, setMusicas] = useState<Map<string, MusicaDaPagina>>(new Map());
   const [naoAchou, setNaoAchou] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -77,10 +82,10 @@ export default function RepertorioPage() {
       const salvo = data as unknown as RepertorioSalvo;
       const ids = [...new Set(salvo.repertorio_musicas.map((l) => l.musica_id))];
       const rMusicas = ids.length
-        ? await supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids)
+        ? await supabase.from("musicas").select(`${COLUNAS_DA_MUSICA_DO_PDF}, youtube_url`).in("id", ids)
         : { data: [], error: null };
       if (rMusicas.error) setMensagem({ tipo: "erro", texto: `Erro ao carregar as músicas: ${rMusicas.error.message}` });
-      setMusicas(new Map(((rMusicas.data ?? []) as MusicaDoPdf[]).map((m) => [m.id, m])));
+      setMusicas(new Map(((rMusicas.data ?? []) as MusicaDaPagina[]).map((m) => [m.id, m])));
       setMissas((rMissas.data ?? []) as MissaDoCadastro[]);
       setRep(salvo);
     });
@@ -128,6 +133,17 @@ export default function RepertorioPage() {
       setGerando(false);
       setProgresso(null);
     }
+  }
+
+  async function compartilhar() {
+    if (!rep) return;
+    setMensagem(null);
+    const cantos = linhas.map((l) => {
+      const m = musicas.get(l.musica_id)!;
+      return { momento: l.momento ?? "Outros cantos", titulo: m.titulo, youtube: m.youtube_url };
+    });
+    const titulo = missa?.nome ?? rep.nome;
+    setMensagem(avisoDoCompartilhar(await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos))));
   }
 
   async function excluir() {
@@ -227,7 +243,8 @@ export default function RepertorioPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {/* No celular, Editar e PDF lado a lado e o Compartilhar embaixo; no computador, os três numa linha. */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
             <Acao
               principal
               icone={<Pencil />}
@@ -247,6 +264,14 @@ export default function RepertorioPage() {
               }
               desabilitada={gerando || linhas.length === 0}
               aoTocar={() => void gerarPdf()}
+            />
+            <Acao
+              className="col-span-2 sm:col-span-1"
+              icone={<Share2 />}
+              rotulo="Compartilhar"
+              detalhe="Os cantos e os links para ouvir"
+              desabilitada={linhas.length === 0}
+              aoTocar={() => void compartilhar()}
             />
           </div>
 
@@ -285,13 +310,14 @@ export default function RepertorioPage() {
   );
 }
 
-/** Um dos dois botões grandes (como os da página da música): o ícone num círculo, o nome e o detalhe. */
+/** Um dos botões grandes (como os da página da música): o ícone num círculo, o nome e o detalhe. */
 function Acao({
   principal = false,
   icone,
   rotulo,
   detalhe,
   desabilitada = false,
+  className,
   aoTocar,
 }: {
   principal?: boolean;
@@ -299,6 +325,7 @@ function Acao({
   rotulo: string;
   detalhe: string;
   desabilitada?: boolean;
+  className?: string;
   aoTocar: () => void;
 }) {
   return (
@@ -308,7 +335,8 @@ function Acao({
       disabled={desabilitada}
       className={cn(
         "flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-70",
-        principal ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:bg-accent"
+        principal ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:bg-accent",
+        className
       )}
     >
       <span

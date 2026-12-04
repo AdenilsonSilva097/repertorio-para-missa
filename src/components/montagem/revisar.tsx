@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { FileDown, FileMusic, Loader2, Music2, RotateCcw } from "lucide-react";
+import { FileDown, FileMusic, Loader2, Music2, RotateCcw, Share2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { SeletorDeTom } from "@/components/seletor-tom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
 import { buscarCifras, itemDoPdf, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
 import type { MissaDoCadastro } from "@/lib/missas";
@@ -33,6 +34,9 @@ const FORMATOS: { valor: Formato; rotulo: string; icone: typeof Music2 }[] = [
  *
  * O formato e o tom ficam na montagem (voltar e mudar um canto não os perde). A montagem aberta de um salvo
  * (`salvoId`) vem marcada para atualizá-lo; sem ele, o mais recente da missa.
+ *
+ * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
+ * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
  */
 export function Revisar({
   missa,
@@ -150,6 +154,19 @@ export function Revisar({
     URL.revokeObjectURL(url);
   }
 
+  /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso) */
+  async function compartilhar() {
+    setMensagem(null);
+    const cantos = escolhidas.map(({ item, musica: m }) => ({
+      momento: item.rotulo,
+      titulo: m.titulo,
+      youtube: m.youtube_url,
+    }));
+    setMensagem(
+      avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)))
+    );
+  }
+
   async function gerar() {
     setMensagem(null);
     if (comPdf === 0) {
@@ -227,6 +244,19 @@ export function Revisar({
           titulo="Revisar e gerar"
           descricao="O formato e o tom de cada canto, e onde salvar o repertório"
           aoVoltar={aoVoltar}
+          acoes={
+            // No cabeçalho, como o "Editar" da música: na barra de baixo, ao lado do "Gerar PDF", não cabia.
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9"
+              disabled={gerando || escolhidas.length === 0}
+              onClick={() => void compartilhar()}
+            >
+              <Share2 />
+              Compartilhar
+            </Button>
+          }
         />
 
         <div className="relative overflow-hidden rounded-xl border bg-card py-3 pl-5 pr-4">

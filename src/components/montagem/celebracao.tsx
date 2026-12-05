@@ -273,13 +273,15 @@ const detalheDoSalvo = (s: ResumoDoSalvo) =>
 /**
  * A montagem ainda vazia de uma missa que já tem repertório salvo: começar por ele (o do ano passado, para o
  * deste ano). Com dois ou mais, "Escolher um" abre a lista, do mais recente ao mais antigo. Some quando se
- * escolhe o primeiro canto: quem prefere montar do zero não precisa fechá-la.
+ * escolhe o primeiro canto; "Agora não" a fecha nesta missa. Os dois botões têm 44 px e dividem a largura (um X
+ * seria pequeno para o dedo, e um botão sem borda pareceria texto).
  */
 export function ComecarPeloSalvo({
   salvos,
   doTempo = false,
   abrindo,
   aoComecar,
+  aoFechar,
 }: {
   /** Os salvos da missa (ou do tempo), do mais recente ao mais antigo (ao menos um). */
   salvos: ResumoDoSalvo[];
@@ -288,6 +290,8 @@ export function ComecarPeloSalvo({
   /** O que está sendo aberto (o botão espera). */
   abrindo: string | null;
   aoComecar: (id: string) => void;
+  /** "Agora não": a faixa some nesta missa (quem quer começar do zero). */
+  aoFechar: () => void;
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
   const [maisRecente] = salvos;
@@ -331,18 +335,29 @@ export function ComecarPeloSalvo({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : null}
+        <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+          {!escolhendo && (
+            <Button
+              type="button"
+              className="h-11 px-3"
+              disabled={abrindo !== null}
+              onClick={() => (um ? aoComecar(maisRecente.id) : setEscolhendo(true))}
+            >
+              {abrindo && <Loader2 className="animate-spin" />}
+              {um ? "Começar por ele" : "Escolher um"}
+            </Button>
+          )}
           <Button
             type="button"
-            size="sm"
-            className="mt-2"
+            variant="outline"
+            className="h-11 px-3"
             disabled={abrindo !== null}
-            onClick={() => (um ? aoComecar(maisRecente.id) : setEscolhendo(true))}
+            onClick={aoFechar}
           >
-            {abrindo && <Loader2 className="animate-spin" />}
-            {um ? "Começar por ele" : "Escolher um"}
+            Agora não
           </Button>
-        )}
+        </div>
       </div>
     </section>
   );

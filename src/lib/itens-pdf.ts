@@ -76,8 +76,8 @@ export const formatoQueSai = (m: ComOQueTem, pedido: Formato): Formato | null =>
 
 /**
  * "25 em letra · 2 em cifra · 2 em partitura · 3 só com o título": como os cantos saem, cada um no formato que
- * sai do pedido (`formatoQueSai`). O `primeiro` vem na frente (no Revisar, o formato do repertório). O Revisar,
- * a folha "Gerar PDF" e a página do repertório dizem com as mesmas palavras.
+ * sai do pedido (`formatoQueSai`). O `primeiro` vem na frente (o formato pedido). A folha "Gerar PDF" e a página
+ * do repertório dizem com as mesmas palavras (o Revisar mostra o que sai em cada canto, sem a contagem).
  */
 export function resumoDosFormatos(
   cantos: { musica: ComOQueTem; formato: Formato }[],

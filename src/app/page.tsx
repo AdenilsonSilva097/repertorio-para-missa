@@ -27,7 +27,7 @@ import {
   type AcoesDoMomento,
   type DadosDoMomento,
 } from "@/components/montagem/momento";
-import { Revisar } from "@/components/montagem/revisar";
+import { esquecerAVoltaDoRevisar, Revisar } from "@/components/montagem/revisar";
 import { COLUNAS_MUSICA, type Musica, type Sugerida } from "@/components/montagem/tipos";
 import {
   COLUNAS_MISSA,
@@ -92,6 +92,8 @@ type MontagemGuardada = {
   salvo?: SalvoAberto | null;
   /** Os cantos desmarcados de cada momento que não são sugeridos nele: continuam à mostra, com a etiqueta. */
   desmarcadas?: Record<string, string[]>;
+  /** A faixa "Já há um repertório salvo" fechada (o X), nesta missa. */
+  faixaFechada?: boolean;
 };
 
 function lerMontagem(): MontagemGuardada | null {
@@ -179,6 +181,8 @@ export default function Home() {
   // O salvo de onde a montagem veio e os desmarcados fora das sugestões (continuam à mostra).
   const [salvo, setSalvo] = useState<SalvoAberto | null>(null);
   const [desmarcadas, setDesmarcadas] = useState<Record<string, string[]>>({});
+  // A faixa do salvo fechada (o X): some nesta missa enquanto se monta; volta em outra missa e no "Começar de novo".
+  const [faixaFechada, setFaixaFechada] = useState(false);
   // Os repertórios salvos (com algum canto), para a faixa "Começar por ele" e as etiquetas "Salvo".
   const [salvos, setSalvos] = useState<ResumoDoSalvo[]>([]);
   const [abrindoSalvo, setAbrindoSalvo] = useState<string | null>(null);
@@ -222,6 +226,7 @@ export default function Home() {
     setTomPorMusica(m.tomPorMusica);
     setLidas(new Set());
     setDesmarcadas({});
+    setFaixaFechada(false);
     setSalvo({ id: rep.id, nome: rep.nome });
     rolagem.current = 0;
     rolagemARestaurar.current = 0;
@@ -331,7 +336,15 @@ export default function Home() {
         // Só o id e o nome: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
         setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
         setDesmarcadas(guardada.desmarcadas ?? {});
+        setFaixaFechada(guardada.faixaFechada ?? false);
         rolagemARestaurar.current = guardada.rolagem ?? 0;
+        // De volta ao Revisar (a cifra ou a música aberta pela folha de um canto, ou recarregou nele): a entrada
+        // da história é a dele. A montagem fica onde estava para quando voltar a ela.
+        if (!abertura && history.state?.[NA_REVISAO]) {
+          rolagemDaMontagem.current = rolagemARestaurar.current;
+          rolagemARestaurar.current = null;
+          setEtapa("revisar");
+        }
       }
       if (abertura) await abrirSalvo(abertura, guardada, listaDeMissas, new Map(musicas.map((m) => [m.id, m])));
       setRestaurada(true);
@@ -360,6 +373,7 @@ export default function Home() {
       lidas: [...lidas],
       salvo,
       desmarcadas,
+      faixaFechada,
     });
   }, [
     missaId,
@@ -374,6 +388,7 @@ export default function Home() {
     lidas,
     salvo,
     desmarcadas,
+    faixaFechada,
   ]);
 
   useEffect(() => {
@@ -427,6 +442,7 @@ export default function Home() {
     setLidas(new Set());
     setSalvo(null);
     setDesmarcadas({});
+    setFaixaFechada(false);
     setMissaId(id);
     const missa = missaDoId(id, missas);
     if (!missa) {
@@ -460,6 +476,7 @@ export default function Home() {
     setLidas(new Set());
     setSalvo(null);
     setDesmarcadas({});
+    setFaixaFechada(false);
     rolagem.current = 0;
     window.scrollTo(0, 0);
   }
@@ -715,6 +732,7 @@ export default function Home() {
 
   /* ---------- revisar e gerar (um passo com o "voltar" do celular) ---------- */
   function irParaRevisao() {
+    esquecerAVoltaDoRevisar();
     rolagemDaMontagem.current = window.scrollY;
     history.pushState({ ...history.state, [NA_REVISAO]: true }, "");
     setEtapa("revisar");
@@ -752,8 +770,9 @@ export default function Home() {
           tipoMissa={tipoMissa}
           salvoId={salvo?.id ?? null}
           aoSalvar={(id, nome) => {
-            // Salvou como outro: é ele que vem marcado na próxima vez (e o cartão diz o nome novo).
-            setSalvo((atual) => (atual ? { ...atual, id, nome } : atual));
+            // O salvo (o novo também) passa a ser o que se está editando: vem marcado para atualizar na próxima vez,
+            // e o cartão diz "Do salvo <nome>". Sem isso, quem salvou um novo e voltou ao Revisar criaria outro.
+            setSalvo({ id, nome });
             void atualizarSalvos();
           }}
           escolhidas={escolhidas}
@@ -793,14 +812,15 @@ export default function Home() {
         aoTrocarMissa={() => setEscolhendoMissa(true)}
         aoComecarDeNovo={comecarDeNovo}
       />
-      {/* A montagem ainda vazia de uma missa com repertório salvo: começar por ele. */}
-      {!salvo && escolhidas.length === 0 && salvosDaMissa.length > 0 && (
+      {/* A montagem ainda vazia de uma missa com repertório salvo: começar por ele (ou fechar a faixa). */}
+      {!salvo && !faixaFechada && escolhidas.length === 0 && salvosDaMissa.length > 0 && (
         <ComecarPeloSalvo
           key={missaId}
           salvos={salvosDaMissa}
           doTempo={Boolean(tempoInteiro)}
           abrindo={abrindoSalvo}
           aoComecar={(id) => void comecarPeloSalvo(id)}
+          aoFechar={() => setFaixaFechada(true)}
         />
       )}
     </>

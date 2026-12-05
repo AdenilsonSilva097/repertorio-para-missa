@@ -8,6 +8,7 @@ import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, deixarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
+import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { MenuDeAcoes } from "@/components/menu-acoes";
 import { FolhaDoPdf } from "@/components/gerar-pdf";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
@@ -383,17 +384,6 @@ function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaD
   const pdf =
     formato === "cifra" && !digitada ? musica.cifra_pdf_url : formato === "partitura" ? musica.partitura_pdf_url : null;
 
-  const etiqueta = digitada ? (
-    <>
-      Cifra{tom && <span className="font-mono"> · {tom}</span>}
-    </>
-  ) : letra ? (
-    "Letra"
-  ) : pdf && formato ? (
-    rotuloDoFormato(formato)
-  ) : (
-    "Só o título"
-  );
   const classe = "grid grid-cols-[5.5rem_minmax(0,1fr)_auto_1rem] items-center gap-2 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto_1rem]";
   const conteudo = (
     <>
@@ -406,18 +396,7 @@ function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaD
           </span>
         )}
       </span>
-      <span
-        className={cn(
-          "whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
-          trocou
-            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-            : digitada || pdf || letra
-              ? "bg-muted text-muted-foreground"
-              : "text-amber-700 dark:text-amber-400"
-        )}
-      >
-        {etiqueta}
-      </span>
+      <EtiquetaDoFormato formato={digitada || letra || pdf ? formato : null} tom={digitada ? tom : null} aviso={trocou} />
       {digitada || letra ? (
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
       ) : pdf ? (

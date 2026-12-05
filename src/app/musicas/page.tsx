@@ -61,8 +61,51 @@ type Musica = {
 
 type ComIndicacoes = Musica & { lidas: Indicacao[] };
 
-/** Uma linha da lista: a música e, com a Missa ou o Tempo, por que ela está ali. */
-type Linha = { musica: ComIndicacoes; etiqueta?: string | null; deTodas?: boolean };
+/**
+ * Uma linha da lista: a música e, com a Missa ou o Tempo, por que ela está ali; achada pela letra, a linha da
+ * letra que tem as palavras buscadas.
+ */
+type Linha = { musica: ComIndicacoes; etiqueta?: string | null; deTodas?: boolean; trecho?: string };
+
+/* A busca pela letra (017, `buscar_na_letra`): no banco, que tem o texto (a lista não o carrega). Só com 3
+   letras ou mais (com menos, quase toda letra teria) e depois de uma pausa na digitação. */
+const LETRAS_PARA_BUSCAR_NA_LETRA = 3;
+const ESPERA_DA_BUSCA_NA_LETRA = 300;
+const buscaNaLetra = (busca: string) =>
+  semAcento(busca).replace(/[^a-z0-9]/g, "").length >= LETRAS_PARA_BUSCAR_NA_LETRA ? busca.trim() : null;
+
+/** O trecho da letra com as palavras buscadas em destaque (sem acento: "esperanca" marca "esperança"). */
+function TrechoDaLetra({ trecho, termos }: { trecho: string; termos: string[] }) {
+  // Letra por letra, para a posição no texto sem acento ser a mesma do texto da tela.
+  const normal = [...trecho].map((c) => semAcento(c) || " ").join("");
+  const marcas = new Array<boolean>(normal.length).fill(false);
+  if (normal.length === [...trecho].length)
+    for (const t of termos.map((t) => t.replace(/[^a-z0-9]/g, "")).filter(Boolean))
+      for (let i = normal.indexOf(t); i >= 0; i = normal.indexOf(t, i + 1)) marcas.fill(true, i, i + t.length);
+  const letras = [...trecho];
+  const pedacos: { texto: string; marcado: boolean }[] = [];
+  letras.forEach((c, i) => {
+    const ultimo = pedacos.at(-1);
+    if (ultimo && ultimo.marcado === marcas[i]) ultimo.texto += c;
+    else pedacos.push({ texto: c, marcado: marcas[i] });
+  });
+  return (
+    <p className="truncate text-xs italic text-foreground/80">
+      {/* A aspa em itálico avança sobre a letra seguinte: a folga a deixa fora do destaque */}
+      <span className="pr-0.5">“</span>
+      {pedacos.map((p, i) =>
+        p.marcado ? (
+          <mark key={i} className="rounded-sm bg-dourado-suave not-italic text-foreground">
+            {p.texto}
+          </mark>
+        ) : (
+          <span key={i}>{p.texto}</span>
+        )
+      )}
+      ”
+    </p>
+  );
+}
 
 /**
  * Tempo, Missa e "Todas as missas" dizem onde a música vale, e a lista mostra as que valem em algum dos
@@ -146,8 +189,9 @@ const ficha = "h-9 w-auto shrink-0 gap-1.5 rounded-full px-3.5 text-sm [&>span]:
 const TODAS_AS_MISSAS = "Todas as missas";
 
 /**
- * As músicas (todos): a busca, os filtros em fichas e a lista, com os autores (distinguem as de título
- * igual) e onde cada uma vale; o que ela tem (cifra, partitura...) é um filtro, não um rótulo na linha. Cada música abre a sua página (ver, ouvir, a cifra); editar fica lá. "Nova"
+ * As músicas (todos): a busca (no título, nos autores e, no banco, na letra), os filtros em fichas e a lista,
+ * com os autores (distinguem as de título igual) e onde cada uma vale; o que ela tem (cifra, partitura...) é um
+ * filtro, não um rótulo na linha. Cada música abre a sua página (ver, ouvir, a cifra); editar fica lá. "Nova"
  * e a aba dos momentos da paróquia, só para editor e admin.
  */
 export default function MusicasPage() {
@@ -158,6 +202,30 @@ export default function MusicasPage() {
   const [musicas, setMusicas] = useState<Musica[] | null>(null);
   const filtros = useSyncExternalStore(ouvirFiltros, filtrosGuardados, () => SEM_FILTROS);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+
+  /* A busca pela letra: as músicas que têm na letra todas as palavras buscadas, com o trecho. Vale só para a
+     busca de agora (a resposta de uma busca anterior que chegue depois não conta). */
+  const [naLetra, setNaLetra] = useState<{ busca: string; achadas: Map<string, string> } | null>(null);
+  const buscaDaLetra = buscaNaLetra(filtros.busca);
+  useEffect(() => {
+    if (!buscaDaLetra) return;
+    let valendo = true;
+    const espera = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("buscar_na_letra", { p_busca: buscaDaLetra });
+      if (!valendo) return;
+      // Sem a busca pela letra (a 017 ainda não aplicada, sem rede), a lista fica com o título e os autores.
+      if (error) console.error("Busca pela letra:", error.message);
+      const linhas = (data ?? []) as { id: string; trecho: string | null }[];
+      setNaLetra({ busca: buscaDaLetra, achadas: new Map(linhas.map((l) => [l.id, l.trecho ?? ""])) });
+    }, ESPERA_DA_BUSCA_NA_LETRA);
+    return () => {
+      valendo = false;
+      clearTimeout(espera);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buscaDaLetra]);
+  const achadasNaLetra = buscaDaLetra && naLetra?.busca === buscaDaLetra ? naLetra.achadas : null;
+  const buscandoNaLetra = Boolean(buscaDaLetra) && !achadasNaLetra;
 
   useEffect(() => {
     // O recado da tela anterior ("Música salva"). Só quando há: o efeito pode rodar duas vezes.
@@ -278,10 +346,21 @@ export default function MusicasPage() {
       const deTodas = (m: ComIndicacoes) =>
         m.lidas.some((ind) => ind.abrangencia === "todas" && doMomento(ind));
       return comIndicacoes.flatMap((m): Linha[] => {
+        let trecho: string | undefined;
         if (termos.length) {
           const texto = semAcento(`${m.titulo} ${m.autor_letra ?? ""} ${m.autor_melodia ?? ""}`);
-          if (!termos.every((t) => texto.includes(t))) return [];
+          if (!termos.every((t) => texto.includes(t))) {
+            // Fora do título e dos autores, pode estar na letra (a busca no banco); a linha mostra o trecho.
+            trecho = achadasNaLetra?.get(m.id);
+            if (trecho === undefined) return [];
+          }
         }
+        const linhas = ondeEComo(m);
+        return trecho === undefined ? linhas : linhas.map((l) => ({ ...l, trecho }));
+      });
+
+      /* Os outros filtros: a fonte, o que tem e onde vale (a Missa, o Tempo, Todas as missas, o Momento). */
+      function ondeEComo(m: ComIndicacoes): Linha[] {
         if (f.fonte && !lerFontes(m.fontes).some((fonte) => fonte.livro === f.fonte)) return [];
         if (f.tem && !O_QUE_TEM.find((o) => o.valor === f.tem)?.tem(m)) return [];
         if (contexto) {
@@ -299,9 +378,9 @@ export default function MusicasPage() {
         // Só a ficha: só as de todas as missas, sem a etiqueta (todas as linhas a teriam).
         if (f.todas) return deTodas(m) ? [{ musica: m }] : [];
         return !f.momento || m.lidas.some(doMomento) ? [{ musica: m }] : [];
-      });
+      }
     };
-  }, [comIndicacoes, missaPorId, contexto]);
+  }, [comIndicacoes, missaPorId, contexto, achadasNaLetra]);
 
   const filtradas = useMemo(() => filtrar(filtros), [filtrar, filtros]);
   /* A lista vazia, com o Tempo ou a Missa, oferece as de todas as missas (e diz quantas). */
@@ -314,6 +393,7 @@ export default function MusicasPage() {
   );
 
   const comFiltros = Object.values(filtros).some(Boolean);
+  const termosDaBusca = semAcento(filtros.busca).split(" ").filter(Boolean);
   const marcada = (valor: string | boolean) => valor && "border-primary/40 bg-secondary text-secondary-foreground";
 
   return (
@@ -337,11 +417,19 @@ export default function MusicasPage() {
       <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-3" />
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        {/* Procurando na letra (no banco), a lupa vira o "carregando"; à direita fica o X do navegador */}
+        {buscandoNaLetra ? (
+          <Loader2
+            aria-label="Procurando na letra"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
+          />
+        ) : (
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        )}
         <Input
           type="search"
           aria-label="Buscar música"
-          placeholder="Buscar por título ou autor"
+          placeholder="Buscar por título, autor ou letra"
           value={filtros.busca}
           onChange={(e) => mudar("busca", e.target.value)}
           className="h-11 pl-9"
@@ -490,7 +578,7 @@ export default function MusicasPage() {
         </div>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-          {filtradas.map(({ musica: m, etiqueta, deTodas }) => {
+          {filtradas.map(({ musica: m, etiqueta, deTodas, trecho }) => {
             const momentos =
               ordenarMomentos(m.momentos, daParoquia)
                 .map((v) => rotuloDoMomento(v, daParoquia))
@@ -505,6 +593,8 @@ export default function MusicasPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{m.titulo}</p>
                     <p className="truncate text-xs">{autores || "Sem autor"}</p>
+                    {/* Achada pela letra: a linha da letra com as palavras buscadas */}
+                    {trecho && <TrechoDaLetra trecho={trecho} termos={termosDaBusca} />}
                     {/* Os momentos e onde vale (o que a música tem saiu daqui: cortava o "onde"; é a ficha "O que tem") */}
                     <p className="truncate text-xs text-muted-foreground">
                       {momentos} · {ondeValeCurto(m.lidas, (id) => missaPorId.get(id))}

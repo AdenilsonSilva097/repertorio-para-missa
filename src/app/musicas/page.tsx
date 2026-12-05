@@ -18,6 +18,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -40,7 +41,7 @@ import {
 } from "@/lib/momentos";
 import { LIVROS, lerFontes } from "@/lib/fontes";
 import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
-import { autoresCurtos, O_QUE_TEM, ondeValeCurto } from "@/lib/musicas";
+import { autoresCurtos, O_QUE_FALTA, O_QUE_TEM, ondeValeCurto, opcaoDaFicha } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 type Musica = {
@@ -121,7 +122,7 @@ type Filtros = {
   fonte: string;
   /** As de todas as missas: sozinha, só elas; com o Tempo ou a Missa, junto das deles. */
   todas: boolean;
-  /** O que a música tem (O_QUE_TEM: letra, cifra, partitura, vídeo). */
+  /** O que a música tem (O_QUE_TEM: letra, cifra, partitura, vídeo) ou, para editor+, o que falta (O_QUE_FALTA). */
   tem: string;
 };
 const SEM_FILTROS: Filtros = { busca: "", momento: "", tempo: "", missa: "", fonte: "", todas: false, tem: "" };
@@ -147,7 +148,7 @@ function lerFiltros(cru: string | null): Filtros {
       missa: texto(g.missa),
       fonte: texto(g.fonte),
       todas: g.todas === true,
-      tem: O_QUE_TEM.some((o) => o.valor === g.tem) ? texto(g.tem) : "",
+      tem: opcaoDaFicha(texto(g.tem)) ? texto(g.tem) : "",
     };
   } catch {
     return SEM_FILTROS;
@@ -362,7 +363,7 @@ export default function MusicasPage() {
       /* Os outros filtros: a fonte, o que tem e onde vale (a Missa, o Tempo, Todas as missas, o Momento). */
       function ondeEComo(m: ComIndicacoes): Linha[] {
         if (f.fonte && !lerFontes(m.fontes).some((fonte) => fonte.livro === f.fonte)) return [];
-        if (f.tem && !O_QUE_TEM.find((o) => o.valor === f.tem)?.tem(m)) return [];
+        if (f.tem && !opcaoDaFicha(f.tem)?.vale(m)) return [];
         if (contexto) {
           const naMissa = encaixeNaMissa(m, contexto, chaveDaMissa);
           const encaixe = naMissa && encaixeAMostrar(naMissa, contexto, f.momento || null);
@@ -530,7 +531,7 @@ export default function MusicasPage() {
         <Select value={filtros.tem || QUALQUER} onValueChange={(v) => mudar("tem", v)}>
           <SelectTrigger aria-label="O que tem" className={cn(ficha, marcada(filtros.tem))}>
             {/* Sem escolha, a ficha diz do que se trata ("Qualquer um" sozinho não diria) */}
-            <SelectValue>{O_QUE_TEM.find((o) => o.valor === filtros.tem)?.rotulo ?? "O que tem"}</SelectValue>
+            <SelectValue>{opcaoDaFicha(filtros.tem)?.rotulo ?? "O que tem"}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={QUALQUER}>Qualquer um</SelectItem>
@@ -539,6 +540,20 @@ export default function MusicasPage() {
                 {o.rotulo}
               </SelectItem>
             ))}
+            {/* O que falta, para quem pode completar (o leitor não cadastra) */}
+            {(isEditor || O_QUE_FALTA.some((o) => o.valor === filtros.tem)) && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>Falta</SelectLabel>
+                  {O_QUE_FALTA.map((o) => (
+                    <SelectItem key={o.valor} value={o.valor}>
+                      {o.rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
+            )}
           </SelectContent>
         </Select>
       </div>

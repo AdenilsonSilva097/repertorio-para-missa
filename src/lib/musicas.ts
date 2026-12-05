@@ -3,7 +3,7 @@
  * do que ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
  */
 import { NOME_DO_COMUM } from "@/lib/catalogo";
-import { rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
+import { lerFontes, rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 import { ampliacoes, juntar, nasCelebracoes, type Indicacao } from "@/lib/indicacoes";
 import type { Comum, CorLiturgica } from "@/lib/liturgia";
 import { COMUNS_PARTICULARES, corDaMissa, corDoTempo, rotuloDaMissa } from "@/lib/missas";
@@ -127,16 +127,35 @@ type OQueAMusicaTem = {
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
   youtube_url: string | null;
+  fontes: unknown;
 };
+
+type OpcaoDaFicha = { valor: string; rotulo: string; vale: (m: OQueAMusicaTem) => boolean };
 
 /**
  * A ficha "O que tem" da lista das músicas (pedido do usuário, 2026-12-05: na linha, o "cifra, partitura"
  * cortava o "onde vale"). A letra é o texto digitado, com ou sem acordes (a cifra digitada também sai só com a
  * letra); a cifra, a digitada com acordes ou o PDF da cifra.
  */
-export const O_QUE_TEM: { valor: string; rotulo: string; tem: (m: OQueAMusicaTem) => boolean }[] = [
-  { valor: "letra", rotulo: "Tem letra", tem: (m) => m.tem_letra },
-  { valor: "cifra", rotulo: "Tem cifra", tem: (m) => m.tem_cifra || Boolean(m.cifra_pdf_url) },
-  { valor: "partitura", rotulo: "Tem partitura", tem: (m) => Boolean(m.partitura_pdf_url) },
-  { valor: "video", rotulo: "Tem vídeo", tem: (m) => Boolean(m.youtube_url) },
+export const O_QUE_TEM: OpcaoDaFicha[] = [
+  { valor: "letra", rotulo: "Tem letra", vale: (m) => m.tem_letra },
+  { valor: "cifra", rotulo: "Tem cifra", vale: (m) => m.tem_cifra || Boolean(m.cifra_pdf_url) },
+  { valor: "partitura", rotulo: "Tem partitura", vale: (m) => Boolean(m.partitura_pdf_url) },
+  { valor: "video", rotulo: "Tem vídeo", vale: (m) => Boolean(m.youtube_url) },
 ];
+
+/**
+ * O que falta no acervo: o 2º grupo da mesma ficha, só para editor e admin, que podem completar (pedido do usuário,
+ * 2026-12-05). Junto com o Tempo, "Sem letra" mostra as músicas que faltam digitar para o folheto daquele tempo.
+ */
+export const O_QUE_FALTA: OpcaoDaFicha[] = [
+  ...O_QUE_TEM.map((o) => ({
+    valor: `sem-${o.valor}`,
+    rotulo: o.rotulo.replace("Tem ", "Sem "),
+    vale: (m: OQueAMusicaTem) => !o.vale(m),
+  })),
+  { valor: "sem-fonte", rotulo: "Sem fonte", vale: (m) => lerFontes(m.fontes).length === 0 },
+];
+
+/** A opção da ficha "O que tem" (do que tem ou do que falta) pelo valor guardado. */
+export const opcaoDaFicha = (valor: string) => [...O_QUE_TEM, ...O_QUE_FALTA].find((o) => o.valor === valor);

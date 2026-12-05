@@ -1,20 +1,22 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Printer, Share2, Sun } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Printer, Share2, Sun } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { Cifra } from "@/components/cifra";
 import { useCompartilharPdf } from "@/components/compartilhar-pdf";
 import { SeletorDeTom } from "@/components/seletor-tom";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cifraNoTom, tomBaseDa } from "@/lib/cifra-linhas";
 import { distanciaEntreTons, sugerirCapo, transporTom } from "@/lib/cifras";
 import { nomeDoPdf } from "@/lib/folha-pdf";
 import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { textoDosAutores } from "@/lib/itens-pdf";
+import { enderecoDoCanto, lerRoteiro, type CantoDoRoteiro, type RoteiroDaCifra } from "@/lib/roteiro-da-cifra";
 import { cn } from "@/lib/utils";
 
 type MusicaComCifra = {
@@ -51,13 +53,23 @@ function tamanhoGuardado(): number {
 
 const semAssinatura = () => () => {};
 
+/* Ligada num canto, a tela continua acesa nos outros ("Anterior", "Próximo"): a escolha vale até recarregar. */
+let telaAcesaPedida = false;
+
 /**
  * Manter a tela acesa (Screen Wake Lock), para a tela não apagar no meio do canto. Só nos navegadores
  * que têm; ao voltar para a aba, o navegador solta a trava e ela é pedida de novo.
  */
 function useTelaAcesa() {
   const suportado = useSyncExternalStore(semAssinatura, () => "wakeLock" in navigator, () => false);
-  const [ligada, setLigada] = useState(false);
+  const [ligada, setLigadaAqui] = useState(() => telaAcesaPedida);
+  const setLigada = useCallback((valor: boolean | ((atual: boolean) => boolean)) => {
+    setLigadaAqui((atual) => {
+      const nova = typeof valor === "function" ? valor(atual) : valor;
+      telaAcesaPedida = nova;
+      return nova;
+    });
+  }, []);
   const trava = useRef<WakeLockSentinel | null>(null);
 
   useEffect(() => {
@@ -83,7 +95,7 @@ function useTelaAcesa() {
       void trava.current?.release();
       trava.current = null;
     };
-  }, [ligada]);
+  }, [ligada, setLigada]);
 
   return { suportado, ligada, alternar: () => setLigada((v) => !v) };
 }
@@ -94,13 +106,38 @@ function useTelaAcesa() {
  *
  * No cabeçalho, "Compartilhar" manda o PDF do que está na tela (a cifra no tom, ou só a letra), feito no aparelho
  * só no toque (lib/pdf-da-cifra.ts, components/compartilhar-pdf.tsx; pedido do usuário, 2026-12-05), e "Imprimir".
+ *
+ * Aberta de um repertório salvo (`?canto=3`, lib/roteiro-da-cifra.ts), diz o momento e a posição ("Entrada · 3 de
+ * 12") e, depois da cifra, "Anterior" e "Próximo", para passar de um canto ao outro na missa (pedido do usuário,
+ * 2026-12-05). Trocam o endereço sem empilhar: o "voltar" volta ao salvo. O canto que sai em PDF é um passo com
+ * "Abrir a partitura" (abre fora); o que não tem nada diz que sai só com o título.
  */
 export default function CifraPage() {
   return (
     <Suspense fallback={<Carregando />}>
-      <Conteudo />
+      <ConteudoDoEndereco />
     </Suspense>
   );
+}
+
+/** Cada endereço começa do zero (outra música, ou a mesma noutro tom, no "Próximo"): o tom, o modo, o aviso do PDF. */
+function ConteudoDoEndereco() {
+  const { id } = useParams<{ id: string }>();
+  const busca = useSearchParams();
+  return <Conteudo key={`${id}?${busca.toString()}`} />;
+}
+
+/** O canto do roteiro que o endereço pede, se for desta música (o roteiro é de outro salvo, ou ficou velho: sem ele). */
+function cantoDoEndereco(roteiro: RoteiroDaCifra | null, id: string, posicao: string | null) {
+  const n = posicao === null ? NaN : Number(posicao);
+  if (!roteiro || !Number.isInteger(n) || roteiro.cantos[n]?.id !== id) return null;
+  return {
+    n,
+    canto: roteiro.cantos[n],
+    total: roteiro.cantos.length,
+    anterior: roteiro.cantos[n - 1] ?? null,
+    proximo: roteiro.cantos[n + 1] ?? null,
+  };
 }
 
 function Carregando() {
@@ -108,6 +145,85 @@ function Carregando() {
     <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
       Carregando a cifra...
+    </div>
+  );
+}
+
+/**
+ * "Anterior" e "Próximo", depois da cifra (a barra de baixo já está cheia): o momento pequeno em cima e o título
+ * embaixo (até duas linhas: cortado, não se sabia qual canto vinha), como no passo do Montar; sozinho (no primeiro
+ * e no último canto), na largura toda. Trocam o endereço sem empilhar (`replace`).
+ */
+function AnteriorEProximo({
+  n,
+  anterior,
+  proximo,
+}: {
+  n: number;
+  anterior: CantoDoRoteiro | null;
+  proximo: CantoDoRoteiro | null;
+}) {
+  if (!anterior && !proximo) return null;
+  const os2 = Boolean(anterior && proximo);
+  const botao = "h-auto min-h-[52px] min-w-0 gap-1.5 whitespace-normal px-3 py-2";
+  return (
+    <nav aria-label="Cantos do repertório" className={cn("mt-4 grid gap-2 print:hidden", os2 && "grid-cols-2")}>
+      {anterior && (
+        <Link replace href={enderecoDoCanto(anterior, n - 1)} className={cn(buttonVariants({ variant: "outline" }), botao)}>
+          <ChevronLeft />
+          <RotuloDoCanto
+            de={`Anterior · ${anterior.momento}`}
+            titulo={anterior.titulo}
+            alinhar={os2 ? "text-left" : "text-center"}
+          />
+        </Link>
+      )}
+      {proximo && (
+        <Link replace href={enderecoDoCanto(proximo, n + 1)} className={cn(buttonVariants(), botao)}>
+          <RotuloDoCanto
+            de={`Próximo · ${proximo.momento}`}
+            titulo={proximo.titulo}
+            alinhar={os2 ? "text-right" : "text-center"}
+          />
+          <ChevronRight />
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+function RotuloDoCanto({ de, titulo, alinhar }: { de: string; titulo: string; alinhar: string }) {
+  return (
+    <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", alinhar)}>
+      <span className="truncate text-[11px] font-medium opacity-75">{de}</span>
+      <span className="line-clamp-2 break-words">{titulo}</span>
+    </span>
+  );
+}
+
+/** O canto do salvo que não sai pela letra nem pela cifra digitada: o PDF (abre fora) ou só o título. */
+function PassoSemTexto({ canto }: { canto: CantoDoRoteiro }) {
+  const deQue = canto.pdfDe === "partitura" ? "a partitura" : "a cifra em PDF";
+  return (
+    <div className="rounded-2xl border bg-card p-5 text-center">
+      {canto.pdf ? (
+        <>
+          <p className="text-sm text-muted-foreground">Neste repertório, o canto sai com {deQue}.</p>
+          <a
+            href={canto.pdf}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(buttonVariants({ variant: "outline" }), "mt-4 h-12 w-full gap-2")}
+          >
+            <ExternalLink />
+            Abrir {deQue}
+          </a>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Esta música não tem letra, cifra nem partitura: no PDF do repertório, sai só o título.
+        </p>
+      )}
     </div>
   );
 }
@@ -163,6 +279,9 @@ function Conteudo() {
   const [modo, setModo] = useState<"cifra" | "letra">(busca.get("modo") === "letra" ? "letra" : "cifra");
   const [tamanho, setTamanho] = useState(tamanhoGuardado);
   const telaAcesa = useTelaAcesa();
+  // O roteiro do salvo (o "Anterior" e o "Próximo"): lido uma vez, ao abrir o canto.
+  const [roteiro] = useState(() => (typeof window === "undefined" ? null : lerRoteiro()));
+  const noRoteiro = cantoDoEndereco(roteiro, id, busca.get("canto"));
 
   useEffect(() => {
     const supabase = createSupabaseBrowser();
@@ -202,7 +321,7 @@ function Conteudo() {
   const capo = tomAtual ? sugerirCapo(tomAtual) : null;
 
   /* "Compartilhar": o PDF do que está na tela, feito só no toque (a pdf-lib carrega aí, não antes) */
-  const pdf = useCompartilharPdf(`${modo}|${tomAtual ?? ""}`, musica?.titulo ?? "", async () => {
+  const pdf = useCompartilharPdf(`${id}|${modo}|${tomAtual ?? ""}`, musica?.titulo ?? "", async () => {
     if (!musica) throw new Error("Sem a música.");
     const { pdfDaCifra } = await import("@/lib/pdf-da-cifra");
     const letra = modo === "letra";
@@ -254,7 +373,10 @@ function Conteudo() {
 
   const autores = textoDosAutores(musica);
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
-  const temCifra = Boolean(chordpro.trim());
+  // No roteiro, o canto que sai em PDF (ou sem nada) não mostra o texto, mesmo que a música o tenha.
+  const semTexto =
+    noRoteiro && (noRoteiro.canto.abre === "pdf" || noRoteiro.canto.abre === "nada") ? noRoteiro.canto : null;
+  const temCifra = Boolean(chordpro.trim()) && !semTexto;
 
   return (
     // Com a cifra, embaixo fica o espaço da barra de ferramentas (a altura medida, que muda com as linhas e o aviso
@@ -313,7 +435,23 @@ function Conteudo() {
         {modo === "cifra" && tomAtual && <p className="shrink-0 text-sm font-bold">Tom: {tomAtual}</p>}
       </div>
 
-      {!temCifra ? (
+      {/* No roteiro do salvo: o momento e a posição */}
+      {noRoteiro && (
+        <p className="mb-1.5 text-xs font-semibold text-dourado-texto print:hidden">
+          {noRoteiro.canto.momento} · {noRoteiro.n + 1} de {noRoteiro.total}
+        </p>
+      )}
+
+      {semTexto ? (
+        <>
+          {(autores || fontes.length > 0) && (
+            <p className="mb-3 text-xs text-muted-foreground sm:hidden">
+              <DadosDaMusica autores={autores} fontes={fontes} />
+            </p>
+          )}
+          <PassoSemTexto canto={semTexto} />
+        </>
+      ) : !temCifra ? (
         <div className="rounded-2xl border-2 border-dashed p-8 text-center text-sm text-muted-foreground">
           Esta música ainda não tem a cifra em texto. Para incluir, edite a música em Músicas.
         </div>
@@ -357,6 +495,8 @@ function Conteudo() {
           >
             <Cifra musica={cifra} modo={modo} className="text-[1em] print:text-[12pt]" />
           </div>
+
+          {noRoteiro && <AnteriorEProximo n={noRoteiro.n} anterior={noRoteiro.anterior} proximo={noRoteiro.proximo} />}
 
           {/* As ferramentas, no polegar */}
           <div
@@ -433,6 +573,11 @@ function Conteudo() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Sem o texto, o "Anterior" e o "Próximo" ficam logo embaixo do passo */}
+      {noRoteiro && !temCifra && (
+        <AnteriorEProximo n={noRoteiro.n} anterior={noRoteiro.anterior} proximo={noRoteiro.proximo} />
       )}
     </div>
   );

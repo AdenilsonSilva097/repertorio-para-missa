@@ -25,6 +25,7 @@ import {
 } from "@/lib/itens-pdf";
 import { COLUNAS_MISSA, corDaMissa, corDoTempo, type MissaDoCadastro } from "@/lib/missas";
 import { nomeDoTempoInteiro } from "@/lib/repertorio-do-tempo";
+import { enderecoDoCanto, guardarRoteiro, type CantoDoRoteiro, type RoteiroDaCifra } from "@/lib/roteiro-da-cifra";
 import {
   cantosDasLinhas,
   COLUNAS_DO_SALVO,
@@ -99,6 +100,14 @@ export default function RepertorioPage() {
   const cor = tempo ? corDoTempo(tempo) : missa ? corDaMissa(missa, null) : null;
   const nomeDaCelebracao = tempo ? nomeDoTempoInteiro(tempo) : (missa?.nome ?? null);
   const linhas = rep ? emOrdem(rep.repertorio_musicas).filter((l) => musicas.has(l.musica_id)) : [];
+  /* Os cantos na ordem, para o "Anterior" e o "Próximo" da tela da cifra (guardado ao abrir um canto) */
+  const roteiro: RoteiroDaCifra | null = rep
+    ? {
+        repertorio: rep.id,
+        nome: rep.nome,
+        cantos: linhas.map((l) => cantoDoRoteiro(l, musicas.get(l.musica_id)!)),
+      }
+    : null;
 
   function editarNoMontar() {
     if (!rep) return;
@@ -282,7 +291,12 @@ export default function RepertorioPage() {
               <ol className="mt-1 divide-y">
                 {linhas.map((l, i) => (
                   <li key={`${i}-${l.musica_id}`}>
-                    <LinhaDoSalvo linha={l} musica={musicas.get(l.musica_id)!} />
+                    <LinhaDoSalvo
+                      linha={l}
+                      musica={musicas.get(l.musica_id)!}
+                      posicao={i}
+                      aoAbrirNoApp={() => roteiro && guardarRoteiro(roteiro)}
+                    />
                   </li>
                 ))}
               </ol>
@@ -375,12 +389,10 @@ function Acao({
 }
 
 /**
- * Um canto do salvo: o momento, o título e o que vai no PDF (o formato salvo ou, sem ele, o próximo que a música
- * tem, `formatoQueSai`; quando troca, a linha avisa). A letra e a cifra digitadas abrem no app, a cifra no tom
- * salvo (o "voltar" volta para cá); o PDF da cifra ou da partitura abre fora. Sem nada, não abre: no PDF, sai só
- * o título.
+ * Como um canto do salvo sai: o formato salvo ou, sem ele, o próximo que a música tem (`formatoQueSai`); a cifra
+ * digitada no tom salvo, a letra, o PDF da cifra ou da partitura, ou nada (no PDF, só o título).
  */
-function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaDoPdf }) {
+function comoSai(linha: MusicaDoSalvo, musica: MusicaDoPdf) {
   const salvo = formatoDe(linha.tipo_exportacao);
   const formato = formatoQueSai(musica, salvo);
   // O formato salvo, que a música não tem (a partitura saiu depois, por exemplo): sai o próximo que ela tiver.
@@ -390,6 +402,42 @@ function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaD
   const letra = formato === "letra";
   const pdf =
     formato === "cifra" && !digitada ? musica.cifra_pdf_url : formato === "partitura" ? musica.partitura_pdf_url : null;
+  return { salvo, formato, trocou, tom, digitada, letra, pdf };
+}
+
+/** O canto no roteiro da tela da cifra (lib/roteiro-da-cifra.ts). */
+function cantoDoRoteiro(linha: MusicaDoSalvo, musica: MusicaDoPdf): CantoDoRoteiro {
+  const s = comoSai(linha, musica);
+  return {
+    id: musica.id,
+    momento: linha.momento ?? "Outros cantos",
+    titulo: musica.titulo,
+    abre: s.digitada ? "cifra" : s.letra ? "letra" : s.pdf ? "pdf" : "nada",
+    tom: s.digitada ? s.tom : null,
+    pdf: s.pdf,
+    pdfDe: s.pdf ? (s.formato === "partitura" ? "partitura" : "cifra") : null,
+  };
+}
+
+/**
+ * Um canto do salvo: o momento, o título e o que vai no PDF (`comoSai`; quando o formato troca, a linha avisa).
+ * A letra e a cifra digitadas abrem no app, a cifra no tom salvo (o "voltar" volta para cá), com o roteiro do
+ * salvo (o "Anterior" e o "Próximo" da tela da cifra); o PDF da cifra ou da partitura abre fora. Sem nada, não
+ * abre: no PDF, sai só o título.
+ */
+function LinhaDoSalvo({
+  linha,
+  musica,
+  posicao,
+  aoAbrirNoApp,
+}: {
+  linha: MusicaDoSalvo;
+  musica: MusicaDoPdf;
+  /** A posição do canto no salvo (a do roteiro). */
+  posicao: number;
+  aoAbrirNoApp: () => void;
+}) {
+  const { salvo, formato, trocou, tom, digitada, letra, pdf } = comoSai(linha, musica);
 
   const classe = "grid grid-cols-[5.5rem_minmax(0,1fr)_auto_1rem] items-center gap-2 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto_1rem]";
   const conteudo = (
@@ -417,7 +465,8 @@ function LinhaDoSalvo({ linha, musica }: { linha: MusicaDoSalvo; musica: MusicaD
   if (digitada || letra)
     return (
       <Link
-        href={`/cifra/${musica.id}${letra ? "?modo=letra" : tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
+        href={enderecoDoCanto(cantoDoRoteiro(linha, musica), posicao)}
+        onClick={aoAbrirNoApp}
         className={cn(classe, "-mx-1.5 rounded-lg px-1.5 transition-colors hover:bg-accent/50")}
       >
         {conteudo}

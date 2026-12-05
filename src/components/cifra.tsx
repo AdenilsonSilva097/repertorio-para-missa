@@ -69,6 +69,11 @@ export function Cifra({
   className?: string;
 }) {
   const linhas = linhasDaCifra(musica, modo).filter((l) => rotulos || l.tipo !== "rotulo");
+  // O número de cada linha de letra ou de acordes (`data-linha`, de 1 em diante): a tela cheia da cifra acha
+  // por ele, na prévia, a linha em que o cursor estava no texto (e o contrário).
+  const numeros: number[] = [];
+  let n = 0;
+  for (const l of linhas) numeros.push(l.tipo === "letra" || l.tipo === "acordes" ? ++n : 0);
   return (
     <div className={cn("text-base leading-snug", className)}>
       {linhas.map((linha, i) => {
@@ -107,11 +112,13 @@ export function Cifra({
             </p>
           );
         return linha.refrao ? (
-          <div key={i} className="border-l-[3px] border-primary/30 pl-3">
+          <div key={i} data-linha={numeros[i]} className="border-l-[3px] border-primary/30 pl-3">
             {conteudo}
           </div>
         ) : (
-          <div key={i}>{conteudo}</div>
+          <div key={i} data-linha={numeros[i]}>
+            {conteudo}
+          </div>
         );
       })}
     </div>

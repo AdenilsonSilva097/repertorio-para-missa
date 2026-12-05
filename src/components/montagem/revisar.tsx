@@ -1,19 +1,26 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { FileDown, FileMusic, Loader2, Music2, RotateCcw, Share2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, FileDown, FileMusic, FileText, Loader2, Music2, Share2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
-import { SeletorDeTom } from "@/components/seletor-tom";
+import { useConfirmar } from "@/components/confirmacao";
+import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
+import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
-import { gerarPdfMesclado, type ItemPdf, type MergeProgresso } from "@/lib/merge-pdfs-client";
-import { buscarCifras, itemDoPdf, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
+import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
+import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
+import type { CorLiturgica } from "@/lib/liturgia";
 import type { MissaDoCadastro } from "@/lib/missas";
+import { tempoDoId } from "@/lib/repertorio-do-tempo";
 import { rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
+import { Conclusao } from "./conclusao";
+import { FolhaDoCanto } from "./folha-do-canto";
 import type { Musica } from "./tipos";
 
 type Salvo = { id: string; nome: string; updated_at: string };
@@ -22,24 +29,74 @@ type Salvo = { id: string; nome: string; updated_at: string };
 const NOVO = "novo";
 const SO_PDF = "so-pdf";
 
-const FORMATOS: { valor: Formato; rotulo: string; icone: typeof Music2 }[] = [
-  { valor: "cifra", rotulo: "Cifras", icone: Music2 },
-  { valor: "partitura", rotulo: "Partituras", icone: FileMusic },
-];
+const ICONE: Record<Formato, typeof Music2> = { letra: FileText, cifra: Music2, partitura: FileMusic };
 
 /**
- * O último passo da montagem: os cantos na ordem da missa, com o formato (cifra ou partitura) e o tom de
- * cada um, e onde salvar o repertório (atualizar o que já existe para a missa, um novo ou só gerar o
- * PDF). Salva pela RPC `salvar_repertorio` (atômica) e gera o PDF unificado em `/api/merge-pdfs`.
+ * Ao abrir a letra, a cifra ou a música pela folha do canto: o "Salvar como" e a rolagem, para a volta (a home
+ * volta ao Revisar pela entrada da história, page.tsx). Na sessão, com o prefixo que o "Sair" apaga.
+ */
+const CHAVE_DA_VOLTA = "repertorio-revisar";
+type Volta = { destino: string; nomeNovo: string; rolagem: number };
+
+function lerVolta(): Volta | null {
+  try {
+    const valor = sessionStorage.getItem(CHAVE_DA_VOLTA);
+    return valor ? (JSON.parse(valor) as Volta) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Marca, no `history.state`, a entrada da tela de conclusão (a da folha do PDF, trocada depois de gerar). */
+export const NA_CONCLUSAO = "conclusaoDoPdf";
+
+/** O PDF gerado e onde ficou salvo: a tela de conclusão. */
+type Concluido = { missaId: string; gerado: PdfGerado; salvo: { id: string; nome: string } | null };
+
+/**
+ * A última conclusão, fora do componente: o "Ver o repertório salvo" sai da home, e o "voltar" de lá a encontra
+ * de novo (a entrada da história é a dela). Recarregar a página a perde (o PDF era só da memória): aí o Revisar
+ * tira a entrada que sobrou.
+ */
+let conclusaoGuardada: Concluido | null = null;
+
+/** Entrar no Revisar pelo Montar começa do jeito de sempre (não com o "Salvar como" de uma volta antiga). */
+export function esquecerAVoltaDoRevisar() {
+  try {
+    sessionStorage.removeItem(CHAVE_DA_VOLTA);
+  } catch {
+    // sem a sessão, não há o que esquecer
+  }
+}
+
+/**
+ * O último passo da montagem. "Como os cantos saem": o formato de todos (letra, cifra ou partitura) e, logo
+ * embaixo, os cantos na ordem dos momentos, cada um com o que sai (`EtiquetaDoFormato`; o momento escrito só no
+ * primeiro canto dele). O canto que não sai no formato de todos porque a música não o tem diz por quê ("Não tem
+ * partitura"). Tocar num canto abre a folha dele (`FolhaDoCanto`: o formato, só os que a música tem, o tom da
+ * cifra digitada e o "Ver"); nenhum botão na linha (decisão do usuário, 2026-12-04, a P2 de
+ * docs/proposta-revisar-previa.html). Depois, onde salvar (um novo, atualizar o salvo que se está editando ou só
+ * gerar o PDF), que a barra de baixo repete numa linha. "Gerar PDF" abre a folha das escolhas do PDF
+ * (components/gerar-pdf.tsx), que salva pela RPC `salvar_repertorio` (atômica) e gera o PDF em `/api/merge-pdfs`.
+ *
+ * O repertório de um tempo inteiro (`missa` é o tempo, lib/repertorio-do-tempo.ts) salva o tempo, sem a missa
+ * nem o tipo de missa, e só oferece os salvos do mesmo tempo.
  *
  * O formato e o tom ficam na montagem (voltar e mudar um canto não os perde). A montagem aberta de um salvo
- * (`salvoId`) vem marcada para atualizá-lo; sem ele, o mais recente da missa.
+ * (`salvoId`: "Começar por ele", "Editar" ou o já salvo nesta montagem) vem marcada para atualizá-lo, e só ele
+ * pode ser atualizado; sem ele, um novo (decisão do usuário, 2026-12-04: ninguém sobrescreve sem querer outro
+ * repertório da missa).
  *
  * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
  * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
+ *
+ * Gerado o PDF, a tela de conclusão (`Conclusao`) fica no lugar do Revisar, na entrada da história que era a da
+ * folha (`NA_CONCLUSAO`): mandar ou abrir o PDF, gerar outro, compartilhar a lista, ver o salvo, concluir.
+ * O "voltar" volta ao Revisar, onde ele estava.
  */
 export function Revisar({
   missa,
+  cor,
   tipoMissa,
   salvoId,
   aoSalvar,
@@ -52,8 +109,12 @@ export function Revisar({
   aoMudarTom,
   aoVoltarAoTomOriginal,
   aoVoltar,
+  aoConcluir,
 }: {
+  /** A missa ou, no repertório do tempo, o tempo (`missaDoTempo`). */
   missa: MissaDoCadastro;
+  /** A cor litúrgica da tela (a do PDF). */
+  cor: CorLiturgica | null;
   tipoMissa: TipoDeMissa;
   /** O repertório salvo de onde a montagem veio (quando é desta missa, vem marcado). */
   salvoId: string | null;
@@ -69,172 +130,261 @@ export function Revisar({
   aoMudarTom: (m: Musica, delta: number) => void;
   aoVoltarAoTomOriginal: (id: string) => void;
   aoVoltar: () => void;
+  /** Da conclusão ("Concluir"): descarta a montagem e volta a "Qual é a missa?". */
+  aoConcluir: () => void;
 }) {
   const supabase = createSupabaseBrowser();
-  const [salvos, setSalvos] = useState<Salvo[] | null>(null);
-  const [destino, setDestino] = useState(NOVO);
-  const [nomeNovo, setNomeNovo] = useState(`${missa.nome} — ${new Date().toLocaleDateString("pt-BR")}`);
-  const [gerando, setGerando] = useState(false);
-  const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
+  const router = useRouter();
+  // O repertório de um tempo inteiro: o tempo; null no de uma missa.
+  const tempo = tempoDoId(missa.id);
+  // De volta da letra, da cifra ou da música aberta pela folha do canto: como estava.
+  const [volta] = useState(lerVolta);
+  // O salvo que se está editando (no máximo um); null enquanto ele carrega. Sem salvo aberto, não há o que ler.
+  const [salvos, setSalvos] = useState<Salvo[] | null>(salvoId ? null : []);
+  const [destino, setDestino] = useState(volta?.destino ?? NOVO);
+  const [nomeNovo, setNomeNovo] = useState(
+    volta?.nomeNovo ?? `${missa.nome} — ${new Date().toLocaleDateString("pt-BR")}`
+  );
+  const [folhaAberta, setFolhaAberta] = useState(false);
+  // O canto com a folha aberta (a posição dele na lista).
+  const [cantoAberto, setCantoAberto] = useState<number | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  const confirmar = useConfirmar();
+  // O PDF gerado (a tela de conclusão). De volta do repertório salvo, a que estava.
+  const [concluido, setConcluido] = useState<Concluido | null>(() =>
+    typeof window !== "undefined" && history.state?.[NA_CONCLUSAO] && conclusaoGuardada?.missaId === missa.id
+      ? conclusaoGuardada
+      : null
+  );
+  // O salvo pelo `salvar` de agora (null em "Só gerar o PDF"), para a conclusão.
+  const ultimoSalvo = useRef<{ id: string; nome: string } | null>(null);
+  // Onde o Revisar estava quando a conclusão abriu (o "voltar" dela volta para lá).
+  const rolagemDoRevisar = useRef(0);
 
-  /* os repertórios já salvos para esta missa: o aberto no Montar (ou o mais recente) vem marcado para atualizar */
+  /* Só se atualiza o salvo que se está editando: o aberto no Montar, se for desta missa (ou deste tempo), vem
+     marcado. Os outros salvos da missa não aparecem (decisão do usuário, 2026-12-04: atualizar um deles por engano
+     o sobrescreveria com outra montagem). Sem salvo aberto, só o novo e o PDF; no "Usar em outra missa", o de
+     origem é de outra missa e também não aparece. */
   useEffect(() => {
-    supabase
-      .from("repertorios")
-      .select("id, nome, updated_at")
-      .eq("missa_id", missa.id)
-      .order("updated_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (error) {
-          setMensagem({ tipo: "erro", texto: `Erro ao ver os repertórios salvos: ${error.message}` });
-          setSalvos([]);
-          return;
-        }
-        const lista = (data ?? []) as Salvo[];
-        setSalvos(lista);
-        if (lista.length > 0) setDestino((lista.find((s) => s.id === salvoId) ?? lista[0]).id);
-      });
+    if (!salvoId) return;
+    const consulta = supabase.from("repertorios").select("id, nome, updated_at").eq("id", salvoId);
+    (tempo ? consulta.eq("tempo", tempo) : consulta.eq("missa_id", missa.id)).then(({ data, error }) => {
+      if (error) {
+        setMensagem({ tipo: "erro", texto: `Erro ao ver o repertório salvo: ${error.message}` });
+        setSalvos([]);
+        return;
+      }
+      const lista = (data ?? []) as Salvo[];
+      setSalvos(lista);
+      const [aberto] = lista;
+      if (!volta) {
+        if (aberto) setDestino(aberto.id);
+      } else if (volta.destino !== NOVO && volta.destino !== SO_PDF && volta.destino !== aberto?.id) {
+        // O salvo marcado antes de sair não existe mais.
+        setDestino(aberto?.id ?? NOVO);
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missa.id]);
 
-  /* formato de uma música: o escolhido nela ou o do repertório, se ela tiver; senão o que ela tem */
-  function tipoPadrao(m: Musica): Formato {
-    const outro: Formato = formato === "cifra" ? "partitura" : "cifra";
-    return temFormato(m, formato) ? formato : temFormato(m, outro) ? outro : formato;
-  }
+  /* Recarregou na conclusão (o PDF era só da memória): tira a entrada dela, e fica o Revisar. Uma vez só (o
+     React do `yarn dev` roda o efeito duas vezes). */
+  const entradaVelha = useRef(false);
+  useEffect(() => {
+    if (entradaVelha.current || concluido || !history.state?.[NA_CONCLUSAO]) return;
+    entradaVelha.current = true;
+    history.back();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* o "voltar" da conclusão: o Revisar de novo */
+  useEffect(() => {
+    if (!concluido) return;
+    const aoVoltar = () => {
+      if (history.state?.[NA_CONCLUSAO]) return;
+      conclusaoGuardada = null;
+      setConcluido(null);
+    };
+    window.addEventListener("popstate", aoVoltar);
+    return () => window.removeEventListener("popstate", aoVoltar);
+  }, [concluido]);
+
+  /* a conclusão começa no alto; o Revisar volta onde estava */
+  const mostrando = concluido !== null;
+  const mostrandoAntes = useRef(mostrando);
+  useEffect(() => {
+    if (mostrandoAntes.current === mostrando) return;
+    mostrandoAntes.current = mostrando;
+    window.scrollTo(0, mostrando ? 0 : rolagemDoRevisar.current);
+  }, [mostrando]);
+
+  /* de volta: a lista onde estava */
+  useEffect(() => {
+    if (!volta) return;
+    esquecerAVoltaDoRevisar();
+    requestAnimationFrame(() => window.scrollTo(0, volta.rolagem));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* formato de uma música: o escolhido nela; senão o do repertório, se ela tiver, ou o próximo que ela tem (a
+     ordem do Cantate: `formatoQueSai`) */
+  const tipoPadrao = (m: Musica): Formato => formatoQueSai(m, formato) ?? formato;
   const tipoEfetivo = (m: Musica): Formato => tipoPorMusica[m.id] ?? tipoPadrao(m);
   const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
-  const unicas = [...new Map(escolhidas.map(({ musica }) => [musica.id, musica])).values()];
-  const comPdf = unicas.filter((m) => temFormato(m, tipoEfetivo(m))).length;
+  const semNada = (m: Musica) => FORMATOS.every((f) => !temFormato(m, f));
+  /* o que sai do canto: null = só o título */
+  const queSai = (m: Musica): Formato | null => (semNada(m) ? null : tipoEfetivo(m));
+  const aberto = cantoAberto === null ? null : (escolhidas[cantoAberto] ?? null);
 
-  /* "3 em partitura · 7 em cifra · 1 sem PDF nem cifra": por que nem todo canto muda com o formato */
-  const porFormato = { cifra: 0, partitura: 0, nada: 0 };
-  for (const { musica: m } of escolhidas) {
-    if (!temFormato(m, "cifra") && !temFormato(m, "partitura")) porFormato.nada++;
-    else porFormato[tipoEfetivo(m)]++;
-  }
-  const outro: Formato = formato === "cifra" ? "partitura" : "cifra";
-  const contagem = [
-    porFormato[formato] && `${porFormato[formato]} em ${formato}`,
-    porFormato[outro] && `${porFormato[outro]} em ${outro}`,
-    porFormato.nada && `${porFormato.nada} sem PDF nem cifra`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  /* os cantos para a folha do PDF, na ordem dos momentos: cada um no formato e no tom escolhidos */
+  const cantosDaFolha: CantoDaFolha[] = escolhidas.map(({ item, musica: m }) => ({
+    momento: item.rotulo,
+    musica: m,
+    formato: tipoEfetivo(m),
+    tom: tomPorMusica[m.id] ?? null,
+  }));
 
-  /* os itens do PDF na ordem dos momentos; os títulos sem nada no formato ficam de fora */
-  async function montarItens(): Promise<{ itens: ItemPdf[]; ignoradas: string[] }> {
-    const cifras = await buscarCifras(
-      supabase,
-      unicas.filter((m) => usaCifraDigitada(m, tipoEfetivo(m))).map((m) => m.id)
-    );
-    const itens: ItemPdf[] = [];
-    const ignoradas: string[] = [];
-    for (const { musica: m } of escolhidas) {
-      const item = itemDoPdf(m, tipoEfetivo(m), tomPorMusica[m.id] ?? null, cifras);
-      if (item) itens.push(item);
-      else if (!ignoradas.includes(m.titulo)) ignoradas.push(m.titulo);
-    }
-    return { itens, ignoradas };
-  }
-
-  function baixar(blob: Blob) {
-    // Sufixo do arquivo: o formato, quando todas as incluídas têm o mesmo; "repertorio" quando há mistura.
-    const tipos = new Set(unicas.filter((m) => temFormato(m, tipoEfetivo(m))).map(tipoEfetivo));
-    const sufixo = tipos.size === 1 ? (tipos.has("partitura") ? "partituras" : "cifras") : "repertorio";
-    const nome = `${missa.nome.replace(/[^a-zA-Z0-9À-ú\s_-]/g, "").replace(/\s+/g, "_")}_${sufixo}.pdf`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nome;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }
-
-  /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso) */
-  async function compartilhar() {
-    setMensagem(null);
+  /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso); a mensagem do resultado */
+  async function compartilharALista(): Promise<Mensagem | null> {
     const cantos = escolhidas.map(({ item, musica: m }) => ({
       momento: item.rotulo,
       titulo: m.titulo,
       youtube: m.youtube_url,
     }));
-    setMensagem(
-      avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)))
-    );
+    return avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)));
   }
 
-  async function gerar() {
+  async function compartilhar() {
     setMensagem(null);
-    if (comPdf === 0) {
-      setMensagem({ tipo: "erro", texto: "Nenhum canto escolhido tem PDF ou cifra no formato escolhido." });
-      return;
+    setMensagem(await compartilharALista());
+  }
+
+  /* O PDF baixou: a conclusão, no lugar do Revisar (a folha troca a entrada dela pela da conclusão). */
+  function aoGerado(gerado: PdfGerado) {
+    const novo = { missaId: missa.id, gerado, salvo: ultimoSalvo.current };
+    if (!concluido) rolagemDoRevisar.current = window.scrollY;
+    conclusaoGuardada = novo;
+    setConcluido(novo);
+  }
+
+  function voltarDaConclusao() {
+    if (history.state?.[NA_CONCLUSAO]) history.back();
+    else {
+      conclusaoGuardada = null;
+      setConcluido(null);
     }
-    const salvo = salvos?.find((s) => s.id === destino) ?? null;
+  }
+
+  /* "Concluir": sem salvar, a montagem se perde (o PDF já está no aparelho); pergunta antes. */
+  async function concluir() {
+    if (
+      !concluido?.salvo &&
+      !(await confirmar({
+        titulo: "Concluir sem salvar?",
+        texto: "Este repertório não foi salvo: a montagem será descartada. O PDF já está no aparelho.",
+        acao: "Concluir",
+        perigo: true,
+      }))
+    )
+      return;
+    conclusaoGuardada = null;
+    aoConcluir();
+  }
+
+  /* a folha do canto abre a letra, a cifra ou a música: guarda o "Salvar como" e a rolagem para a volta */
+  function irPara(href: string) {
+    try {
+      sessionStorage.setItem(CHAVE_DA_VOLTA, JSON.stringify({ destino, nomeNovo, rolagem: window.scrollY }));
+    } catch {
+      // sem a sessão, volta ao topo
+    }
+    router.push(href);
+  }
+
+  /* "Gerar PDF" abre a folha; antes dela, o nome do repertório novo */
+  function abrirFolha() {
+    setMensagem(null);
     if (destino === NOVO && !nomeNovo.trim()) {
       setMensagem({ tipo: "erro", texto: "Dê um nome ao repertório novo." });
       return;
     }
-
-    setGerando(true);
-    setProgresso(null);
-    try {
-      let nomeSalvo: string | null = null;
-      if (destino !== SO_PDF) {
-        const nome = salvo?.nome ?? nomeNovo.trim();
-        // Na ordem dos momentos: cada música com o momento, o formato efetivo e o tom escolhido.
-        const { data, error } = await supabase.rpc("salvar_repertorio", {
-          p_repertorio_id: salvo?.id ?? null,
-          p_nome: nome,
-          p_missa_id: missa.id,
-          p_tipo_exportacao: formato,
-          p_musicas: escolhidas.map(({ item, musica: m }) => ({
-            id: m.id,
-            tipo: tipoEfetivo(m),
-            tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
-            momento: item.rotulo,
-          })),
-          p_tipo_missa: tipoMissa,
-        });
-        if (error) {
-          setMensagem({ tipo: "erro", texto: `Erro ao salvar o repertório: ${error.message}` });
-          return;
-        }
-        nomeSalvo = nome;
-        // O novo passa a ser o salvo: gerar de novo atualiza, em vez de criar outro.
-        if (!salvo && typeof data === "string") {
-          setSalvos((atuais) => [{ id: data, nome, updated_at: new Date().toISOString() }, ...(atuais ?? [])]);
-          setDestino(data);
-        }
-        const id = salvo?.id ?? (typeof data === "string" ? data : null);
-        if (id) aoSalvar(id, nome);
-      }
-
-      const { itens, ignoradas } = await montarItens();
-      if (itens.length === 0) {
-        setMensagem({ tipo: "erro", texto: "Nenhum canto escolhido tem PDF ou cifra no formato escolhido." });
-        return;
-      }
-      const { blob } = await gerarPdfMesclado(itens, setProgresso);
-      baixar(blob);
-      const fora = ignoradas.length ? ` Sem PDF, ficaram de fora: ${ignoradas.join(", ")}.` : "";
-      setMensagem({
-        tipo: ignoradas.length ? "alerta" : "sucesso",
-        texto: (nomeSalvo ? `PDF gerado e repertório "${nomeSalvo}" salvo.` : "PDF gerado.") + fora,
-      });
-    } catch (err) {
-      setMensagem({
-        tipo: "erro",
-        texto: err instanceof Error ? err.message : "Erro de conexão. Tente novamente.",
-      });
-    } finally {
-      setGerando(false);
-      setProgresso(null);
-    }
+    setFolhaAberta(true);
   }
+
+  /* Na folha, antes do PDF: salva (menos em "Só gerar o PDF"). Na ordem dos momentos: cada música com o momento,
+     o formato efetivo e o tom escolhido. O erro para a folha. */
+  async function salvar(): Promise<string | null> {
+    ultimoSalvo.current = null;
+    if (destino === SO_PDF) return null;
+    const salvo = salvos?.find((s) => s.id === destino) ?? null;
+    const nome = salvo?.nome ?? nomeNovo.trim();
+    const { data, error } = await supabase.rpc("salvar_repertorio", {
+      p_repertorio_id: salvo?.id ?? null,
+      p_nome: nome,
+      p_missa_id: tempo ? null : missa.id,
+      p_tipo_exportacao: formato,
+      p_musicas: escolhidas.map(({ item, musica: m }) => ({
+        id: m.id,
+        tipo: tipoEfetivo(m),
+        tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
+        momento: item.rotulo,
+      })),
+      p_tipo_missa: tempo ? null : tipoMissa,
+      p_tempo: tempo,
+    });
+    if (error) throw new Error(`Erro ao salvar o repertório: ${error.message}`);
+    // O novo passa a ser o que se está editando: gerar de novo o atualiza, em vez de criar outro.
+    if (!salvo && typeof data === "string") {
+      setSalvos([{ id: data, nome, updated_at: new Date().toISOString() }]);
+      setDestino(data);
+    }
+    const id = salvo?.id ?? (typeof data === "string" ? data : null);
+    if (id) {
+      aoSalvar(id, nome);
+      ultimoSalvo.current = { id, nome };
+    }
+    return `PDF gerado e repertório "${nome}" salvo.`;
+  }
+
+  const folha = folhaAberta && (
+    <FolhaDoPdf
+      tipo={tempo ? "tempo" : "missa"}
+      resumo={`${missa.nome} · ${escolhidas.length} ${escolhidas.length === 1 ? "canto" : "cantos"}`}
+      capa={{
+        titulo: missa.nome,
+        chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
+        cor: corDoPdf(cor),
+      }}
+      cantos={cantosDaFolha}
+      nomeDoArquivo={
+        destino !== NOVO && destino !== SO_PDF
+          ? (salvos?.find((s) => s.id === destino)?.nome ?? missa.nome)
+          : destino === NOVO
+            ? nomeNovo.trim()
+            : missa.nome
+      }
+      antesDeGerar={salvar}
+      aoGerado={aoGerado}
+      entradaDepois={NA_CONCLUSAO}
+      aoFechar={() => setFolhaAberta(false)}
+    />
+  );
+
+  if (concluido)
+    return (
+      <>
+        <Conclusao
+          missa={missa.nome}
+          gerado={concluido.gerado}
+          salvo={concluido.salvo}
+          aoVoltar={voltarDaConclusao}
+          aoGerarOutro={() => setFolhaAberta(true)}
+          aoCompartilhar={compartilharALista}
+          aoConcluir={() => void concluir()}
+        />
+        {folha}
+      </>
+    );
 
   return (
     <>
@@ -250,7 +400,7 @@ export function Revisar({
               size="sm"
               variant="outline"
               className="h-9"
-              disabled={gerando || escolhidas.length === 0}
+              disabled={escolhidas.length === 0}
               onClick={() => void compartilhar()}
             >
               <Share2 />
@@ -262,110 +412,97 @@ export function Revisar({
         <div className="relative overflow-hidden rounded-xl border bg-card py-3 pl-5 pr-4">
           <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-liturgica" />
           <p className="font-serif font-semibold leading-snug">{missa.nome}</p>
-          <p className="text-xs text-muted-foreground">{rotuloDoTipo(tipoMissa)}</p>
+          <p className="text-xs text-muted-foreground">{tempo ? "Repertório do tempo" : rotuloDoTipo(tipoMissa)}</p>
         </div>
 
-        <Grupo titulo="Formato do PDF">
-          <div role="group" aria-label="Formato do PDF" className="flex overflow-hidden rounded-xl border bg-card">
-            {FORMATOS.map((f) => {
-              const Icone = f.icone;
-              const ativo = formato === f.valor;
-              return (
-                <button
-                  key={f.valor}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => aoMudarFormato(f.valor)}
-                  className={cn(
-                    "flex h-11 flex-1 items-center justify-center gap-2 text-sm font-medium transition-colors [&+&]:border-l",
-                    ativo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
-                  )}
-                >
-                  <Icone className="h-4 w-4" />
-                  {f.rotulo}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 px-1 text-xs font-medium" aria-live="polite">
-            {contagem}
-          </p>
-          <p className="mt-0.5 px-1 text-xs text-muted-foreground">
-            Trocar aqui muda todos os cantos que têm o formato; depois, cada um pode ter o seu, abaixo. Na
-            cifra, a digitada (que muda de tom) vale mais que o PDF.
-          </p>
-        </Grupo>
-
-        <Grupo titulo="Na ordem da missa">
-          <ol className="divide-y rounded-xl border bg-card">
-            {escolhidas.map(({ item, musica: m }, i) => {
-              const efetivo = tipoEfetivo(m);
-              const temCifra = temFormato(m, "cifra");
-              const temPartitura = temFormato(m, "partitura");
-              const tom = tomDe(m);
-              const mostraTom = usaCifraDigitada(m, efetivo) && Boolean(tom);
-              return (
-                <li key={`${item.id}-${m.id}`} className="flex gap-3 px-4 py-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-muted-foreground">{item.rotulo}</p>
-                    <p className="text-sm font-medium leading-snug">{m.titulo}</p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-                      {!temCifra && !temPartitura ? (
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                          Sem PDF nem cifra: fica de fora
+        <Grupo titulo="Como os cantos saem">
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="p-3">
+              <p id="formato-de-todos" className="mb-2 px-0.5 text-sm font-medium">
+                Todos os cantos em
+              </p>
+              <div
+                role="group"
+                aria-labelledby="formato-de-todos"
+                className="flex overflow-hidden rounded-lg border bg-background"
+              >
+                {FORMATOS.map((f) => {
+                  const Icone = ICONE[f];
+                  const ativo = formato === f;
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => aoMudarFormato(f)}
+                      className={cn(
+                        "flex h-11 flex-1 items-center justify-center gap-2 text-sm font-medium transition-colors [&+&]:border-l",
+                        ativo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
+                      )}
+                    >
+                      <Icone className="h-4 w-4" />
+                      {rotuloDoFormato(f, true)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {escolhidas.length > 0 && (
+              <ol className="border-t">
+                {escolhidas.map(({ item, musica: m }, i) => {
+                  // O momento só no primeiro canto dele; nos outros, a linha fina começa depois da coluna.
+                  const inicio = i === 0 || escolhidas[i - 1].item.rotulo !== item.rotulo;
+                  const sai = queSai(m);
+                  // Não sai no formato de todos porque a música não o tem (e ninguém escolheu outro nela).
+                  const motivo = !sai
+                    ? "Não tem letra, cifra nem partitura"
+                    : sai !== formato && sai === tipoPadrao(m)
+                      ? `Não tem ${rotuloDoFormato(formato).toLowerCase()}`
+                      : null;
+                  return (
+                    <li
+                      key={`${item.id}-${m.id}`}
+                      className={cn(
+                        i > 0 &&
+                          (inicio
+                            ? "border-t"
+                            : "relative before:absolute before:left-[106px] before:right-0 before:top-0 before:h-px before:bg-border/60")
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setCantoAberto(i)}
+                        className="grid min-h-12 w-full grid-cols-[84px_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 pl-3.5 pr-3 text-left transition-colors hover:bg-accent/50"
+                      >
+                        <span className="text-xs leading-snug text-muted-foreground">
+                          {inicio ? item.rotulo : <span className="sr-only">{item.rotulo}</span>}
                         </span>
-                      ) : (
-                        <div className="flex overflow-hidden rounded-lg border" role="group" aria-label={`Formato de ${m.titulo}`}>
-                          {(["cifra", "partitura"] as const).map((tipo) => {
-                            const disponivel = tipo === "cifra" ? temCifra : temPartitura;
-                            const ativo = efetivo === tipo;
-                            return (
-                              <button
-                                key={tipo}
-                                type="button"
-                                disabled={!disponivel}
-                                aria-pressed={ativo}
-                                onClick={() => aoMudarTipoDaMusica(m.id, tipo)}
-                                title={disponivel ? undefined : `Esta música não tem ${tipo}`}
-                                className={cn(
-                                  "h-8 px-2.5 text-xs font-medium transition-colors [&+&]:border-l",
-                                  ativo ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent",
-                                  !disponivel && "cursor-not-allowed opacity-40 hover:bg-background"
-                                )}
-                              >
-                                {tipo === "cifra" ? "Cifra" : "Partitura"}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {mostraTom && tom && (
-                        <div className="flex items-center gap-0.5">
-                          <SeletorDeTom compacto tom={tom} aoMudar={(d) => aoMudarTom(m, d)} />
-                          {/* Sempre no lugar (invisível no tom original): mudar o tom não empurra a linha. */}
-                          <button
-                            type="button"
-                            className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-                              !tomPorMusica[m.id] && "invisible"
-                            )}
-                            onClick={() => aoVoltarAoTomOriginal(m.id)}
-                            aria-label={`Voltar ao tom original (${m.tom_original})`}
-                            title={`Voltar ao tom original (${m.tom_original})`}
-                          >
-                            <RotateCcw className="h-4 w-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 text-sm font-medium leading-snug">{m.titulo}</span>
+                          {motivo && (
+                            <span className="mt-0.5 block text-xs leading-snug text-amber-700 dark:text-amber-400">
+                              {motivo}
+                            </span>
+                          )}
+                        </span>
+                        <EtiquetaDoFormato
+                          formato={sai}
+                          tom={usaCifraDigitada(m, sai) ? tomDe(m) : null}
+                          aviso={Boolean(motivo)}
+                        />
+                        <ChevronRight aria-hidden className="h-4 w-4 text-muted-foreground" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+          {escolhidas.length > 0 && (
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
+              Toque num canto para ver como ele sai ou mudar só ele.
+            </p>
+          )}
         </Grupo>
 
         <Grupo titulo="Salvar como">
@@ -376,20 +513,7 @@ export function Revisar({
             </p>
           ) : (
             <div role="radiogroup" aria-label="Salvar como" className="divide-y rounded-xl border bg-card">
-              {salvos.map((s) => (
-                <Opcao
-                  key={s.id}
-                  marcada={destino === s.id}
-                  aoMarcar={() => setDestino(s.id)}
-                  titulo={`Atualizar "${s.nome}"`}
-                  detalhe={[
-                    s.id === salvoId && "Aberto no Montar",
-                    `Salvo em ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              ))}
+              {/* A ordem não muda: o novo, o salvo que se está editando (se houver) e só o PDF. */}
               <Opcao
                 marcada={destino === NOVO}
                 aoMarcar={() => setDestino(NOVO)}
@@ -406,6 +530,20 @@ export function Revisar({
                   />
                 )}
               </Opcao>
+              {salvos.map((s) => (
+                <Opcao
+                  key={s.id}
+                  marcada={destino === s.id}
+                  aoMarcar={() => setDestino(s.id)}
+                  titulo={`Atualizar "${s.nome}"`}
+                  detalhe={[
+                    s.id === salvoId && "Aberto no Montar",
+                    `Salvo em ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              ))}
               <Opcao
                 marcada={destino === SO_PDF}
                 aoMarcar={() => setDestino(SO_PDF)}
@@ -420,27 +558,49 @@ export function Revisar({
       <div className="fixed inset-x-0 bottom-[var(--altura-abas)] z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 print:hidden">
         <div className="mx-auto max-w-lg space-y-2 px-4 py-3">
           <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} />
-          <Button size="lg" className="w-full" disabled={gerando || salvos === null} onClick={gerar}>
-            {gerando ? (
-              <>
-                <Loader2 className="animate-spin" />
-                {progresso
-                  ? progresso.fase === "download"
-                    ? `Baixando PDFs ${progresso.baixados}/${progresso.total}...`
-                    : "Juntando os PDFs..."
-                  : destino === SO_PDF
-                    ? "Gerando o PDF..."
-                    : "Salvando..."}
-              </>
-            ) : (
-              <>
-                <FileDown />
-                Gerar PDF · {escolhidas.length} {escolhidas.length === 1 ? "canto" : "cantos"}
-              </>
-            )}
+          {/* Onde vai salvar: o "Salvar como" fica depois da lista, e quem não rola até ele sabe o que acontece. */}
+          {salvos !== null && escolhidas.length > 0 && (
+            <p className="truncate text-center text-xs text-muted-foreground">
+              {destino === NOVO ? (
+                <>
+                  Salva como novo: <span className="font-semibold text-foreground">{nomeNovo.trim() || "sem nome"}</span>
+                </>
+              ) : destino === SO_PDF ? (
+                "Só gera o PDF, sem salvar"
+              ) : (
+                <>
+                  Atualiza{" "}
+                  <span className="font-semibold text-foreground">
+                    {`"${salvos.find((s) => s.id === destino)?.nome ?? ""}"`}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+          <Button size="lg" className="w-full" disabled={salvos === null || escolhidas.length === 0} onClick={abrirFolha}>
+            <FileDown />
+            Gerar PDF · {escolhidas.length} {escolhidas.length === 1 ? "canto" : "cantos"}
           </Button>
         </div>
       </div>
+
+      {aberto && (
+        <FolhaDoCanto
+          momento={aberto.item.rotulo}
+          musica={aberto.musica}
+          formato={queSai(aberto.musica)}
+          padrao={formatoQueSai(aberto.musica, formato)}
+          tom={tomDe(aberto.musica)}
+          tomMudado={Boolean(tomPorMusica[aberto.musica.id])}
+          aoMudarFormato={(f) => aoMudarTipoDaMusica(aberto.musica.id, f)}
+          aoMudarTom={(d) => aoMudarTom(aberto.musica, d)}
+          aoVoltarAoTomOriginal={() => aoVoltarAoTomOriginal(aberto.musica.id)}
+          aoIr={irPara}
+          aoFechar={() => setCantoAberto(null)}
+        />
+      )}
+
+      {folha}
     </>
   );
 }

@@ -6,11 +6,13 @@ import { ChevronRight, FileDown, FolderOpen, Loader2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
+import { FolhaDoPdf, PdfPronto, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
-import type { MergeProgresso } from "@/lib/merge-pdfs-client";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
-import { corDaMissa, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
-import { baixarPdf, pdfDoSalvo } from "@/lib/repertorio-salvo";
+import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
+import { corDaMissa, corDoTempo, rotuloDaMissa, type MissaDoCadastro } from "@/lib/missas";
+import { nomeDoTempoInteiro } from "@/lib/repertorio-do-tempo";
+import { cantosDoSalvo, rotuloDosFormatos, type MusicaDoSalvo } from "@/lib/repertorio-salvo";
 import { rotuloDoTipo } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 
@@ -19,56 +21,59 @@ type Repertorio = {
   nome: string;
   tipo_exportacao: string;
   tipo_missa: string | null;
+  /** O repertório de um tempo inteiro (016); nulo no de uma missa. */
+  tempo: string | null;
   created_at: string;
   updated_at: string;
   missas: MissaDoCadastro | null;
-  repertorio_musicas: {
-    musica_id: string;
-    tipo_exportacao: string;
-    tom: string | null;
-    posicao: number | null;
-  }[];
+  repertorio_musicas: MusicaDoSalvo[];
 };
 
 const SACRAMENTOS = "Sacramentos";
 const OUTROS = "Outras celebrações";
 
-/** O grupo do repertório: o tempo principal da missa; os sacramentos à parte. */
+/** O grupo do repertório: o tempo (o da missa, o principal); os sacramentos à parte. */
 function grupoDe(rep: Repertorio): string {
+  if (rep.tempo) return rep.tempo;
   if (rep.missas?.chave?.startsWith("sacramento:")) return SACRAMENTOS;
   return rep.missas?.tempo ?? OUTROS;
 }
 
 const ORDEM_DOS_GRUPOS = [...TEMPOS_DAS_MISSAS, SACRAMENTOS, OUTROS];
 
-/** Rótulo do formato: "Misto" quando as músicas têm formatos diferentes; senão o formato único. */
-function rotuloFormato(rep: Repertorio): string {
-  const tipos = new Set(rep.repertorio_musicas.map((rm) => rm.tipo_exportacao));
-  if (tipos.size > 1) return "Misto";
-  const unico = tipos.values().next().value ?? rep.tipo_exportacao;
-  return unico === "partitura" ? "Partituras" : "Cifras";
-}
+/** As duas listas: os repertórios de missa e os de um tempo inteiro, cada um na sua. */
+type Lista = "missas" | "tempos";
+const CHAVE_DA_LISTA = "repertorio-salvos-lista";
+
+/** A cor da faixa: a da missa ou a do tempo. */
+const corDe = (rep: Repertorio) =>
+  rep.tempo ? corDoTempo(rep.tempo) : rep.missas ? corDaMissa(rep.missas, null) : null;
 
 /**
- * Os repertórios salvos, agrupados pelo tempo da missa e com a faixa da cor litúrgica. Tocar no repertório abre
- * a página dele (os cantos, "Editar", "Usar em outra missa" e "Excluir…"); o PDF sai de novo com um
- * toque, sem abrir.
+ * Os repertórios salvos, em duas listas (os de missa e os de tempo), agrupados pelo tempo e com a faixa da cor
+ * litúrgica. Tocar no repertório abre a página dele (os cantos, "Editar", "Usar em outra missa" e "Excluir…");
+ * o "PDF" abre a folha das escolhas do PDF (components/gerar-pdf.tsx), sem abrir o repertório.
  */
 export default function RepertoriosSalvosPage() {
   const supabase = createSupabaseBrowser();
   const [repertorios, setRepertorios] = useState<Repertorio[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lista, setLista] = useState<Lista>("missas");
   const [filtro, setFiltro] = useState<string | null>(null);
-  const [gerandoId, setGerandoId] = useState<string | null>(null);
-  const [progresso, setProgresso] = useState<MergeProgresso | null>(null);
+  // O repertório da folha do PDF aberta e os cantos dele (null enquanto carregam).
+  const [folha, setFolha] = useState<Repertorio | null>(null);
+  const [cantos, setCantos] = useState<CantoDaFolha[] | null>(null);
+  const [erroDosCantos, setErroDosCantos] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  // O PDF que a folha acabou de gerar: o aviso fixo embaixo, com "Abrir o PDF".
+  const [pdfPronto, setPdfPronto] = useState<PdfGerado | null>(null);
 
   async function fetchRepertorios() {
     setLoading(true);
     const { data, error } = await supabase
       .from("repertorios")
       .select(
-        "id, nome, tipo_exportacao, tipo_missa, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, tipo_exportacao, tom, posicao)"
+        "id, nome, tipo_exportacao, tipo_missa, tempo, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
       )
       .order("updated_at", { ascending: false });
 
@@ -85,38 +90,53 @@ export default function RepertoriosSalvosPage() {
     const recado = pegarRecado();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (recado) setMensagem(recado);
+    // A lista de antes (voltar da página de um repertório do tempo acha os tempos).
+    try {
+      if (sessionStorage.getItem(CHAVE_DA_LISTA) === "tempos") setLista("tempos");
+    } catch {
+      // Sem armazenamento: a lista das missas.
+    }
     fetchRepertorios();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleGerarPdf(rep: Repertorio) {
-    setGerandoId(rep.id);
+  /* o "PDF": a folha abre já, e os cantos (com as músicas) chegam depois */
+  function abrirFolha(rep: Repertorio) {
     setMensagem(null);
+    setPdfPronto(null);
+    setFolha(rep);
+    setCantos(null);
+    setErroDosCantos(null);
+    cantosDoSalvo(supabase, rep.repertorio_musicas)
+      .then(setCantos)
+      .catch((err: unknown) =>
+        setErroDosCantos(err instanceof Error ? err.message : "Erro ao abrir o repertório.")
+      );
+  }
 
+  function trocarLista(nova: Lista) {
+    setLista(nova);
+    setFiltro(null);
     try {
-      // Na ordem das posições, cada música no formato e no tom salvos.
-      baixarPdf(await pdfDoSalvo(supabase, rep.repertorio_musicas, setProgresso), rep.nome);
-      setMensagem({ tipo: "sucesso", texto: `PDF de "${rep.nome}" gerado.` });
-    } catch (err) {
-      setMensagem({
-        tipo: "erro",
-        texto: err instanceof Error ? err.message : "Erro ao gerar PDF.",
-      });
-    } finally {
-      setGerandoId(null);
-      setProgresso(null);
+      sessionStorage.setItem(CHAVE_DA_LISTA, nova);
+    } catch {
+      // Sem armazenamento: só não volta nesta lista.
     }
   }
 
+  const doTempo = repertorios.filter((r) => r.tempo);
+  const daMissa = repertorios.filter((r) => !r.tempo);
+  const daLista = lista === "tempos" ? doTempo : daMissa;
   // Grupos na ordem do ano litúrgico; dentro de cada um, o mais recente primeiro.
   const grupos = ORDEM_DOS_GRUPOS.map((g) => ({
     grupo: g,
-    repertorios: repertorios.filter((r) => grupoDe(r) === g),
+    repertorios: daLista.filter((r) => grupoDe(r) === g),
   })).filter((g) => g.repertorios.length > 0);
   const visiveis = filtro ? grupos.filter((g) => g.grupo === filtro) : grupos;
+  const corDaFolha = folha ? corDe(folha) : null;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+    <div className={cn("mx-auto max-w-3xl px-4 sm:pt-8", pdfPronto ? "pb-44" : "pb-8")}>
       <Cabecalho
         titulo="Repertórios salvos"
         descricao="Abra um repertório para ver os cantos, editar ou gerar o PDF"
@@ -138,6 +158,36 @@ export default function RepertoriosSalvosPage() {
         </div>
       ) : (
         <>
+          <div role="group" aria-label="Quais salvos" className="mb-3 flex overflow-hidden rounded-xl border bg-card">
+            {(
+              [
+                ["missas", `Missas · ${daMissa.length}`],
+                ["tempos", `Tempos · ${doTempo.length}`],
+              ] as const
+            ).map(([valor, texto]) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={lista === valor}
+                onClick={() => trocarLista(valor)}
+                className={cn(
+                  "h-11 flex-1 text-sm font-medium transition-colors [&+&]:border-l",
+                  lista === valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
+                )}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+
+          {daLista.length === 0 && (
+            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              {lista === "tempos"
+                ? "Nenhum repertório do tempo. No Montar, escolha “Ou um tempo inteiro” e salve em “Revisar e gerar”."
+                : "Nenhum repertório de missa salvo."}
+            </p>
+          )}
+
           {grupos.length > 1 && (
             <div
               role="group"
@@ -171,9 +221,8 @@ export default function RepertoriosSalvosPage() {
               </h2>
               <div className="space-y-2">
                 {g.repertorios.map((rep) => {
-                  const cor = rep.missas ? corDaMissa(rep.missas, null) : null;
+                  const cor = corDe(rep);
                   const n = rep.repertorio_musicas.length;
-                  const gerando = gerandoId === rep.id;
                   return (
                     <article
                       key={rep.id}
@@ -192,31 +241,32 @@ export default function RepertoriosSalvosPage() {
                           </Link>
                         </h3>
                         <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                          {rep.missas ? rotuloDaMissa(rep.missas) : "—"}
+                          {rep.tempo
+                            ? "Repertório do tempo"
+                            : rep.missas
+                              ? rotuloDaMissa(rep.missas)
+                              : "—"}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {rotuloDoTipo(rep.tipo_missa)} · {n} {n === 1 ? "canto" : "cantos"} · {rotuloFormato(rep)}{" "}
-                          · {new Date(rep.updated_at).toLocaleDateString("pt-BR")}
+                          {[
+                            !rep.tempo && rotuloDoTipo(rep.tipo_missa),
+                            `${n} ${n === 1 ? "canto" : "cantos"}`,
+                            rotuloDosFormatos(rep),
+                            new Date(rep.updated_at).toLocaleDateString("pt-BR"),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
                       </div>
                       <Button
                         variant="outline"
                         size="sm"
                         className="relative z-10 shrink-0"
-                        onClick={() => handleGerarPdf(rep)}
-                        disabled={gerando}
+                        onClick={() => abrirFolha(rep)}
+                        disabled={n === 0}
                       >
-                        {gerando ? (
-                          <>
-                            <Loader2 className="animate-spin" />
-                            {progresso?.fase === "download" ? `${progresso.baixados}/${progresso.total}` : "..."}
-                          </>
-                        ) : (
-                          <>
-                            <FileDown />
-                            PDF
-                          </>
-                        )}
+                        <FileDown />
+                        PDF
                       </Button>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </article>
@@ -227,6 +277,27 @@ export default function RepertoriosSalvosPage() {
           ))}
         </>
       )}
+
+      {folha && (
+        <FolhaDoPdf
+          key={folha.id}
+          tipo={folha.tempo ? "tempo" : "missa"}
+          resumo={`${folha.nome} · ${folha.repertorio_musicas.length} ${folha.repertorio_musicas.length === 1 ? "canto" : "cantos"}`}
+          capa={{
+            titulo: folha.tempo ? nomeDoTempoInteiro(folha.tempo) : (folha.missas?.nome ?? folha.nome),
+            chamada: folha.tempo ? "Repertório do tempo" : "Repertório da missa",
+            cor: corDoPdf(corDaFolha),
+          }}
+          cantos={cantos}
+          erroAoCarregar={erroDosCantos}
+          escolherFormato
+          nomeDoArquivo={folha.nome}
+          aoGerado={setPdfPronto}
+          aoFechar={() => setFolha(null)}
+        />
+      )}
+
+      {pdfPronto && <PdfPronto gerado={pdfPronto} aoFechar={() => setPdfPronto(null)} />}
     </div>
   );
 }

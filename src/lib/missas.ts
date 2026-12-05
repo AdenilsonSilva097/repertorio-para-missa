@@ -12,6 +12,7 @@ import { lerFontes, type Fonte } from "./fontes";
 import { ampliacoes, lerIndicacoes, type Indicacao } from "./indicacoes";
 import { TEMPOS_DAS_MISSAS } from "./constants";
 import type { Comum, CorLiturgica } from "./liturgia";
+import { ehTempoInteiro, semanasCurtas } from "./repertorio-do-tempo";
 
 /** Uma linha da tabela `missas` (a celebração). */
 export type MissaDoCadastro = {
@@ -205,6 +206,11 @@ export type Contexto = {
   semana: number | null;
   /** A missa pede os seus cantos nos momentos próprios (`pedeCantosProprios`, fora das comemorações). */
   cantosProprios: boolean;
+  /**
+   * O repertório de um tempo inteiro (lib/repertorio-do-tempo.ts): só as do tempo e as de todas as missas, com
+   * a etiqueta do tempo (e as semanas mais indicadas) e a de todas as missas.
+   */
+  tempoInteiro: boolean;
 };
 
 /**
@@ -251,6 +257,7 @@ export function contextoDaMissa(missa: MissaDoCadastro, tempo: string | null): C
     cantosProprios: Boolean(
       missa.chave && pedeCantosProprios(missa.chave) && !soComemoracao(missa.chave, doTempo)
     ),
+    tempoInteiro: ehTempoInteiro(missa.chave),
   };
 }
 
@@ -281,6 +288,9 @@ export type EncaixeNaMissa = { porMomento: Map<string, Encaixe>; melhor: Encaixe
 
 const PROPRIA: Encaixe = { nivel: 1, motivo: "Própria" };
 
+/** A etiqueta das de todas as missas no repertório do tempo (o Montar a pinta de cinza: é o nível 6). */
+export const MOTIVO_TODAS = "Todas as missas";
+
 /**
  * Uma indicação serve nesta missa? "Missas": própria quando cita a missa (ou a celebração dela, pela fonte
  * que amplia uma ficha), do Comum quando uma ficha é um Comum que a celebração usa. A etiqueta do Comum é a
@@ -294,9 +304,18 @@ function encaixeDaIndicacao(
   chaveDaMissa: (id: string) => string | null,
 ): Encaixe | null {
   if (ind.momentos.length === 0) return null;
-  if (ind.abrangencia === "todas") return { nivel: 6, motivo: null };
+  if (ind.abrangencia === "todas") return { nivel: 6, motivo: ctx.tempoInteiro ? MOTIVO_TODAS : null };
   if (ind.abrangencia === "tempo_liturgico") {
     if (!ctx.tempo || ind.tempo_liturgico !== ctx.tempo) return null;
+    // No repertório do tempo, a etiqueta é o tempo, com as semanas mais indicadas ("Advento · semanas 1 e 2").
+    if (ctx.tempoInteiro)
+      return {
+        nivel: 5,
+        motivo:
+          ind.semana_de != null && ind.semana_ate != null
+            ? `${ctx.tempo} · ${semanasCurtas(ctx.tempo, ind.semana_de, ind.semana_ate)}`
+            : ctx.tempo,
+      };
     const indicada =
       ctx.semana != null &&
       ind.semana_de != null &&
@@ -306,6 +325,8 @@ function encaixeDaIndicacao(
     return indicada ? { nivel: 4, motivo: "Indicada nesta semana" } : { nivel: 5, motivo: null };
   }
 
+  // O repertório do tempo não leva as músicas de uma missa (o 1º Domingo, o Gaudete, a Imaculada).
+  if (ctx.tempoInteiro) return null;
   if (ind.missas.includes(ctx.missaId)) return PROPRIA;
   const chaves = ind.missas.map(chaveDaMissa);
   const amplia = ampliacoes(ind, fontes, chaveDaMissa);

@@ -6,8 +6,9 @@ import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
+// 44 px (o alvo de toque); a margem de −10 px deixa a seta onde ficava com 40 px.
 const botaoVoltar =
-  "-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  "-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
 /**
  * O cabeçalho das telas. No celular é a barra do alto (fica presa em cima, com o voltar e as ações): o app

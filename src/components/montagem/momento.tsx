@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpDown, Check, ChevronDown, Trash2 } from "lucide-react";
+import { ArrowUpDown, Check, CheckCheck, ChevronRight, Trash2 } from "lucide-react";
 import { Aviso } from "@/components/aviso";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,6 +22,8 @@ export type DadosDoMomento = {
    * desmarcados depois: ficam no alto, com a etiqueta, até a montagem acabar (dá para voltar atrás).
    */
   fora: Musica[];
+  /** A etiqueta deles: "Fora das sugestões desta missa" (ou "deste tempo", no repertório do tempo). */
+  etiquetaDeFora: string;
   /** Solenidade, festa ou memória: quantos do tempo ficaram de fora (ou estão à mostra, se pediu). */
   doTempo: number;
   mostrandoTempo: boolean;
@@ -29,11 +31,25 @@ export type DadosDoMomento = {
   avisos: AvisoDaMissa[];
   /** Os outros momentos (para mover este para depois de um deles). */
   outros: ItemDoRepertorio[];
+  /** O momento seguinte (o botão "Próximo" no pé); null no último. */
+  proximo: ItemDoRepertorio | null;
+  /**
+   * No repertório do tempo, os cantos em dois grupos: os do tempo (que dá para marcar de uma vez) e os de todas
+   * as missas (um a um). Null no da missa.
+   */
+  grupos: { doTempo: Sugerida[]; deTodas: Sugerida[] } | null;
 };
 
 export type AcoesDoMomento = {
   /** Marca ou desmarca; marcar a música com observação ainda não lida pede a confirmação antes. */
   alternarCanto: (itemId: string, musicaId: string) => void;
+  /**
+   * "Marcar as 3" do repertório do tempo: marca as que faltam (as observações ainda não lidas numa confirmação
+   * só, antes) ou, com todas marcadas, desmarca só elas.
+   */
+  alternarVarios: (itemId: string, musicaIds: string[]) => void;
+  /** Abre o momento (o "Próximo"). */
+  abrir: (itemId: string) => void;
   /** O ícone da observação: abre o texto e, se a música não foi escolhida, deixa escolher dali. */
   verObservacao: (itemId: string, musica: Musica) => void;
   alternarTempo: (itemId: string) => void;
@@ -43,18 +59,20 @@ export type AcoesDoMomento = {
 };
 
 /**
- * A linha do momento: a marca (na cor litúrgica, quando já tem canto), o nome e o que foi escolhido.
- * No celular abre e fecha o momento; no computador (`lista`), escolhe o momento da coluna da direita.
+ * A linha do momento: a marca (na cor litúrgica, quando já tem canto), o nome e o que foi escolhido (com dois ou
+ * mais, a conta antes dos títulos: "5 escolhidos · Eis que de longe, ..."; a linha corta o resto).
+ * No celular é uma linha da lista dos momentos, com a seta: abre o passo do momento. No computador (`coluna`),
+ * escolhe o momento da coluna da direita (`atual`: o que está nela).
  */
 export function CabecalhoDoMomento({
   dados,
-  aberto,
-  lista = false,
+  atual = false,
+  coluna = false,
   aoClicar,
 }: {
   dados: DadosDoMomento;
-  aberto: boolean;
-  lista?: boolean;
+  atual?: boolean;
+  coluna?: boolean;
   aoClicar: () => void;
 }) {
   const { item, escolhidas, cantos } = dados;
@@ -63,11 +81,10 @@ export function CabecalhoDoMomento({
     <button
       type="button"
       onClick={aoClicar}
-      aria-expanded={lista ? undefined : aberto}
-      aria-current={lista && aberto ? "step" : undefined}
+      aria-current={coluna && atual ? "step" : undefined}
       className={cn(
         "flex w-full items-center gap-3 text-left",
-        lista ? "min-h-12 px-3 py-2" : "min-h-14 px-4 py-2.5"
+        coluna ? "min-h-12 px-3 py-2" : "min-h-14 px-4 py-2.5 transition-colors hover:bg-accent/50"
       )}
     >
       <span
@@ -83,18 +100,13 @@ export function CabecalhoDoMomento({
         <span className="block text-sm font-semibold">{item.rotulo}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {feito
-            ? escolhidas.map((m) => m.titulo).join(", ")
+            ? `${escolhidas.length > 1 ? `${escolhidas.length} escolhidos · ` : ""}${escolhidas.map((m) => m.titulo).join(", ")}`
             : cantos.length === 0
               ? "Nenhum canto cadastrado"
               : `${cantos.length} ${cantos.length === 1 ? "canto" : "cantos"}`}
         </span>
       </span>
-      {!lista && (
-        <ChevronDown
-          aria-hidden
-          className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-180")}
-        />
-      )}
+      {!coluna && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />}
     </button>
   );
 }
@@ -132,19 +144,71 @@ export function AvisosDoMomento({
   );
 }
 
-/** Os cantos do momento e, no pé, mover ou remover o momento. */
+/** "Do Advento", "Da Quaresma", "Do Tempo Pascal": o título do grupo das músicas do tempo. */
+const doTempoDe = (tempo: string) => (tempo === "Quaresma" ? "Da Quaresma" : `Do ${tempo}`);
+
+/**
+ * Os cantos do momento e, no pé, mover ou remover o momento. Sem avanço automático: o momento só muda quando se
+ * pede, e dá para escolher mais de um canto. No computador (`comProximo`), o "Próximo" fica depois dos cantos; no
+ * celular, ele está na barra de baixo do passo.
+ *
+ * No repertório do tempo, os cantos vêm em dois grupos: os do tempo, com "Marcar as 3" (o folheto do tempo
+ * costuma levar todos), e os de todas as missas, que se escolhem um a um (marcar todas encheria o folheto do
+ * Advento de músicas que não são dele).
+ */
 export function CantosDoMomento({
   dados,
   tempo,
   acoes,
+  comProximo = false,
 }: {
   dados: DadosDoMomento;
-  /** O tempo das músicas (para o aviso das que ficaram de fora). */
+  /** O tempo das músicas (para o aviso das que ficaram de fora e o título do grupo do tempo). */
   tempo: string | null;
   acoes: AcoesDoMomento;
+  comProximo?: boolean;
 }) {
-  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao } = dados;
+  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao, proximo, grupos } = dados;
   const [arrumando, setArrumando] = useState(false);
+
+  const linha = (m: Sugerida) => (
+    <LinhaDoCanto
+      key={m.id}
+      musica={m}
+      escolhida={item.musicas.includes(m.id)}
+      tom={acoes.tomDe(m)}
+      aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
+      aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+    />
+  );
+
+  /* O título do grupo e, no do tempo com dois ou mais, "Marcar as 3" (ou, com todas marcadas, "Desmarcar as 3"). */
+  const grupo = (titulo: string, lista: Sugerida[], comBotao: boolean) => {
+    if (lista.length === 0) return null;
+    const ids = lista.map((m) => m.id);
+    const todas = ids.every((id) => item.musicas.includes(id));
+    return (
+      <section aria-label={titulo} className="space-y-2 pt-1">
+        <div className="flex min-h-11 items-center justify-between gap-2 pl-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {titulo} · {lista.length}
+          </h3>
+          {comBotao && lista.length > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 shrink-0 px-3"
+              onClick={() => acoes.alternarVarios(item.id, ids)}
+            >
+              {!todas && <CheckCheck />}
+              {todas ? `Desmarcar as ${lista.length}` : `Marcar as ${lista.length}`}
+            </Button>
+          )}
+        </div>
+        {lista.map(linha)}
+      </section>
+    );
+  };
 
   return (
     <div className="space-y-2">
@@ -168,7 +232,7 @@ export function CantosDoMomento({
           musica={m}
           escolhida={item.musicas.includes(m.id)}
           tom={acoes.tomDe(m)}
-          fora
+          fora={dados.etiquetaDeFora}
           aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
           aoVerObservacao={() => acoes.verObservacao(item.id, m)}
         />
@@ -178,22 +242,34 @@ export function CantosDoMomento({
           Nenhuma música cadastrada para este momento.
         </p>
       )}
-      {cantos.map((m) => (
-        <LinhaDoCanto
-          key={m.id}
-          musica={m}
-          escolhida={item.musicas.includes(m.id)}
-          tom={acoes.tomDe(m)}
-          aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
-          aoVerObservacao={() => acoes.verObservacao(item.id, m)}
-        />
-      ))}
+      {grupos ? (
+        <>
+          {grupo(tempo ? doTempoDe(tempo) : "Do tempo", grupos.doTempo, true)}
+          {grupo("De todas as missas", grupos.deTodas, false)}
+        </>
+      ) : (
+        cantos.map(linha)
+      )}
+
+      {comProximo && proximo && (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-1 h-11 w-full"
+          onClick={() => acoes.abrir(proximo.id)}
+        >
+          <span className="truncate">
+            Próximo: <span className="font-semibold">{proximo.rotulo}</span>
+          </span>
+          <ChevronRight />
+        </Button>
+      )}
 
       {arrumando ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/50 p-2">
           {outros.length > 0 && (
             <Select value={String(posicao)} onValueChange={(v) => acoes.mover(item.id, Number(v))}>
-              <SelectTrigger className="h-9 min-w-40 flex-1 text-sm" aria-label={`Posição de ${item.rotulo}`}>
+              <SelectTrigger className="h-11 min-w-40 flex-1 text-sm" aria-label={`Posição de ${item.rotulo}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -209,14 +285,13 @@ export function CantosDoMomento({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="text-destructive hover:text-destructive"
+            className="h-11 text-destructive hover:text-destructive"
             onClick={() => acoes.remover(item.id)}
           >
             <Trash2 />
             Remover
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setArrumando(false)}>
+          <Button type="button" variant="ghost" className="h-11" onClick={() => setArrumando(false)}>
             Pronto
           </Button>
         </div>
@@ -224,45 +299,12 @@ export function CantosDoMomento({
         <button
           type="button"
           onClick={() => setArrumando(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <ArrowUpDown className="h-3.5 w-3.5" />
           Mover ou remover o momento
         </button>
       )}
     </div>
-  );
-}
-
-/** O momento no celular: um item do acordeão. */
-export function Momento({
-  dados,
-  aberto,
-  tempo,
-  aoClicar,
-  acoes,
-}: {
-  dados: DadosDoMomento;
-  aberto: boolean;
-  tempo: string | null;
-  aoClicar: () => void;
-  acoes: AcoesDoMomento;
-}) {
-  return (
-    <li
-      id={`momento-${dados.item.id}`}
-      className={cn(
-        "scroll-mt-20 overflow-hidden rounded-xl border bg-card transition-shadow",
-        aberto && "shadow-sm ring-1 ring-primary/15"
-      )}
-    >
-      <CabecalhoDoMomento dados={dados} aberto={aberto} aoClicar={aoClicar} />
-      <AvisosDoMomento dados={dados} acoes={acoes} className="mx-3 mb-3" />
-      {aberto && (
-        <div className="px-3 pb-3">
-          <CantosDoMomento dados={dados} tempo={tempo} acoes={acoes} />
-        </div>
-      )}
-    </li>
   );
 }

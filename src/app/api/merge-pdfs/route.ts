@@ -1,11 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PDFDocument, PageSizes, PDFEmbeddedPage } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { desenharCifra, type CifraParaPdf } from "@/lib/cifra-pdf";
+import {
+  anexarComoA4,
+  CORES_DO_PDF,
+  desenharRepertorio,
+  type CantoDoPdf,
+  type CorDoPdf,
+  type OpcoesDoPdf,
+} from "@/lib/folheto-pdf";
 import { BANCO_LOCAL } from "@/lib/banco-local";
+import { TAMANHO_DA_LETRA, tamanhoDaLetraValido } from "@/lib/folha-pdf";
 
-// Um item já validado: PDF a baixar (allowlist) ou cifra digitada a desenhar.
-type Item = { url: string } | { cifra: CifraParaPdf };
+/** O que o PDF com as opções da folha mostra de cada canto (opcional no pedido de antes). */
+type Dados = {
+  momento: string;
+  titulo: string;
+  autores: string | null;
+  youtube: string | null;
+  formato: "cifra" | "partitura";
+};
+
+// Um item já validado: PDF a baixar (allowlist), cifra (ou letra) digitada a desenhar ou só o título.
+type Item = ({ url: string } | { cifra: CifraParaPdf } | { soTitulo: true }) & { dados: Dados };
 
 const MAX_CHORDPRO = 50_000;
 const TOM = /^[A-G][#b]?m?$/;
@@ -13,19 +31,68 @@ const TOM = /^[A-G][#b]?m?$/;
 // Valida a cifra digitada que veio do navegador (só texto: não há download).
 function lerCifra(valor: unknown): CifraParaPdf | null {
   if (!valor || typeof valor !== "object") return null;
-  const { titulo, autores, chordpro, tomOriginal, tom } = valor as Record<string, unknown>;
+  const { titulo, autores, chordpro, tomOriginal, tom, modo } = valor as Record<string, unknown>;
   const textoOpcional = (v: unknown, max: number) =>
     v == null || (typeof v === "string" && v.length <= max);
   const tomOpcional = (v: unknown) => v == null || v === "" || (typeof v === "string" && TOM.test(v));
   if (typeof titulo !== "string" || !titulo.trim() || titulo.length > 300) return null;
   if (typeof chordpro !== "string" || !chordpro.trim() || chordpro.length > MAX_CHORDPRO) return null;
   if (!textoOpcional(autores, 500) || !tomOpcional(tomOriginal) || !tomOpcional(tom)) return null;
+  if (modo != null && modo !== "cifra" && modo !== "letra") return null;
   return {
+    modo: modo === "letra" ? "letra" : "cifra",
     titulo,
     autores: (autores as string | null | undefined) ?? null,
     chordpro,
     tomOriginal: (tomOriginal as string | null | undefined) || null,
     tom: (tom as string | null | undefined) || null,
+  };
+}
+
+const texto = (v: unknown, max: number): string | null =>
+  typeof v === "string" && v.trim() && v.length <= max ? v : null;
+
+/** Só links do YouTube (o PDF não abre outros: o "Ouvir" é para o vídeo da música). */
+function youtube(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > 300) return null;
+  try {
+    const u = new URL(v);
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    return u.protocol === "https:" && (host === "youtube.com" || host === "youtu.be") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function lerDados(item: Record<string, unknown>, titulo: string | null, autores: string | null): Dados {
+  return {
+    momento: texto(item.momento, 120) ?? "",
+    titulo: titulo ?? texto(item.titulo, 300) ?? "",
+    autores: autores ?? texto(item.autores, 500),
+    youtube: youtube(item.youtube),
+    formato: item.formato === "cifra" ? "cifra" : "partitura",
+  };
+}
+
+/** As opções da folha "Gerar PDF"; sem elas, o PDF de antes (A4, uma por folha, sem rodapé). */
+function lerOpcoes(v: unknown): OpcoesDoPdf | null | "invalidas" {
+  if (v == null) return null;
+  if (typeof v !== "object") return "invalidas";
+  const o = v as Record<string, unknown>;
+  if (o.papel !== "a4" && o.papel !== "celular") return "invalidas";
+  if (o.jeito !== "folheto" && o.jeito !== "uma") return "invalidas";
+  if (typeof o.cor !== "string" || !(o.cor in CORES_DO_PDF)) return "invalidas";
+  const curto = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : "");
+  return {
+    papel: o.papel,
+    jeito: o.jeito,
+    numerar: o.numerar === true,
+    ouvir: o.ouvir === true,
+    tamanhoLetra: tamanhoDaLetraValido(o.tamanhoLetra) ?? TAMANHO_DA_LETRA.padrao,
+    titulo: curto(o.titulo, 120),
+    subtitulo: curto(o.subtitulo, 160),
+    chamada: curto(o.chamada, 60),
+    cor: o.cor as CorDoPdf,
   };
 }
 
@@ -43,70 +110,6 @@ const SUPABASE_HOST = (() => {
 // segurar todos os arquivos na memória ao mesmo tempo — importante com o
 // limite de 50 PDFs e/ou arquivos grandes (escaneados).
 const DOWNLOAD_CONCURRENCY = 6;
-
-const [A4_WIDTH, A4_HEIGHT] = PageSizes.A4;
-
-// Desenha uma página já embutida, escalada e centralizada para caber em A4.
-function desenharA4(mergedPdf: PDFDocument, embeddedPage: PDFEmbeddedPage) {
-  const { width: srcW, height: srcH } = embeddedPage.size();
-  const newPage = mergedPdf.addPage([A4_WIDTH, A4_HEIGHT]);
-
-  const scale = Math.min(A4_WIDTH / srcW, A4_HEIGHT / srcH);
-  const scaledW = srcW * scale;
-  const scaledH = srcH * scale;
-
-  newPage.drawPage(embeddedPage, {
-    x: (A4_WIDTH - scaledW) / 2,
-    y: (A4_HEIGHT - scaledH) / 2,
-    width: scaledW,
-    height: scaledH,
-  });
-}
-
-// Acrescenta todas as páginas de um PDF de origem ao merged, normalizadas A4.
-// Tenta embutir o documento inteiro de uma só vez (mais rápido); se isso
-// falhar (ex.: página problemática), cai no caminho página-a-página com o
-// mesmo fallback de copyPages de antes — preservando a resiliência original.
-async function anexarComoA4(mergedPdf: PDFDocument, sourcePdf: PDFDocument) {
-  const sourcePages = sourcePdf.getPages();
-
-  let embeddedPages: PDFEmbeddedPage[] | null = null;
-  try {
-    embeddedPages = await mergedPdf.embedPages(sourcePages);
-  } catch {
-    embeddedPages = null;
-  }
-
-  if (embeddedPages) {
-    for (const embeddedPage of embeddedPages) {
-      desenharA4(mergedPdf, embeddedPage);
-    }
-    return;
-  }
-
-  // Fallback página a página (comportamento original).
-  for (const idx of sourcePdf.getPageIndices()) {
-    try {
-      const [embeddedPage] = await mergedPdf.embedPages([sourcePages[idx]]);
-      desenharA4(mergedPdf, embeddedPage);
-    } catch {
-      const [copiedPage] = await mergedPdf.copyPages(sourcePdf, [idx]);
-      const { width: srcW, height: srcH } = copiedPage.getSize();
-
-      if (Math.abs(srcW - A4_WIDTH) > 1 || Math.abs(srcH - A4_HEIGHT) > 1) {
-        const scale = Math.min(A4_WIDTH / srcW, A4_HEIGHT / srcH);
-        copiedPage.setSize(A4_WIDTH, A4_HEIGHT);
-        copiedPage.scaleContent(scale, scale);
-        copiedPage.translateContent(
-          (A4_WIDTH - srcW * scale) / 2,
-          (A4_HEIGHT - srcH * scale) / 2
-        );
-      }
-
-      mergedPdf.addPage(copiedPage);
-    }
-  }
-}
 
 export async function POST(request: NextRequest) {
   // 1. Exige sessão autenticada — a rota fica fora do middleware (matcher
@@ -132,7 +135,15 @@ export async function POST(request: NextRequest) {
 
   // `itens`: [{ url } | { cifra }] na ordem do repertório. `urls` (só PDFs)
   // continua aceito, para versões antigas do app ainda abertas no navegador.
-  const { itens: itensBrutos, urls } = body as { itens?: unknown; urls?: unknown };
+  const { itens: itensBrutos, urls, opcoes: opcoesBrutas } = body as {
+    itens?: unknown;
+    urls?: unknown;
+    opcoes?: unknown;
+  };
+  const opcoes = lerOpcoes(opcoesBrutas);
+  if (opcoes === "invalidas") {
+    return NextResponse.json({ error: "Opções do PDF inválidas." }, { status: 400 });
+  }
   const brutos: unknown[] | null = Array.isArray(itensBrutos)
     ? itensBrutos
     : Array.isArray(urls)
@@ -146,11 +157,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Limite máximo de itens por requisição
-  const MAX_PDFS = 50;
-  if (brutos.length > MAX_PDFS) {
+  // Limite máximo de itens por requisição (o repertório de um tempo inteiro tem mais cantos que o de uma missa).
+  const MAX_ITENS = 100;
+  if (brutos.length > MAX_ITENS) {
     return NextResponse.json(
-      { error: `Máximo de ${MAX_PDFS} PDFs por requisição.` },
+      { error: `Máximo de ${MAX_ITENS} cantos por PDF.` },
       { status: 400 }
     );
   }
@@ -159,13 +170,22 @@ export async function POST(request: NextRequest) {
   // Supabase deste projeto (allowlist anti-SSRF). Cifras: só texto, com limites.
   const validos: Item[] = [];
   for (const bruto of brutos) {
-    const item = (bruto ?? {}) as { url?: unknown; cifra?: unknown };
+    const item = (bruto ?? {}) as Record<string, unknown>;
     if ("cifra" in item) {
       const cifra = lerCifra(item.cifra);
       if (!cifra) {
         return NextResponse.json({ error: "Cifra inválida no repertório." }, { status: 400 });
       }
-      validos.push({ cifra });
+      validos.push({ cifra, dados: lerDados(item, cifra.titulo, cifra.autores ?? null) });
+      continue;
+    }
+    // Só o título: a música sem nada no formato pedido (só no PDF com as opções da folha).
+    if (!("url" in item)) {
+      const titulo = texto(item.titulo, 300);
+      if (!titulo) {
+        return NextResponse.json({ error: "Canto sem título no repertório." }, { status: 400 });
+      }
+      validos.push({ soTitulo: true, dados: lerDados(item, titulo, null) });
       continue;
     }
 
@@ -192,7 +212,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    validos.push({ url });
+    validos.push({ url, dados: lerDados(item, null, null) });
   }
 
   const total = validos.length;
@@ -252,8 +272,48 @@ export async function POST(request: NextRequest) {
         // Mescla na ordem original dos índices.
         send({ type: "progress", fase: "merge", baixados: total, total });
         const mergedPdf = await PDFDocument.create();
+        // O título (o da missa ou do tempo) no lugar do endereço: a aba do "Abrir o PDF" e os leitores o mostram.
+        if (opcoes) mergedPdf.setTitle(opcoes.titulo.trim() || "Repertório", { showInWindowTitleBar: true });
 
-        for (let i = 0; i < total; i++) {
+        // Com as opções da folha: o repertório inteiro desenhado de uma vez (folheto, celular...).
+        if (opcoes) {
+          const cantos: CantoDoPdf[] = [];
+          for (let i = 0; i < total; i++) {
+            const item = validos[i];
+            const { momento, titulo, autores, youtube: video, formato } = item.dados;
+            const base = { momento, titulo, autores, youtube: video };
+            if ("cifra" in item) {
+              const c = item.cifra;
+              cantos.push({
+                ...base,
+                conteudo: {
+                  tipo: "texto",
+                  modo: c.modo ?? "cifra",
+                  chordpro: c.chordpro,
+                  tomOriginal: c.tomOriginal ?? null,
+                  tom: c.tom ?? null,
+                },
+              });
+            } else if ("url" in item) {
+              let fonte: PDFDocument | null = null;
+              const bytes = buffers[i];
+              if (bytes) {
+                try {
+                  fonte = await PDFDocument.load(bytes, { ignoreEncryption: true });
+                } catch (err) {
+                  const message = err instanceof Error ? err.message : String(err);
+                  erros.push(`Erro ao processar ${item.url}: ${message}`);
+                }
+              }
+              cantos.push({ ...base, conteudo: { tipo: "pdf", formato, fonte } });
+            } else {
+              cantos.push({ ...base, conteudo: { tipo: "nada" } });
+            }
+          }
+          await desenharRepertorio(mergedPdf, cantos, opcoes);
+        }
+
+        for (let i = 0; i < (opcoes ? 0 : total); i++) {
           const item = validos[i];
           if ("cifra" in item) {
             try {
@@ -264,6 +324,7 @@ export async function POST(request: NextRequest) {
             }
             continue;
           }
+          if (!("url" in item)) continue; // só o título: o PDF de antes não o mostra
           const bytes = buffers[i];
           if (!bytes) continue; // download falhou — já registrado em `erros`
           try {

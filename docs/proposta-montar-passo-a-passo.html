@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Montar o repertório passo a passo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600;700&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --ambar: light-dark(#92400E, #FCD34D);
+  --ambar-suave: light-dark(#FEF3C7, #3A2A0A);
+  --erro: light-dark(#B42318, #F08A7E);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  --roxo: light-dark(#6E3FA3, #A983DD);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1240px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.seg-doc { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+.seg-doc .rot { padding: 7px 10px; font: 600 12px var(--sans); color: var(--tinta-2); background: var(--superficie-2); border-right: 1px solid var(--linha); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 820px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 18px/1.3 var(--serif); margin: 28px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 820px; }
+.secao li { margin-bottom: 6px; }
+
+.controle-fixo { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px 0; margin-top: 24px; background: color-mix(in srgb, var(--papel) 88%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-bottom: 1px solid var(--linha); }
+.chave { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--linha); background: var(--superficie); border-radius: 10px; padding: 6px 12px; font: 500 13px var(--sans); color: var(--tinta); cursor: pointer; }
+.chave .bolinha { width: 30px; height: 18px; border-radius: 9px; background: var(--linha); position: relative; transition: background .15s; }
+.chave .bolinha::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+.chave[aria-pressed="true"] .bolinha { background: var(--primaria); }
+.chave[aria-pressed="true"] .bolinha::after { left: 14px; background: var(--primaria-texto); }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc > b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc > p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 860px; }
+.nota b { color: var(--dourado-texto); }
+
+table.comp { border-collapse: collapse; width: 100%; margin-top: 18px; font-size: 14px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.comp th, .comp td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+.comp thead th { background: var(--superficie-2); font: 600 13px var(--sans); }
+.comp tbody th { font-weight: 600; color: var(--tinta-2); width: 190px; }
+.comp .bom { color: var(--ok); font-weight: 600; }
+.comp .ruim { color: var(--erro); font-weight: 600; }
+.tabela-rola { overflow-x: auto; }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 408px; max-width: 100%; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rotulo.cinza { color: var(--tinta-2); }
+.rotulo .recomendada { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--ok-suave); color: var(--ok); font-size: 10.5px; letter-spacing: .04em; }
+figcaption { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+figcaption b { color: var(--tinta); }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+
+/* ───────────── O celular, no tamanho real (390 px de tela) ───────────── */
+.fone {
+  width: 408px; max-width: 100%; height: 820px;
+  border: 9px solid var(--bezel); border-radius: 50px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 14px/1.45 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 14px 36px -12px rgb(0 0 0 / .28);
+}
+.fone button { font: inherit; color: inherit; cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 34px; padding: 0 28px; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 6px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo h4 { flex: 1; font: 600 18px/1.2 var(--serif); margin: 0; }
+.f-voltar { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px; border: 0; background: none; border-radius: 10px; }
+.f-voltar .i { width: 22px; height: 22px; }
+.f-tela { flex: 1; overflow-y: auto; padding: 14px 16px 16px; scrollbar-width: thin; }
+.f-barra { padding: 10px 16px 22px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; font: 600 14px var(--sans) !important; border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta) !important; }
+.btn.largo { width: 100%; height: 44px; }
+
+/* as abas e a barra da montagem */
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--linha); padding: 2px 0 18px; flex-shrink: 0; }
+.abas span { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 6px; font-size: 11px; color: var(--tinta-2); }
+.abas span .i { width: 20px; height: 20px; }
+.abas span.on { color: var(--primaria); font-weight: 600; }
+.barra-m { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.barra-m b { display: block; font-size: 14px; }
+.barra-m small { display: block; font-size: 12px; color: var(--tinta-2); }
+.barra-m .btn { height: 44px; }
+
+/* o cartão da celebração */
+.cartao-missa { position: relative; overflow: hidden; border: 1px solid var(--linha); background: var(--superficie); border-radius: 12px; padding: 12px 16px 12px 22px; }
+.cartao-missa::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--roxo); }
+.cartao-missa .sobre { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.cartao-missa .sobre::before { content: "● "; color: var(--roxo); }
+.cartao-missa b { display: block; font: 600 17px/1.3 var(--serif); }
+.cartao-missa small { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--tinta-2); border: 1px solid var(--linha); border-radius: 8px; padding: 3px 8px; }
+
+/* os momentos (o acordeão de hoje e a lista da C) */
+.moms { list-style: none; margin: 12px 0 0; padding: 0; }
+.mom { border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; }
+.mom + .mom { margin-top: 8px; }
+.mom.aberto { box-shadow: 0 0 0 1px color-mix(in srgb, var(--primaria) 18%, transparent), 0 2px 6px rgb(0 0 0 / .06); }
+.mom-cab { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 0; background: none; text-align: left; }
+.mom-cab .txt { flex: 1; min-width: 0; }
+.mom-cab b { display: block; font-size: 14px; font-weight: 600; }
+.mom-cab small { display: block; font-size: 12px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mom-cab > .i { color: var(--tinta-2); }
+.mom-corpo { padding: 0 12px 4px; }
+.indice { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; }
+.indice li + li { border-top: 1px solid var(--linha); }
+.indice .atual { background: var(--primaria-suave); }
+.marca { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--linha); display: grid; place-items: center; flex-shrink: 0; }
+.marca.feito { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+.marca .i { width: 14px; height: 14px; stroke-width: 3; }
+
+/* o canto (como o LinhaDoCanto) */
+.canto-c { border: 1px solid var(--linha); border-radius: 12px; background: var(--papel); }
+.canto-c + .canto-c { margin-top: 8px; }
+.canto-c.on { border-color: color-mix(in srgb, var(--roxo) 70%, transparent); background: color-mix(in srgb, var(--roxo) 7%, var(--papel)); }
+.canto-b { width: 100%; min-height: 44px; display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 8px; border: 0; background: none; text-align: left; }
+.canto-b.so { padding-bottom: 12px; }
+.caixa { width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--tinta-2) 55%, transparent); display: grid; place-items: center; flex-shrink: 0; }
+.canto-c.on .caixa { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+.caixa .i { width: 13px; height: 13px; stroke-width: 3; }
+.canto-b .txt { min-width: 0; }
+.canto-b .txt b { display: block; font-weight: 500; line-height: 1.35; }
+.canto-b .txt small { display: block; font-size: 12px; color: var(--tinta-2); }
+.etq-m { display: inline-block; margin-top: 4px; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; background: var(--dourado-suave); color: var(--dourado-texto); }
+.etq-m.cinza { border: 1px solid var(--linha); background: var(--superficie-2); color: var(--tinta-2); }
+.links { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px 44px; }
+.mini { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 8px; background: var(--superficie); font-size: 12px; font-weight: 600; color: var(--tinta-2); }
+.link-mover { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px; border: 0; background: none; font-size: 12px !important; font-weight: 500; color: var(--tinta-2) !important; }
+.link-mover .i { width: 14px; height: 14px; }
+.prox { margin-top: 10px; }
+.prox b { font-weight: 700; }
+.grupo-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin: 4px 0 8px 4px; }
+.grupo-cab h6 { margin: 0; font: 600 11.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+.grupo-cab .btn { height: 44px; }
+.grupo + .grupo { margin-top: 10px; }
+
+/* o passo: um momento por tela */
+.passo-topo { border-bottom: 0; padding-left: 12px; }
+.passo-topo .pt { flex: 1; min-width: 0; }
+.passo-topo small { display: block; font-size: 12px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.passo-topo h4 { font: 600 21px/1.2 var(--serif); margin: 0; }
+.passo-topo .btn { height: 44px; padding: 0 12px; }
+.progresso { display: flex; gap: 3px; padding: 4px 16px 12px; background: var(--superficie); border-bottom: 1px solid var(--linha); flex-shrink: 0; }
+.progresso span { flex: 1; height: 5px; border-radius: 3px; background: var(--linha); }
+.progresso span.feito { background: var(--roxo); }
+.progresso span.atual { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 3.5px var(--primaria); }
+.resumo-passo { margin: 0 0 10px 2px; font-size: 12.5px; color: var(--tinta-2); }
+.passo-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.passo-nav.um { grid-template-columns: 1fr; }
+.nav { height: 52px !important; padding: 0 12px !important; justify-content: space-between !important; min-width: 0; }
+.nav > span { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+.nav.dir > span { text-align: right; }
+.passo-nav.um .nav > span { text-align: center; padding-left: 16px; }
+.nav small { font-size: 11px; font-weight: 500; opacity: .75; }
+.nav b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* a folha de baixo (os momentos, na B) e o aviso */
+.fundo { position: absolute; inset: 0; background: rgb(0 0 0 / .42); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+.folha { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--superficie); border-radius: 22px 22px 0 0; padding: 8px 16px 22px; transform: translateY(105%); transition: transform .25s ease; max-height: 88%; overflow-y: auto; box-shadow: 0 -10px 30px rgb(0 0 0 / .2); }
+.fone.com-folha .fundo { opacity: 1; pointer-events: auto; }
+.fone.com-folha .folha { transform: none; }
+.alca { width: 40px; height: 4px; border-radius: 2px; background: var(--linha); margin: 0 auto 12px; }
+.folha h5 { margin: 0 0 4px; font: 600 18px var(--serif); }
+.folha .indice { margin-top: 8px; }
+.folha .btn.largo { margin-top: 10px; }
+.aviso-f { position: absolute; left: 16px; right: 16px; bottom: 104px; z-index: 20; background: var(--tinta); color: var(--papel); border-radius: 10px; padding: 10px 14px; font-size: 13px; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.aviso-f.ver { opacity: 1; transform: none; }
+
+/* "Mostrar a área de toque": cada alvo com a medida (verde a partir de 44 px; vermelho abaixo) */
+body.toque .alvo { position: relative; outline: 2px dashed var(--ok); outline-offset: -2px; }
+body.toque .alvo[data-ok="0"] { outline-color: var(--erro); }
+body.toque .alvo::after { content: attr(data-tam); position: absolute; top: 1px; right: 1px; z-index: 3; font: 700 9.5px/1 var(--mono); padding: 2px 3px; border-radius: 3px; background: var(--ok); color: #fff; pointer-events: none; letter-spacing: 0; text-transform: none; }
+body.toque .alvo[data-ok="0"]::after { background: var(--erro); }
+
+@media (max-width: 460px) {
+  .fone { border-width: 6px; border-radius: 40px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chev-esq" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-cima" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></symbol>
+  <symbol id="i-setas" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-pasta" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-montar" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+  <symbol id="i-conta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></symbol>
+</svg>
+
+<div class="pagina">
+  <div class="doc-topo">
+    <div><small>Repertório para Missa · proposta · 04/12/2026</small><b>Montar o repertório passo a passo</b></div>
+    <div class="seg-doc" role="group" aria-label="Tema">
+      <span class="rot">Tema</span>
+      <button type="button" data-tema="light">Claro</button>
+      <button type="button" data-tema="dark">Escuro</button>
+      <button type="button" data-tema="" aria-pressed="true">Do aparelho</button>
+    </div>
+  </div>
+
+  <div class="nota" style="background:var(--ok-suave)"><b style="color:var(--ok)">Decidido em 04/12/2026: a C, feita na mesma hora.</b> Com a montagem vazia, abre a lista, com "Começar: Entrada" em destaque, e não a Entrada direto: é na lista que ficam o tipo de missa e a faixa "Começar por ele" do salvo. No último momento, o botão da direita vira "Revisar e gerar". O computador continua com as duas colunas e o "Próximo" depois dos cantos.</div>
+
+  <h1>Escolher os cantos um momento por vez</h1>
+  <p class="lede">A sua ideia: montar o repertório como num assistente, com "Anterior" e "Próximo". Abaixo estão três jeitos para tocar e comparar: o de hoje (A), o assistente puro (B) e um meio-termo (C). No fim, a minha opinião e o que falta decidir.</p>
+
+  <div class="controle-fixo">
+    <button type="button" class="chave" id="chave-toque" aria-pressed="false"><span class="bolinha"></span>Mostrar a área de toque (medida em px)</button>
+  </div>
+
+  <!-- ───────────── Os três jeitos ───────────── -->
+  <section class="secao" id="jeitos">
+    <p class="sobretitulo">Os três jeitos</p>
+    <h2>A lista, o assistente e os dois juntos</h2>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">A · HOJE, NA BRANCH</span><b>O acordeão com o "Próximo"</b><p>Todos os momentos numa coluna; um aberto por vez. Escolher não muda de momento. O "Próximo" fica no fim dos cantos do momento aberto.</p></div>
+      <div class="cartao-doc"><span class="num">B · O ASSISTENTE PURO</span><b>Um momento por tela, sempre</b><p>Escolhida a missa, abre a Entrada. "Anterior" e "Próximo" ficam fixos embaixo. Para ver todos os momentos ou pular para um, o botão "Momentos" abre a lista numa folha.</p></div>
+      <div class="cartao-doc"><span class="num">C · A LISTA E O PASSO</span><b>A lista é a primeira tela; cada momento abre em tela cheia</b><p>A lista mostra o repertório inteiro, com o que já foi escolhido. Tocar num momento (ou em "Continuar") abre o passo, com "Anterior" e "Próximo" embaixo. O "voltar" volta à lista. É o que o computador já faz, com as duas colunas.</p></div>
+    </div>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo cinza">A · Hoje</div>
+        <div class="fone" data-fone="A"></div>
+        <figcaption>Toque nos cantos e no <b>"Próximo"</b>. Num momento com muitos cantos, como a Comunhão, o "Próximo" fica longe: é preciso rolar até o fim para chegar a ele.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">B · O assistente puro</div>
+        <div class="fone" data-fone="B"></div>
+        <figcaption>O "Próximo" fica sempre no polegar. O repertório inteiro só aparece no botão <b>"Momentos"</b>, no alto. O cartão da celebração, o tipo de missa e o "Incluir momento" também teriam de ir para algum lugar dentro dessa folha.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">C · A lista e o passo <span class="recomendada">recomendada</span></div>
+        <div class="fone" data-fone="C"></div>
+        <figcaption>Comece por <b>"Continuar: Ato Penitencial"</b> ou toque num momento. No passo, a seta <b>‹</b> do alto (ou o "voltar" do celular) volta à lista, de qualquer momento.</figcaption>
+      </figure>
+      <figure class="figura">
+        <div class="rotulo">C · No repertório do tempo</div>
+        <div class="fone" data-fone="T"></div>
+        <figcaption>O mesmo passo no "Tempo do Advento", com os dois grupos e o <b>"Marcar as 3"</b>, como já está na branch. Os momentos de muitos cantos são o caso em que o passo mais ajuda.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── Comparação ───────────── -->
+  <section class="secao" id="comparacao">
+    <p class="sobretitulo">Lado a lado</p>
+    <h2>O que cada um faz bem e mal</h2>
+    <div class="tabela-rola">
+      <table class="comp">
+        <thead><tr><th></th><th>A · Hoje</th><th>B · Assistente puro</th><th>C · Lista e passo</th></tr></thead>
+        <tbody>
+          <tr><th>Ver o repertório inteiro</th><td class="bom">Sim: os cabeçalhos dizem o que foi escolhido</td><td class="ruim">Só abrindo a folha "Momentos"</td><td class="bom">Sim: a lista é a primeira tela</td></tr>
+          <tr><th>Foco num momento</th><td>Os outros momentos e o cartão ficam em volta</td><td class="bom">Uma tela por momento</td><td class="bom">Uma tela por momento</td></tr>
+          <tr><th>Onde fica o "Próximo"</th><td class="ruim">No fim dos cantos; num momento longo, é preciso rolar</td><td class="bom">Fixo embaixo, no polegar</td><td class="bom">Fixo embaixo, no polegar</td></tr>
+          <tr><th>Voltar ao momento anterior</th><td>Rolar para cima e tocar nele</td><td class="bom">"Anterior"</td><td class="bom">"Anterior"</td></tr>
+          <tr><th>Mudar um canto de um salvo</th><td class="bom">Abrir o momento e trocar</td><td class="ruim">Abrir "Momentos", achar o momento, trocar</td><td class="bom">Tocar no momento, trocar, voltar</td></tr>
+          <tr><th>O "voltar" do celular</th><td>Sai do Montar</td><td>Volta um momento por toque, ou sai de uma vez (a decidir)</td><td class="bom">Volta à lista, de qualquer momento</td></tr>
+          <tr><th>Igual ao computador</th><td class="ruim">Não: acordeão no celular, duas colunas no computador</td><td class="ruim">Não</td><td class="bom">Sim: a lista e o momento, como as duas colunas</td></tr>
+          <tr><th>Cartão, tipo de missa, incluir e mover momento</th><td class="bom">Como hoje</td><td class="ruim">Precisam de outro lugar</td><td class="bom">Como hoje, na lista</td></tr>
+          <tr><th>Trabalho</th><td class="bom">Pronto, na branch</td><td class="ruim">Grande: a tela inteira muda</td><td>Médio: o passo e a lista já existem no computador</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ───────────── Opinião ───────────── -->
+  <section class="secao" id="opiniao">
+    <p class="sobretitulo">Vale a pena?</p>
+    <h2>Sim, no celular, como a C</h2>
+    <p>O que motivou a mudança já está resolvido no A: o avanço automático levava embora depois do primeiro canto. Mesmo assim, o assistente traz quatro ganhos que o A não tem:</p>
+    <ul>
+      <li><b>O "Próximo" sempre à mão.</b> No A, ele fica depois do último canto. Num momento com seis cantos é preciso rolar a tela inteira para chegar a ele. No repertório do tempo, em que cada momento tem de quatro a oito cantos, isso é o normal.</li>
+      <li><b>Um momento por tela.</b> O cartão da celebração e os outros momentos saem da frente. A tela fica do tamanho da tarefa.</li>
+      <li><b>O "voltar" do celular faz sentido.</b> Hoje ele sai do Montar. No passo, ele volta à lista.</li>
+      <li><b>O mesmo jeito do computador.</b> Lá já são a lista dos momentos e o momento escolhido, com o "Próximo". O celular deixa de ter outra lógica, o acordeão.</li>
+    </ul>
+    <p>O que o assistente puro (B) piora é a <b>visão do repertório inteiro</b>. É ela que se usa para editar um salvo, que costuma mudar um ou dois cantos, e para conferir o que falta antes de gerar o PDF. Por isso recomendo a C: a lista continua sendo a primeira tela, e o passo é o jeito de percorrer os momentos.</p>
+    <p><b>Quando fazer:</b> depois da 0.6.0. A C não mexe no banco e pode entrar a qualquer hora. O A já tira o incômodo de agora, e o uso do repertório do tempo pela equipe vai mostrar se a lista longa incomoda de verdade.</p>
+  </section>
+
+  <!-- ───────────── A C em detalhe ───────────── -->
+  <section class="secao" id="detalhes">
+    <p class="sobretitulo">A C em detalhe</p>
+    <h2>Como a lista e o passo funcionam</h2>
+    <h3>A lista (a primeira tela)</h3>
+    <ul>
+      <li>O cartão da celebração (com "Trocar", o tipo de missa e o ⋮), como hoje.</li>
+      <li><b>"Continuar: Ato Penitencial ›"</b>: o primeiro momento ainda sem canto. Na montagem vazia, "Começar pela Entrada". Com todos preenchidos, não aparece.</li>
+      <li>Os momentos, cada um numa linha de 56 px com a marca, o nome e o que foi escolhido ("3 escolhidos · Eis que de longe…"). É a mesma linha da coluna da esquerda do computador (<code>CabecalhoDoMomento</code> com <code>lista</code>).</li>
+      <li>"Incluir momento", a barra "Revisar e gerar" e as abas, como hoje.</li>
+    </ul>
+    <h3>O passo (um momento)</h3>
+    <ul>
+      <li>Uma tela de foco, sem as abas, como o "Revisar e gerar".</li>
+      <li>No alto ficam a seta <b>‹</b>, que volta à lista, a missa com "3 de 11" e o nome do momento em letra grande. Embaixo deles vem uma faixa de progresso com 11 partes: as dos momentos com canto ficam na cor litúrgica, e a do momento atual fica contornada. A faixa só informa e não se toca: cada parte teria 30 px de largura e 5 px de altura.</li>
+      <li>Os cantos são os de hoje. Também ficam no passo os avisos do Glória e do Aleluia, a observação antes de escolher, os grupos e o "Marcar as 3" no repertório do tempo, e "Mover ou remover o momento".</li>
+      <li>Embaixo, fixos, ficam <b>"Anterior"</b> e <b>"Próximo"</b>, com o nome do momento, em 52 px. No primeiro momento só há o "Próximo". No último, o botão da direita vira <b>"Revisar e gerar"</b>. Passar sem escolher deixa o momento vazio, e por isso não precisa de um "Pular".</li>
+      <li>O <b>"voltar" do celular</b> fecha o passo e volta à lista, de qualquer momento. "Anterior" e "Próximo" trocam o momento sem empilhar o histórico. Se empilhassem, seriam 11 toques no "voltar" para sair.</li>
+      <li>Cada momento começa no alto da tela. A lista volta onde estava.</li>
+      <li>A montagem guardada na sessão passa a lembrar se estava no passo e em qual momento. Abrir a cifra e voltar, ou recarregar a página, volta ao mesmo lugar.</li>
+    </ul>
+    <h3>O que não muda</h3>
+    <ul>
+      <li><b>O computador.</b> Ele já tem a lista e o momento, e desde hoje tem o "Próximo".</li>
+      <li>O banco, o Revisar, os salvos e o PDF.</li>
+    </ul>
+    <h3>No código</h3>
+    <ul>
+      <li>O passo usa o <code>CantosDoMomento</code> e o <code>AvisosDoMomento</code> de hoje. A lista usa o <code>CabecalhoDoMomento</code> do computador.</li>
+      <li>O <code>page.tsx</code> ganha uma etapa "momento", como a "revisar", com o histórico do celular. O acordeão (<code>Momento</code>) sai.</li>
+      <li>Não precisa de migração.</li>
+    </ul>
+  </section>
+
+  <!-- ───────────── Para decidir ───────────── -->
+  <section class="secao" id="decidir">
+    <p class="sobretitulo">Para decidir</p>
+    <h2>O que falta você dizer</h2>
+    <ol>
+      <li><b>Qual dos três?</b> Seguir com a C, preferir o assistente puro (B) ou ficar com o A.</li>
+      <li><b>Ao escolher a missa com a montagem vazia</b>: abrir direto a Entrada, com o assistente começando sozinho, ou a lista com "Começar pela Entrada"?</li>
+      <li><b>No último momento</b>: o botão da direita vira "Revisar e gerar"?</li>
+      <li><b>Quando</b>: depois da 0.6.0, como recomendo, ou antes?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+/* ───────────── Os cantos de exemplo (um domingo do Advento: sem Glória) ───────────── */
+const MOMENTOS = [
+  { r: "Entrada", c: [
+    { t: "Eis que de longe vem o Senhor", a: "L: Reginaldo Veloso · M: Pe. Silvio Milanez", e: "Indicada nesta semana", l: ["Ouvir", "Cifra · Em", "Partitura"] },
+    { t: "Ó vem, ó vem, Emanuel", a: "Tradicional (séc. XII)", l: ["Partitura"] },
+    { t: "Preparai os caminhos", l: ["Ouvir", "Cifra · D"] },
+  ] },
+  { r: "Ato Penitencial", c: [
+    { t: "Senhor, tende piedade (Advento)", a: "M: Pe. Tiago Rocha", l: ["Cifra · Dm"] },
+    { t: "Confesso a Deus", a: "M: Comunidade São José", l: ["Cifra"] },
+  ] },
+  { r: "Kyrie", c: [{ t: "Kyrie eleison (Missa de Angelis)", a: "Gregoriano", l: ["Partitura"] }] },
+  { r: "Salmo", c: [{ t: "Salmo 79 — Iluminai a vossa face", l: ["Partitura"] }] },
+  { r: "Aclamação", c: [{ t: "Aleluia — Mostrai-nos, Senhor", l: ["Cifra", "Partitura"] }] },
+  { r: "Ofertório", c: [
+    { t: "Bendito seja Deus", l: ["Cifra"] },
+    { t: "As mesmas mãos", l: ["Ouvir", "Cifra · C"] },
+  ] },
+  { r: "Santo", c: [{ t: "Santo (Missa do Advento)", l: ["Cifra · G", "Partitura"] }] },
+  { r: "Cordeiro", c: [{ t: "Cordeiro de Deus", l: ["Cifra", "Partitura"] }] },
+  { r: "Comunhão", c: [
+    { t: "Vem, Senhor Jesus", e: "Indicada nesta semana", l: ["Ouvir", "Cifra · A"] },
+    { t: "O Senhor virá", l: ["Partitura"] },
+    { t: "Maranathá, vem, Senhor", l: ["Cifra"] },
+    { t: "Eu vim para que todos tenham vida", l: ["Ouvir", "Cifra · E"] },
+    { t: "Prova de amor maior não há", l: ["Ouvir", "Cifra"] },
+    { t: "Pão da vida", l: ["Cifra · G"] },
+  ] },
+  { r: "Pós-comunhão", c: [{ t: "Magnificat", l: ["Partitura"] }] },
+  { r: "Final", c: [
+    { t: "Maranathá, vem, Senhor", l: ["Cifra"] },
+    { t: "Preparai os caminhos", l: ["Ouvir", "Cifra · D"] },
+  ] },
+];
+/* no repertório do tempo: os do tempo (com as semanas) e os de todas as missas */
+const MOMENTOS_DO_TEMPO = MOMENTOS.map((m, k) => ({
+  r: m.r,
+  c: k === 0
+    ? [
+        { t: "Eis que de longe vem o Senhor", a: "L: Reginaldo Veloso · M: Pe. Silvio Milanez", e: "Advento · semanas 1 e 2", g: "tempo", l: ["Ouvir", "Cifra · Em"] },
+        { t: "Ó vem, ó vem, Emanuel", a: "Tradicional (séc. XII)", e: "Advento", g: "tempo", l: ["Partitura"] },
+        { t: "Preparai os caminhos", e: "Advento · semanas 2 e 3", g: "tempo", l: ["Ouvir", "Cifra · D"] },
+        { t: "Bem-vindos à casa do Senhor", e: "Todas as missas", g: "todas", l: ["Cifra · C"] },
+      ]
+    : m.c.map((c, i) => ({ ...c, e: i === 0 ? "Advento" : "Todas as missas", g: i === 0 ? "tempo" : "todas" })),
+}));
+const N = MOMENTOS.length;
+const MISSA = "2º Domingo do Advento";
+
+const ic = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+const vazio = () => MOMENTOS.map(() => new Set());
+const estados = {
+  A: { aberto: 0, esc: vazio() },
+  B: { atual: 0, esc: vazio(), folha: false },
+  C: { modo: "lista", atual: 0, esc: vazio() },
+  T: { atual: 0, esc: vazio() },
+};
+estados.A.esc[0].add(0);
+estados.B.esc[0].add(0);
+estados.C.esc[0].add(0);
+const dados = (id) => (id === "T" ? MOMENTOS_DO_TEMPO : MOMENTOS);
+
+/* ───────────── Pedaços comuns ───────────── */
+const status = `<div class="f-status"><span>9:41</span><i></i></div>`;
+const abas = `<div class="abas"><span class="on">${ic("i-montar")}Montar</span><span>${ic("i-pasta")}Salvos</span><span>${ic("i-musica")}Músicas</span><span>${ic("i-conta")}Conta</span></div>`;
+const cartao = (tempo) => `<div class="cartao-missa"><span class="sobre">${tempo ? "Repertório do tempo" : "Advento"}</span><b>${tempo ? "Tempo do Advento" : MISSA}</b>${tempo ? "" : "<small>Domingo, solenidade ou festa</small>"}</div>`;
+function resumo(st, m, ms) {
+  const esc = [...st.esc[m]].map((i) => ms[m].c[i].t);
+  if (esc.length === 0) return `${ms[m].c.length} ${ms[m].c.length === 1 ? "canto" : "cantos"}`;
+  return (esc.length > 1 ? `${esc.length} escolhidos · ` : "") + esc.join(", ");
+}
+function barraM(st) {
+  const total = st.esc.reduce((s, x) => s + x.size, 0);
+  const feitos = st.esc.filter((x) => x.size).length;
+  return `<div class="barra-m"><span><b>${total === 0 ? "Nenhum canto ainda" : `${total} ${total === 1 ? "canto" : "cantos"}`}</b><small>${feitos} de ${N} momentos</small></span><button type="button" class="btn btn-pri alvo" data-acao="revisar">Revisar e gerar${ic("i-chev")}</button></div>`;
+}
+function canto(st, m, i, c) {
+  const on = st.esc[m].has(i);
+  return `<div class="canto-c${on ? " on" : ""}"><button type="button" class="canto-b alvo" data-acao="marcar" data-m="${m}" data-i="${i}" aria-pressed="${on}"><span class="caixa">${on ? ic("i-check") : ""}</span><span class="txt"><b>${c.t}</b>${c.a ? `<small>${c.a}</small>` : ""}${c.e ? `<span class="etq-m${c.g === "todas" ? " cinza" : ""}">${c.e}</span>` : ""}</span></button><div class="links">${c.l.map((x) => `<span class="mini">${x}</span>`).join("")}</div></div>`;
+}
+function cantos(st, m, ms, tempo) {
+  const lista = ms[m].c;
+  if (!tempo) return lista.map((c, i) => canto(st, m, i, c)).join("");
+  // no repertório do tempo: os dois grupos, e "Marcar as N" nos do tempo
+  const grupo = (g, titulo, botao) => {
+    const idx = lista.map((c, i) => (c.g === g ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) return "";
+    const todas = idx.every((i) => st.esc[m].has(i));
+    const b = botao && idx.length > 1
+      ? `<button type="button" class="btn btn-sec alvo" data-acao="grupo" data-m="${m}">${todas ? "" : ic("i-checks")}${todas ? "Desmarcar" : "Marcar"} as ${idx.length}</button>`
+      : "";
+    return `<div class="grupo"><div class="grupo-cab"><h6>${titulo} · ${idx.length}</h6>${b}</div>${idx.map((i) => canto(st, m, i, lista[i])).join("")}</div>`;
+  };
+  return grupo("tempo", "Do Advento", true) + grupo("todas", "De todas as missas", false);
+}
+const mover = `<button type="button" class="link-mover alvo" data-acao="aviso" data-texto="Mover ou remover: como hoje">${ic("i-setas")}Mover ou remover o momento</button>`;
+
+/* ───────────── A: o acordeão de hoje, com o "Próximo" no pé ───────────── */
+function telaA(st) {
+  const ms = MOMENTOS;
+  const itens = ms.map((x, m) => {
+    const aberto = st.aberto === m;
+    const corpo = aberto
+      ? `<div class="mom-corpo">${cantos(st, m, ms, false)}${m < N - 1 ? `<button type="button" class="btn btn-sec largo prox alvo" data-acao="proximo" data-m="${m}"><span>Próximo: <b>${ms[m + 1].r}</b></span>${ic("i-chev")}</button>` : ""}${mover}</div>`
+      : "";
+    return `<li class="mom${aberto ? " aberto" : ""}" data-mom="${m}"><button type="button" class="mom-cab alvo" data-acao="acordeao" data-m="${m}" aria-expanded="${aberto}"><span class="marca${st.esc[m].size ? " feito" : ""}">${st.esc[m].size ? ic("i-check") : ""}</span><span class="txt"><b>${x.r}</b><small>${resumo(st, m, ms)}</small></span>${ic(aberto ? "i-cima" : "i-baixo")}</button>${corpo}</li>`;
+  }).join("");
+  return `${status}<div class="f-topo"><h4>Montar repertório</h4></div><div class="f-tela">${cartao(false)}<ol class="moms">${itens}</ol></div>${barraM(st)}${abas}`;
+}
+
+/* ───────────── O passo (B, C e T) ───────────── */
+function passo(id, st) {
+  const ms = dados(id);
+  const m = st.atual;
+  const tempo = id === "T";
+  const progresso = ms.map((_, k) => `<span class="${st.esc[k].size ? "feito" : ""}${k === m ? " atual" : ""}"></span>`).join("");
+  const n = st.esc[m].size;
+  const topo = `<div class="f-topo passo-topo">${id === "B" ? "" : `<button type="button" class="f-voltar alvo" data-acao="lista" aria-label="Todos os momentos">${ic("i-voltar")}</button>`}<div class="pt"><small>${tempo ? "Tempo do Advento" : MISSA} · ${m + 1} de ${N}</small><h4>${ms[m].r}</h4></div>${id === "B" ? `<button type="button" class="btn btn-sec alvo" data-acao="menu">${ic("i-lista")}Momentos</button>` : ""}</div><div class="progresso" aria-hidden="true">${progresso}</div>`;
+  const corpo = `<div class="f-tela"><p class="resumo-passo">${n === 0 ? "Nenhum canto escolhido ainda" : `${n} ${n === 1 ? "escolhido" : "escolhidos"}`}</p>${cantos(st, m, ms, tempo)}${mover}</div>`;
+  const anterior = m > 0 ? `<button type="button" class="btn btn-sec nav alvo" data-acao="anterior">${ic("i-chev-esq")}<span><small>Anterior</small><b>${ms[m - 1].r}</b></span></button>` : "";
+  const proximo = m < N - 1
+    ? `<button type="button" class="btn btn-pri nav dir alvo" data-acao="proximo"><span><small>Próximo</small><b>${ms[m + 1].r}</b></span>${ic("i-chev")}</button>`
+    : `<button type="button" class="btn btn-pri nav dir alvo" data-acao="revisar"><span><small>Pronto</small><b>Revisar e gerar</b></span>${ic("i-chev")}</button>`;
+  const nav = `<div class="f-barra"><div class="passo-nav${anterior ? "" : " um"}">${anterior}${proximo}</div></div>`;
+  const folha = id === "B"
+    ? `<div class="fundo" data-acao="fechar"></div><div class="folha"><div class="alca"></div><h5>Momentos</h5><ul class="indice">${ms.map((x, k) => `<li class="${k === m ? "atual" : ""}"><button type="button" class="mom-cab alvo" data-acao="abrir" data-m="${k}"><span class="marca${st.esc[k].size ? " feito" : ""}">${st.esc[k].size ? ic("i-check") : ""}</span><span class="txt"><b>${x.r}</b><small>${resumo(st, k, ms)}</small></span>${ic("i-chev")}</button></li>`).join("")}</ul><button type="button" class="btn btn-sec largo alvo" data-acao="aviso" data-texto="Aqui ficariam o Incluir momento, o tipo de missa e o Trocar">${ic("i-mais")}Incluir momento</button><button type="button" class="btn btn-pri largo alvo" data-acao="revisar">Revisar e gerar${ic("i-chev")}</button></div>`
+    : "";
+  return status + topo + corpo + nav + folha;
+}
+
+/* ───────────── C: a lista (a primeira tela) ───────────── */
+function listaC(st) {
+  const ms = MOMENTOS;
+  const vazioIdx = st.esc.findIndex((x) => x.size === 0);
+  const algum = st.esc.some((x) => x.size);
+  const continuar = vazioIdx >= 0
+    ? `<button type="button" class="btn btn-sec largo alvo" style="margin-top:12px" data-acao="abrir" data-m="${vazioIdx}"><span>${algum ? "Continuar" : "Começar"}: <b>${ms[vazioIdx].r}</b></span>${ic("i-chev")}</button>`
+    : "";
+  const itens = ms.map((x, k) => `<li><button type="button" class="mom-cab alvo" data-acao="abrir" data-m="${k}"><span class="marca${st.esc[k].size ? " feito" : ""}">${st.esc[k].size ? ic("i-check") : ""}</span><span class="txt"><b>${x.r}</b><small>${resumo(st, k, ms)}</small></span>${ic("i-chev")}</button></li>`).join("");
+  return `${status}<div class="f-topo"><h4>Montar repertório</h4></div><div class="f-tela">${cartao(false)}${continuar}<ul class="indice">${itens}</ul><button type="button" class="link-mover alvo" style="margin-top:6px" data-acao="aviso" data-texto="Incluir momento: como hoje">${ic("i-mais")}Incluir momento</button></div>${barraM(st)}${abas}`;
+}
+
+/* ───────────── Desenhar e tocar ───────────── */
+function html(id) {
+  const st = estados[id];
+  if (id === "A") return telaA(st);
+  if (id === "C" && st.modo === "lista") return listaC(st);
+  return passo(id, st);
+}
+const rolagemDaLista = {};
+function desenhar(id, rolar = "manter") {
+  const fone = document.querySelector(`.fone[data-fone="${id}"]`);
+  const antes = fone.querySelector(".f-tela")?.scrollTop ?? 0;
+  fone.innerHTML = html(id) + `<div class="aviso-f" role="status"></div>`;
+  fone.classList.toggle("com-folha", Boolean(estados[id].folha));
+  const tela = fone.querySelector(".f-tela");
+  if (rolar === "manter") tela.scrollTop = antes;
+  else if (typeof rolar === "number") tela.scrollTop = rolar;
+  else if (rolar?.mom != null) {
+    const el = tela.querySelector(`[data-mom="${rolar.mom}"]`);
+    if (el) tela.scrollTop = el.offsetTop - tela.offsetTop - 8;
+  }
+  if (document.body.classList.contains("toque")) medirAlvos();
+}
+function avisar(fone, texto) {
+  const a = fone.querySelector(".aviso-f");
+  a.textContent = texto;
+  a.classList.add("ver");
+  clearTimeout(a._t);
+  a._t = setTimeout(() => a.classList.remove("ver"), 1800);
+}
+function montar(id) {
+  const fone = document.querySelector(`.fone[data-fone="${id}"]`);
+  desenhar(id, 0);
+  fone.addEventListener("click", (e) => {
+    const alvo = e.target.closest("[data-acao]");
+    if (!alvo || !fone.contains(alvo)) return;
+    const st = estados[id], m = Number(alvo.dataset.m), ms = dados(id);
+    switch (alvo.dataset.acao) {
+      case "marcar": {
+        const s = st.esc[m], i = Number(alvo.dataset.i);
+        s.has(i) ? s.delete(i) : s.add(i);
+        return desenhar(id);
+      }
+      case "grupo": {
+        const idx = ms[m].c.map((c, i) => (c.g === "tempo" ? i : -1)).filter((i) => i >= 0);
+        const todas = idx.every((i) => st.esc[m].has(i));
+        idx.forEach((i) => (todas ? st.esc[m].delete(i) : st.esc[m].add(i)));
+        return desenhar(id);
+      }
+      case "acordeao":
+        st.aberto = st.aberto === m ? null : m;
+        return desenhar(id, { mom: m });
+      case "proximo":
+        if (id === "A") { st.aberto = m + 1; return desenhar(id, { mom: m + 1 }); }
+        st.atual += 1;
+        return desenhar(id, 0);
+      case "anterior":
+        st.atual -= 1;
+        return desenhar(id, 0);
+      case "abrir":
+        if (id === "C") rolagemDaLista.C = fone.querySelector(".f-tela").scrollTop;
+        st.atual = m; st.modo = "passo"; st.folha = false;
+        return desenhar(id, 0);
+      case "lista":
+        if (id === "T") return avisar(fone, "Aqui volta à lista dos momentos, como na C");
+        st.modo = "lista";
+        return desenhar(id, rolagemDaLista.C ?? 0);
+      case "menu": st.folha = true; return desenhar(id);
+      case "fechar": st.folha = false; return desenhar(id);
+      case "revisar": return avisar(fone, "Aqui abre o Revisar e gerar");
+      case "aviso": return avisar(fone, alvo.dataset.texto);
+    }
+  });
+}
+
+/* ───────────── A área de toque ───────────── */
+function medirAlvos() {
+  document.querySelectorAll(".alvo").forEach((el) => {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w) return;
+    el.dataset.tam = `${w}×${h}`;
+    el.dataset.ok = w >= 44 && h >= 44 ? "1" : "0";
+  });
+}
+document.getElementById("chave-toque").addEventListener("click", (e) => {
+  const ligado = document.body.classList.toggle("toque");
+  e.currentTarget.setAttribute("aria-pressed", ligado);
+  if (ligado) medirAlvos();
+});
+
+/* ───────────── O tema ───────────── */
+document.querySelectorAll("[data-tema]").forEach((b) => b.addEventListener("click", () => {
+  const t = b.dataset.tema;
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+}));
+
+["A", "B", "C", "T"].forEach(montar);
+document.fonts?.ready.then(() => { if (document.body.classList.contains("toque")) medirAlvos(); });
+</script>
+</body>
+</html>

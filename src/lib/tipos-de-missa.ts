@@ -89,9 +89,11 @@ const SEM_GLORIA: Record<"Advento" | "Quaresma" | "Defuntos", string> = {
   Defuntos: "Na missa dos fiéis defuntos não se canta o Glória.",
 };
 
-/** Páscoa e Pentecostes: a Sequência, depois do salmo. */
+/** Páscoa e Pentecostes (e o repertório do Tempo Pascal, que os cobre): a Sequência, depois do salmo. */
 export const temSequencia = (missa: MissaComChave) =>
-  missa.chave === "tempo:pascoa" || missa.chave === "tempo:pentecostes";
+  missa.chave === "tempo:pascoa" ||
+  missa.chave === "tempo:pentecostes" ||
+  missa.chave === "tempo-inteiro:Tempo Pascal";
 
 /** Na Quaresma e no Tríduo (menos na Vigília Pascal), a aclamação ao Evangelho não tem Aleluia. */
 export const semAleluia = (missa: MissaComChave, tempo: string | null) =>

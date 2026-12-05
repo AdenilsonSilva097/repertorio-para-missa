@@ -6,7 +6,7 @@ import { ChevronRight, FileDown, FolderOpen, Loader2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
-import { FolhaDoPdf } from "@/components/gerar-pdf";
+import { FolhaDoPdf, PdfPronto, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
@@ -65,6 +65,8 @@ export default function RepertoriosSalvosPage() {
   const [cantos, setCantos] = useState<CantoDaFolha[] | null>(null);
   const [erroDosCantos, setErroDosCantos] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  // O PDF que a folha acabou de gerar: o aviso fixo embaixo, com "Abrir o PDF".
+  const [pdfPronto, setPdfPronto] = useState<PdfGerado | null>(null);
 
   async function fetchRepertorios() {
     setLoading(true);
@@ -101,6 +103,7 @@ export default function RepertoriosSalvosPage() {
   /* o "PDF": a folha abre já, e os cantos (com as músicas) chegam depois */
   function abrirFolha(rep: Repertorio) {
     setMensagem(null);
+    setPdfPronto(null);
     setFolha(rep);
     setCantos(null);
     setErroDosCantos(null);
@@ -133,7 +136,7 @@ export default function RepertoriosSalvosPage() {
   const corDaFolha = folha ? corDe(folha) : null;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
+    <div className={cn("mx-auto max-w-3xl px-4 sm:pt-8", pdfPronto ? "pb-44" : "pb-8")}>
       <Cabecalho
         titulo="Repertórios salvos"
         descricao="Abra um repertório para ver os cantos, editar ou gerar o PDF"
@@ -289,10 +292,12 @@ export default function RepertoriosSalvosPage() {
           erroAoCarregar={erroDosCantos}
           escolherFormato
           nomeDoArquivo={folha.nome}
-          aoGerado={setMensagem}
+          aoGerado={setPdfPronto}
           aoFechar={() => setFolha(null)}
         />
       )}
+
+      {pdfPronto && <PdfPronto gerado={pdfPronto} aoFechar={() => setPdfPronto(null)} />}
     </div>
   );
 }

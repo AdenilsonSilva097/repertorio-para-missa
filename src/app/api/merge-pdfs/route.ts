@@ -272,6 +272,8 @@ export async function POST(request: NextRequest) {
         // Mescla na ordem original dos índices.
         send({ type: "progress", fase: "merge", baixados: total, total });
         const mergedPdf = await PDFDocument.create();
+        // O título (o da missa ou do tempo) no lugar do endereço: a aba do "Abrir o PDF" e os leitores o mostram.
+        if (opcoes) mergedPdf.setTitle(opcoes.titulo.trim() || "Repertório", { showInWindowTitleBar: true });
 
         // Com as opções da folha: o repertório inteiro desenhado de uma vez (folheto, celular...).
         if (opcoes) {

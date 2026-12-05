@@ -28,7 +28,7 @@ import {
   type DadosDoMomento,
 } from "@/components/montagem/momento";
 import { PassoDoMomento } from "@/components/montagem/passo";
-import { esquecerAVoltaDoRevisar, Revisar } from "@/components/montagem/revisar";
+import { esquecerAVoltaDoRevisar, NA_CONCLUSAO, Revisar } from "@/components/montagem/revisar";
 import { COLUNAS_MUSICA, type Musica, type Sugerida } from "@/components/montagem/tipos";
 import {
   COLUNAS_MISSA,
@@ -486,6 +486,10 @@ export default function Home() {
       perigo: true,
     });
     if (!ok) return;
+    descartarMontagem();
+  }
+
+  function descartarMontagem() {
     setMissaId("");
     setTempoSelecionado("");
     setTipoMissa("dominical");
@@ -878,6 +882,19 @@ export default function Home() {
     else setEtapa("montar");
   }
 
+  /* "Concluir" (a conclusão, depois do PDF): a montagem sai e a tela volta a "Qual é a missa?", o começo do app.
+     A história volta à entrada da lista: cada passo dado (o passo do momento, o Revisar, a conclusão) pôs uma
+     entrada com a sua marca, e o "voltar" depois disso não deve passar por eles de novo. */
+  function concluir() {
+    const entradas = [NO_PASSO, NA_REVISAO, NA_CONCLUSAO].filter((marca) => history.state?.[marca]).length;
+    descartarMontagem();
+    emPasso.current = false;
+    setPasso(false);
+    rolagemDaMontagem.current = null;
+    setEtapa("montar");
+    if (entradas > 0) history.go(-entradas);
+  }
+
   useEffect(() => {
     if (etapa !== "revisar") return;
     // Só quando o "voltar" sai da revisão (não ao fechar uma janela aberta por cima dela).
@@ -928,6 +945,7 @@ export default function Home() {
             })
           }
           aoVoltar={voltarDaRevisao}
+          aoConcluir={concluir}
         />
       </div>
     );

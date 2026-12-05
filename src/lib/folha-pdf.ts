@@ -199,20 +199,43 @@ export async function gerarPdfDaFolha(
   return blob;
 }
 
-/** Baixa o arquivo com o nome do repertório. */
-export function baixarPdf(blob: Blob, nome: string) {
+/**
+ * O nome do arquivo: "Quaresma — coral" → "Quaresma - coral.pdf" (o travessão sai, o espaço não dobra); o "º" de
+ * "2º Domingo" fica.
+ */
+export function nomeDoPdf(nome: string): string {
+  const limpo = nome
+    .replace(/\s*[—–]\s*/g, " - ")
+    .replace(/[^a-zA-Z0-9À-úºª\s_-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${limpo || "Repertório"}.pdf`;
+}
+
+/** Baixa o arquivo com o nome dado (o de `nomeDoPdf`). */
+export function baixarPdf(blob: Blob, arquivo: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  // "Quaresma — coral" → "Quaresma - coral": o travessão sai do nome do arquivo, o espaço não dobra.
-  const limpo = nome
-    .replace(/\s*[—–]\s*/g, " - ")
-    .replace(/[^a-zA-Z0-9À-ú\s_-]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  a.download = `${limpo || "Repertório"}.pdf`;
+  a.download = arquivo;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Não na hora: o Safari do iPhone ainda lê o endereço depois do clique, e o download se perdia.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/**
+ * Abre o PDF da memória numa aba nova, no leitor de PDF do navegador (a página não alcança o arquivo que foi para
+ * os downloads). Chamar direto do toque. false: o navegador não abriu.
+ */
+export function abrirPdf(blob: Blob): boolean {
+  const url = URL.createObjectURL(blob);
+  const aba = window.open(url, "_blank");
+  // A aba nova ainda lê o endereço depois de abrir.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return aba !== null;
+}
+
+/** Quando o navegador não abre o PDF. */
+export const PDF_NAO_ABRIU = "O navegador não abriu o PDF. Ele está nos downloads deste aparelho.";

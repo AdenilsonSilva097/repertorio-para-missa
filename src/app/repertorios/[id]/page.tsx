@@ -10,7 +10,7 @@ import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
 import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { MenuDeAcoes } from "@/components/menu-acoes";
-import { FolhaDoPdf } from "@/components/gerar-pdf";
+import { FolhaDoPdf, PdfPronto, type PdfGerado } from "@/components/gerar-pdf";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { corDoPdf } from "@/lib/folha-pdf";
@@ -58,6 +58,8 @@ export default function RepertorioPage() {
   const [musicas, setMusicas] = useState<Map<string, MusicaDoPdf>>(new Map());
   const [naoAchou, setNaoAchou] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  // O PDF que a folha acabou de gerar: o aviso fixo embaixo, com "Abrir o PDF".
+  const [pdfPronto, setPdfPronto] = useState<PdfGerado | null>(null);
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [escolhendoMissa, setEscolhendoMissa] = useState(false);
@@ -157,7 +159,7 @@ export default function RepertorioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pb-8 sm:py-8">
+    <div className={cn("mx-auto max-w-2xl px-4 sm:pt-8", pdfPronto ? "pb-44" : "pb-8")}>
       <Cabecalho
         className="mb-3"
         titulo={
@@ -257,7 +259,10 @@ export default function RepertorioPage() {
               rotulo="PDF"
               detalhe="Para imprimir ou o celular"
               desabilitada={linhas.length === 0}
-              aoTocar={() => setFolhaAberta(true)}
+              aoTocar={() => {
+                setPdfPronto(null);
+                setFolhaAberta(true);
+              }}
             />
             <Acao
               className="col-span-2 sm:col-span-1"
@@ -303,10 +308,12 @@ export default function RepertorioPage() {
           cantos={cantosDasLinhas(rep.repertorio_musicas, (id) => musicas.get(id))}
           escolherFormato
           nomeDoArquivo={rep.nome}
-          aoGerado={setMensagem}
+          aoGerado={setPdfPronto}
           aoFechar={() => setFolhaAberta(false)}
         />
       )}
+
+      {pdfPronto && <PdfPronto gerado={pdfPronto} aoFechar={() => setPdfPronto(null)} />}
 
       {escolhendoMissa && rep && (
         <JanelaDeMissas

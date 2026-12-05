@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, FileDown, FileMusic, FileText, Loader2, Music2, Share2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
+import { useConfirmar } from "@/components/confirmacao";
 import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
-import { FolhaDoPdf } from "@/components/gerar-pdf";
+import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
@@ -18,6 +19,7 @@ import type { MissaDoCadastro } from "@/lib/missas";
 import { tempoDoId } from "@/lib/repertorio-do-tempo";
 import { rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
+import { Conclusao } from "./conclusao";
 import { FolhaDoCanto } from "./folha-do-canto";
 import type { Musica } from "./tipos";
 
@@ -44,6 +46,19 @@ function lerVolta(): Volta | null {
     return null;
   }
 }
+
+/** Marca, no `history.state`, a entrada da tela de conclusão (a da folha do PDF, trocada depois de gerar). */
+export const NA_CONCLUSAO = "conclusaoDoPdf";
+
+/** O PDF gerado e onde ficou salvo: a tela de conclusão. */
+type Concluido = { missaId: string; gerado: PdfGerado; salvo: { id: string; nome: string } | null };
+
+/**
+ * A última conclusão, fora do componente: o "Ver o repertório salvo" sai da home, e o "voltar" de lá a encontra
+ * de novo (a entrada da história é a dela). Recarregar a página a perde (o PDF era só da memória): aí o Revisar
+ * tira a entrada que sobrou.
+ */
+let conclusaoGuardada: Concluido | null = null;
 
 /** Entrar no Revisar pelo Montar começa do jeito de sempre (não com o "Salvar como" de uma volta antiga). */
 export function esquecerAVoltaDoRevisar() {
@@ -74,6 +89,10 @@ export function esquecerAVoltaDoRevisar() {
  *
  * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
  * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
+ *
+ * Gerado o PDF, a tela de conclusão (`Conclusao`) fica no lugar do Revisar, na entrada da história que era a da
+ * folha (`NA_CONCLUSAO`): mandar ou abrir o PDF, gerar outro, compartilhar a lista, ver o salvo, concluir.
+ * O "voltar" volta ao Revisar, onde ele estava.
  */
 export function Revisar({
   missa,
@@ -90,6 +109,7 @@ export function Revisar({
   aoMudarTom,
   aoVoltarAoTomOriginal,
   aoVoltar,
+  aoConcluir,
 }: {
   /** A missa ou, no repertório do tempo, o tempo (`missaDoTempo`). */
   missa: MissaDoCadastro;
@@ -110,6 +130,8 @@ export function Revisar({
   aoMudarTom: (m: Musica, delta: number) => void;
   aoVoltarAoTomOriginal: (id: string) => void;
   aoVoltar: () => void;
+  /** Da conclusão ("Concluir"): descarta a montagem e volta a "Qual é a missa?". */
+  aoConcluir: () => void;
 }) {
   const supabase = createSupabaseBrowser();
   const router = useRouter();
@@ -127,6 +149,17 @@ export function Revisar({
   // O canto com a folha aberta (a posição dele na lista).
   const [cantoAberto, setCantoAberto] = useState<number | null>(null);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  const confirmar = useConfirmar();
+  // O PDF gerado (a tela de conclusão). De volta do repertório salvo, a que estava.
+  const [concluido, setConcluido] = useState<Concluido | null>(() =>
+    typeof window !== "undefined" && history.state?.[NA_CONCLUSAO] && conclusaoGuardada?.missaId === missa.id
+      ? conclusaoGuardada
+      : null
+  );
+  // O salvo pelo `salvar` de agora (null em "Só gerar o PDF"), para a conclusão.
+  const ultimoSalvo = useRef<{ id: string; nome: string } | null>(null);
+  // Onde o Revisar estava quando a conclusão abriu (o "voltar" dela volta para lá).
+  const rolagemDoRevisar = useRef(0);
 
   /* Só se atualiza o salvo que se está editando: o aberto no Montar, se for desta missa (ou deste tempo), vem
      marcado. Os outros salvos da missa não aparecem (decisão do usuário, 2026-12-04: atualizar um deles por engano
@@ -154,6 +187,37 @@ export function Revisar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missa.id]);
 
+  /* Recarregou na conclusão (o PDF era só da memória): tira a entrada dela, e fica o Revisar. Uma vez só (o
+     React do `yarn dev` roda o efeito duas vezes). */
+  const entradaVelha = useRef(false);
+  useEffect(() => {
+    if (entradaVelha.current || concluido || !history.state?.[NA_CONCLUSAO]) return;
+    entradaVelha.current = true;
+    history.back();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* o "voltar" da conclusão: o Revisar de novo */
+  useEffect(() => {
+    if (!concluido) return;
+    const aoVoltar = () => {
+      if (history.state?.[NA_CONCLUSAO]) return;
+      conclusaoGuardada = null;
+      setConcluido(null);
+    };
+    window.addEventListener("popstate", aoVoltar);
+    return () => window.removeEventListener("popstate", aoVoltar);
+  }, [concluido]);
+
+  /* a conclusão começa no alto; o Revisar volta onde estava */
+  const mostrando = concluido !== null;
+  const mostrandoAntes = useRef(mostrando);
+  useEffect(() => {
+    if (mostrandoAntes.current === mostrando) return;
+    mostrandoAntes.current = mostrando;
+    window.scrollTo(0, mostrando ? 0 : rolagemDoRevisar.current);
+  }, [mostrando]);
+
   /* de volta: a lista onde estava */
   useEffect(() => {
     if (!volta) return;
@@ -180,17 +244,51 @@ export function Revisar({
     tom: tomPorMusica[m.id] ?? null,
   }));
 
-  /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso) */
-  async function compartilhar() {
-    setMensagem(null);
+  /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso); a mensagem do resultado */
+  async function compartilharALista(): Promise<Mensagem | null> {
     const cantos = escolhidas.map(({ item, musica: m }) => ({
       momento: item.rotulo,
       titulo: m.titulo,
       youtube: m.youtube_url,
     }));
-    setMensagem(
-      avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)))
-    );
+    return avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)));
+  }
+
+  async function compartilhar() {
+    setMensagem(null);
+    setMensagem(await compartilharALista());
+  }
+
+  /* O PDF baixou: a conclusão, no lugar do Revisar (a folha troca a entrada dela pela da conclusão). */
+  function aoGerado(gerado: PdfGerado) {
+    const novo = { missaId: missa.id, gerado, salvo: ultimoSalvo.current };
+    if (!concluido) rolagemDoRevisar.current = window.scrollY;
+    conclusaoGuardada = novo;
+    setConcluido(novo);
+  }
+
+  function voltarDaConclusao() {
+    if (history.state?.[NA_CONCLUSAO]) history.back();
+    else {
+      conclusaoGuardada = null;
+      setConcluido(null);
+    }
+  }
+
+  /* "Concluir": sem salvar, a montagem se perde (o PDF já está no aparelho); pergunta antes. */
+  async function concluir() {
+    if (
+      !concluido?.salvo &&
+      !(await confirmar({
+        titulo: "Concluir sem salvar?",
+        texto: "Este repertório não foi salvo: a montagem será descartada. O PDF já está no aparelho.",
+        acao: "Concluir",
+        perigo: true,
+      }))
+    )
+      return;
+    conclusaoGuardada = null;
+    aoConcluir();
   }
 
   /* a folha do canto abre a letra, a cifra ou a música: guarda o "Salvar como" e a rolagem para a volta */
@@ -216,6 +314,7 @@ export function Revisar({
   /* Na folha, antes do PDF: salva (menos em "Só gerar o PDF"). Na ordem dos momentos: cada música com o momento,
      o formato efetivo e o tom escolhido. O erro para a folha. */
   async function salvar(): Promise<string | null> {
+    ultimoSalvo.current = null;
     if (destino === SO_PDF) return null;
     const salvo = salvos?.find((s) => s.id === destino) ?? null;
     const nome = salvo?.nome ?? nomeNovo.trim();
@@ -240,9 +339,52 @@ export function Revisar({
       setDestino(data);
     }
     const id = salvo?.id ?? (typeof data === "string" ? data : null);
-    if (id) aoSalvar(id, nome);
+    if (id) {
+      aoSalvar(id, nome);
+      ultimoSalvo.current = { id, nome };
+    }
     return `PDF gerado e repertório "${nome}" salvo.`;
   }
+
+  const folha = folhaAberta && (
+    <FolhaDoPdf
+      tipo={tempo ? "tempo" : "missa"}
+      resumo={`${missa.nome} · ${escolhidas.length} ${escolhidas.length === 1 ? "canto" : "cantos"}`}
+      capa={{
+        titulo: missa.nome,
+        chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
+        cor: corDoPdf(cor),
+      }}
+      cantos={cantosDaFolha}
+      nomeDoArquivo={
+        destino !== NOVO && destino !== SO_PDF
+          ? (salvos?.find((s) => s.id === destino)?.nome ?? missa.nome)
+          : destino === NOVO
+            ? nomeNovo.trim()
+            : missa.nome
+      }
+      antesDeGerar={salvar}
+      aoGerado={aoGerado}
+      entradaDepois={NA_CONCLUSAO}
+      aoFechar={() => setFolhaAberta(false)}
+    />
+  );
+
+  if (concluido)
+    return (
+      <>
+        <Conclusao
+          missa={missa.nome}
+          gerado={concluido.gerado}
+          salvo={concluido.salvo}
+          aoVoltar={voltarDaConclusao}
+          aoGerarOutro={() => setFolhaAberta(true)}
+          aoCompartilhar={compartilharALista}
+          aoConcluir={() => void concluir()}
+        />
+        {folha}
+      </>
+    );
 
   return (
     <>
@@ -458,22 +600,7 @@ export function Revisar({
         />
       )}
 
-      {folhaAberta && (
-        <FolhaDoPdf
-          tipo={tempo ? "tempo" : "missa"}
-          resumo={`${missa.nome} · ${escolhidas.length} ${escolhidas.length === 1 ? "canto" : "cantos"}`}
-          capa={{
-            titulo: missa.nome,
-            chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
-            cor: corDoPdf(cor),
-          }}
-          cantos={cantosDaFolha}
-          nomeDoArquivo={destino !== NOVO && destino !== SO_PDF ? (salvos?.find((s) => s.id === destino)?.nome ?? missa.nome) : destino === NOVO ? nomeNovo.trim() : missa.nome}
-          antesDeGerar={salvar}
-          aoGerado={setMensagem}
-          aoFechar={() => setFolhaAberta(false)}
-        />
-      )}
+      {folha}
     </>
   );
 }

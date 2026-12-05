@@ -2,17 +2,21 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FileDown, Loader2, X } from "lucide-react";
+import { ExternalLink, FileDown, Loader2, X } from "lucide-react";
+import { Aviso } from "@/components/aviso";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import {
+  abrirPdf,
   avisoDosFormatos,
   baixarPdf,
   cantosQueEntram,
   gerarPdfDaFolha,
   guardarEscolhas,
   lerEscolhas,
+  nomeDoPdf,
+  PDF_NAO_ABRIU,
   TAMANHO_DA_LETRA,
   type CantoDaFolha,
   type CapaDoPdf,
@@ -26,6 +30,18 @@ import { cn } from "@/lib/utils";
 /** Marca, no `history.state`, a entrada que a folha aberta pôs na história. */
 const NA_HISTORIA = "folhaDoPdf";
 
+/** O PDF feito: o texto para a tela de quem abriu a folha e, para quem quiser mandá-lo, o arquivo. */
+export type PdfGerado = {
+  tipo: "sucesso" | "alerta";
+  /** "PDF gerado e repertório X salvo. 2 sem letra: ..." (o que fez e o aviso dos formatos). */
+  texto: string;
+  /** O aviso dos formatos ("2 sem letra: saem 1 com a cifra e 1 só com o título."), ou vazio. */
+  aviso: string;
+  pdf: Blob;
+  /** O nome com que baixou ("Quaresma - coral.pdf"). */
+  arquivo: string;
+};
+
 /**
  * A folha "Gerar PDF": o formato de cada canto (só nos Salvos; no "Revisar e gerar" ele fica na lista dos
  * cantos), o papel (A4 ou celular), o jeito (em colunas ou uma por folha), o que incluir (o Ordinário, a
@@ -35,6 +51,10 @@ const NA_HISTORIA = "folhaDoPdf";
  * No celular, uma folha que sobe de baixo; no computador, uma janela no meio. O "voltar", o Esc, o X e o toque
  * fora fecham. `antesDeGerar` (o "Revisar e gerar" salva o repertório) roda antes do PDF: o erro dele para tudo
  * e aparece na folha.
+ *
+ * Feito o PDF, ele baixa e a folha fecha. Com `entradaDepois` (o "Revisar e gerar": a tela de conclusão), a
+ * entrada da folha na história vira a dessa tela, em vez de sair: o "voltar" dela volta para onde a folha abriu.
+ * Aberta já de cima dessa tela ("Gerar outro PDF"), a folha só sai, e a tela fica, com o PDF novo.
  */
 export function FolhaDoPdf({
   tipo,
@@ -46,6 +66,7 @@ export function FolhaDoPdf({
   nomeDoArquivo,
   antesDeGerar,
   aoGerado,
+  entradaDepois,
   aoFechar,
 }: {
   tipo: TipoDoRepertorio;
@@ -65,8 +86,10 @@ export function FolhaDoPdf({
   nomeDoArquivo: string;
   /** Antes do PDF (salvar o repertório): o texto do que fez ("Repertório X salvo."), ou um erro. */
   antesDeGerar?: () => Promise<string | null>;
-  /** O PDF baixou: o texto para a tela de quem abriu a folha. */
-  aoGerado: (aviso: { tipo: "sucesso" | "alerta"; texto: string }) => void;
+  /** O PDF baixou: o texto para a tela de quem abriu a folha, e o arquivo. */
+  aoGerado: (gerado: PdfGerado) => void;
+  /** A marca da entrada da história que fica no lugar da folha depois do PDF (a tela de conclusão). */
+  entradaDepois?: string;
   aoFechar: () => void;
 }) {
   const base = useId();
@@ -155,12 +178,23 @@ export function FolhaDoPdf({
         { ...capa, titulo: titulo.trim() || capa.titulo },
         setProgresso
       );
-      baixarPdf(blob, nomeDoArquivo);
+      const arquivo = nomeDoPdf(nomeDoArquivo);
+      baixarPdf(blob, arquivo);
       aoGerado({
         tipo: aviso ? "alerta" : "sucesso",
         texto: [feito ?? "PDF gerado.", aviso].filter(Boolean).join(" "),
+        aviso,
+        pdf: blob,
+        arquivo,
       });
-      sair();
+      if (entradaDepois && history.state?.[NA_HISTORIA] && !history.state[entradaDepois]) {
+        // A entrada da folha passa a ser a da tela de depois: sem `back` e `pushState` seguidos (o Chrome pula,
+        // no "voltar", a entrada posta sem um toque).
+        const estado = { ...history.state, [entradaDepois]: true };
+        delete estado[NA_HISTORIA];
+        history.replaceState(estado, "");
+        fechar.current();
+      } else sair();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro de conexão. Tente novamente.");
     } finally {
@@ -339,6 +373,33 @@ export function FolhaDoPdf({
       </div>
     </div>,
     document.body
+  );
+}
+
+/**
+ * Depois do PDF nos Salvos e na página do repertório (lá não há a tela de conclusão do Montar): o aviso do que
+ * saiu, fixo embaixo, com "Abrir o PDF" (pedido do usuário, 2026-12-05). Embaixo e não no alto da página: o "PDF"
+ * de um cartão lá do fim da lista deixava o aviso fora da tela. A página reserva o espaço (`pb-44`).
+ */
+export function PdfPronto({ gerado, aoFechar }: { gerado: PdfGerado; aoFechar: () => void }) {
+  const [naoAbriu, setNaoAbriu] = useState(false);
+  return (
+    <div className="fixed inset-x-0 bottom-[var(--altura-abas)] z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 print:hidden">
+      <div className="mx-auto max-w-lg px-4 py-3">
+        <Aviso mensagem={{ tipo: gerado.tipo, texto: gerado.texto }} aoFechar={aoFechar}>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2.5 flex h-11 w-full bg-background text-foreground"
+            onClick={() => setNaoAbriu(!abrirPdf(gerado.pdf))}
+          >
+            <ExternalLink />
+            Abrir o PDF
+          </Button>
+          {naoAbriu && <p className="mt-1.5 text-xs">{PDF_NAO_ABRIU}</p>}
+        </Aviso>
+      </div>
+    </div>
   );
 }
 

@@ -40,7 +40,7 @@ import {
 } from "@/lib/momentos";
 import { LIVROS, lerFontes } from "@/lib/fontes";
 import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
-import { autoresCurtos, ondeValeCurto, oQueTem } from "@/lib/musicas";
+import { autoresCurtos, O_QUE_TEM, ondeValeCurto } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 type Musica = {
@@ -78,8 +78,10 @@ type Filtros = {
   fonte: string;
   /** As de todas as missas: sozinha, só elas; com o Tempo ou a Missa, junto das deles. */
   todas: boolean;
+  /** O que a música tem (O_QUE_TEM: letra, cifra, partitura, vídeo). */
+  tem: string;
 };
-const SEM_FILTROS: Filtros = { busca: "", momento: "", tempo: "", missa: "", fonte: "", todas: false };
+const SEM_FILTROS: Filtros = { busca: "", momento: "", tempo: "", missa: "", fonte: "", todas: false, tem: "" };
 
 /** Valor do "qualquer um" nos seletores dos filtros (o Select não aceita valor vazio). */
 const QUALQUER = "__qualquer";
@@ -102,6 +104,7 @@ function lerFiltros(cru: string | null): Filtros {
       missa: texto(g.missa),
       fonte: texto(g.fonte),
       todas: g.todas === true,
+      tem: O_QUE_TEM.some((o) => o.valor === g.tem) ? texto(g.tem) : "",
     };
   } catch {
     return SEM_FILTROS;
@@ -144,7 +147,7 @@ const TODAS_AS_MISSAS = "Todas as missas";
 
 /**
  * As músicas (todos): a busca, os filtros em fichas e a lista, com os autores (distinguem as de título
- * igual) e o que cada uma tem. Cada música abre a sua página (ver, ouvir, a cifra); editar fica lá. "Nova"
+ * igual) e onde cada uma vale; o que ela tem (cifra, partitura...) é um filtro, não um rótulo na linha. Cada música abre a sua página (ver, ouvir, a cifra); editar fica lá. "Nova"
  * e a aba dos momentos da paróquia, só para editor e admin.
  */
 export default function MusicasPage() {
@@ -218,8 +221,8 @@ export default function MusicasPage() {
     const fileira = fileiraDeFichas.current;
     if (!carregou || !fileira) return;
     const f = filtrosGuardados();
-    // Na ordem das fichas na tela: Momento, Tempo, Missa, Todas as missas, Fonte.
-    const ultima = [f.momento, f.tempo, f.missa, f.todas, f.fonte].map(Boolean).lastIndexOf(true);
+    // Na ordem das fichas na tela: Momento, Tempo, Missa, Todas as missas, Fonte, O que tem.
+    const ultima = [f.momento, f.tempo, f.missa, f.todas, f.fonte, f.tem].map(Boolean).lastIndexOf(true);
     const ficha = fileira.querySelectorAll<HTMLElement>(":scope > button")[ultima];
     if (!ficha) return;
     requestAnimationFrame(() => {
@@ -231,7 +234,7 @@ export default function MusicasPage() {
 
   const missaPorId = useMemo(() => new Map(missas.map((m) => [m.id, m])), [missas]);
 
-  function mudar(campo: "busca" | "momento" | "fonte", valor: string) {
+  function mudar(campo: "busca" | "momento" | "fonte" | "tem", valor: string) {
     guardarFiltros({ ...filtros, [campo]: valor === QUALQUER ? "" : valor });
   }
 
@@ -280,6 +283,7 @@ export default function MusicasPage() {
           if (!termos.every((t) => texto.includes(t))) return [];
         }
         if (f.fonte && !lerFontes(m.fontes).some((fonte) => fonte.livro === f.fonte)) return [];
+        if (f.tem && !O_QUE_TEM.find((o) => o.valor === f.tem)?.tem(m)) return [];
         if (contexto) {
           const naMissa = encaixeNaMissa(m, contexto, chaveDaMissa);
           const encaixe = naMissa && encaixeAMostrar(naMissa, contexto, f.momento || null);
@@ -434,6 +438,21 @@ export default function MusicasPage() {
             ))}
           </SelectContent>
         </Select>
+
+        <Select value={filtros.tem || QUALQUER} onValueChange={(v) => mudar("tem", v)}>
+          <SelectTrigger aria-label="O que tem" className={cn(ficha, marcada(filtros.tem))}>
+            {/* Sem escolha, a ficha diz do que se trata ("Qualquer um" sozinho não diria) */}
+            <SelectValue>{O_QUE_TEM.find((o) => o.valor === filtros.tem)?.rotulo ?? "O que tem"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={QUALQUER}>Qualquer um</SelectItem>
+            {O_QUE_TEM.map((o) => (
+              <SelectItem key={o.valor} value={o.valor}>
+                {o.rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="mb-2 mt-1 flex min-h-8 items-center justify-between px-1">
@@ -477,7 +496,6 @@ export default function MusicasPage() {
                 .map((v) => rotuloDoMomento(v, daParoquia))
                 .join(", ") || "Sem momento";
             const autores = autoresCurtos(m);
-            const tem = oQueTem(m);
             return (
               <li key={m.id}>
                 <Link
@@ -487,14 +505,9 @@ export default function MusicasPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{m.titulo}</p>
                     <p className="truncate text-xs">{autores || "Sem autor"}</p>
-                    {/* O que a música tem fica sempre à vista; o "onde" comprido é que se corta. */}
-                    <p className="flex gap-1 text-xs text-muted-foreground">
-                      <span className="truncate">
-                        {momentos} · {ondeValeCurto(m.lidas, (id) => missaPorId.get(id))}
-                      </span>
-                      {tem && (
-                        <span className="shrink-0 whitespace-nowrap font-medium text-dourado-texto">· {tem}</span>
-                      )}
+                    {/* Os momentos e onde vale (o que a música tem saiu daqui: cortava o "onde"; é a ficha "O que tem") */}
+                    <p className="truncate text-xs text-muted-foreground">
+                      {momentos} · {ondeValeCurto(m.lidas, (id) => missaPorId.get(id))}
                     </p>
                     {/* Com a Missa, por que a música serve nela, como no Montar; as de todas as missas, em cinza. */}
                     {etiqueta && (

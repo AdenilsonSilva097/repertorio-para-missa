@@ -1,6 +1,6 @@
 /**
- * Rótulos de uma música para as telas (a lista, a música e o Montar): os autores, onde ela vale e o que
- * ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
+ * Rótulos de uma música para as telas (a lista, a música e o Montar): os autores, onde ela vale e o filtro
+ * do que ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
  */
 import { NOME_DO_COMUM } from "@/lib/catalogo";
 import { rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
@@ -121,21 +121,22 @@ export function ondeValeCurto(
   return `${unicos[0].curto} e mais ${unicos.length - 1}`;
 }
 
-/** "cifra, partitura, vídeo": só o que a música tem (a cifra digitada ou em PDF); vazio se nada. */
-export function oQueTem(m: {
+type OQueAMusicaTem = {
   tem_cifra: boolean;
   tem_letra: boolean;
   cifra_pdf_url: string | null;
   partitura_pdf_url: string | null;
   youtube_url: string | null;
-}): string {
-  return [
-    // Só a letra (o texto sem acordes, 016): "letra"; com acordes, a cifra já tem a letra.
-    m.tem_letra && !m.tem_cifra && "letra",
-    (m.tem_cifra || m.cifra_pdf_url) && "cifra",
-    m.partitura_pdf_url && "partitura",
-    m.youtube_url && "vídeo",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+};
+
+/**
+ * A ficha "O que tem" da lista das músicas (pedido do usuário, 2026-12-05: na linha, o "cifra, partitura"
+ * cortava o "onde vale"). A letra é o texto digitado, com ou sem acordes (a cifra digitada também sai só com a
+ * letra); a cifra, a digitada com acordes ou o PDF da cifra.
+ */
+export const O_QUE_TEM: { valor: string; rotulo: string; tem: (m: OQueAMusicaTem) => boolean }[] = [
+  { valor: "letra", rotulo: "Tem letra", tem: (m) => m.tem_letra },
+  { valor: "cifra", rotulo: "Tem cifra", tem: (m) => m.tem_cifra || Boolean(m.cifra_pdf_url) },
+  { valor: "partitura", rotulo: "Tem partitura", tem: (m) => Boolean(m.partitura_pdf_url) },
+  { valor: "video", rotulo: "Tem vídeo", tem: (m) => Boolean(m.youtube_url) },
+];

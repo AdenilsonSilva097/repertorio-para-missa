@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { BookMarked, Plus, X } from "lucide-react";
+import { BookMarked, Bookmark, Disc3, Plus, X } from "lucide-react";
 import { SeletorDeMissa } from "@/components/seletor-de-missa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,8 @@ export type NotaDaFonte = { tipo: "amplia" | "alerta"; texto: string };
 
 /**
  * "De onde vem" no cadastro da música: Gradual Simples, Gradual Romano, Hinário da CNBB, álbuns da CNBB
- * ou outro livro, quantos forem. Escolhe o livro e a missa (a celebração, o álbum) e pronto.
+ * ou outra fonte, quantas forem. Escolhe a fonte e a missa (a celebração, o álbum) e pronto. Na tela é
+ * "Fonte", não "Livro": nem toda fonte é um livro (os álbuns da CNBB); no código e no banco, `livro`.
  * Embaixo de cada fonte, a nota (`notas`, na mesma ordem) do que ela faz em "Quando cantar".
  */
 export function FontesDaMusica({
@@ -64,7 +65,7 @@ export function FontesDaMusica({
         <ul aria-label="Fontes da música" className="space-y-1.5">
           {fontes.map((f, i) => (
             <li key={i} className="flex items-center gap-2 rounded-md border py-1.5 pl-3 pr-1.5 text-sm">
-              <BookMarked className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <IconeDaFonte livro={f.livro} />
               <span className="min-w-0 flex-1">
                 {rotuloDaFonte(f)}
                 {notas[i] && (
@@ -103,7 +104,7 @@ export function FontesDaMusica({
           aoCancelar={() => setEditando(false)}
         />
       ) : (
-        <Button type="button" variant="outline" className="w-full" onClick={() => setEditando(true)}>
+        <Button type="button" variant="outline" size="lg" className="w-full px-4" onClick={() => setEditando(true)}>
           <Plus />
           Adicionar fonte
         </Button>
@@ -117,10 +118,16 @@ export function FontesDaMusica({
   );
 }
 
+/** O ícone diz o tipo da fonte: o livro, o álbum (um disco) e a outra fonte, que pode não ser um livro. */
+function IconeDaFonte({ livro }: { livro: Livro }) {
+  const Icone = livro === "albuns_cnbb" ? Disc3 : livro === "outro" ? Bookmark : BookMarked;
+  return <Icone aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />;
+}
+
 /**
  * Uma fonte nova. Gradual Simples: escolheu a missa, entrou. Gradual Romano: escolheu a celebração,
  * entrou. Álbuns da CNBB: escolheu o álbum da lista, entrou; "Outro álbum" abre o campo do nome. Hinário
- * (volume), outro livro e outro álbum (nome) têm um campo e o botão de adicionar.
+ * (volume), outra fonte e outro álbum (nome) têm um campo e o botão de adicionar.
  */
 function NovaFonte({
   missas,
@@ -144,7 +151,7 @@ function NovaFonte({
   function adicionarTexto() {
     const valor = texto.trim();
     if (comNome && !valor) {
-      setErro(livro === "outro" ? "Informe o nome do livro." : "Informe o nome do álbum.");
+      setErro(livro === "outro" ? "Informe o nome da fonte." : "Informe o nome do álbum.");
       return;
     }
     aoAdicionar({
@@ -162,7 +169,7 @@ function NovaFonte({
   return (
     <div role="group" aria-label="Nova fonte" className="space-y-3 rounded-md border bg-muted/30 p-3">
       <div className="space-y-2">
-        <Label htmlFor="fonte-livro">Livro</Label>
+        <Label htmlFor="fonte-livro">Fonte</Label>
         <Select
           value={livro}
           onValueChange={(v) => {
@@ -255,7 +262,7 @@ function NovaFonte({
       {comTexto && (
         <div className="space-y-2">
           <Label htmlFor="fonte-texto">
-            {livro === "outro" ? "Nome do livro" : comNome ? "Nome do álbum" : "Volume"}
+            {livro === "outro" ? "Nome da fonte" : comNome ? "Nome do álbum" : "Volume"}
             {!comNome && <span className="font-normal text-muted-foreground"> (opcional)</span>}
           </Label>
           <div className="flex gap-2">

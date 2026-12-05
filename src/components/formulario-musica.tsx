@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Eye, FileUp, Loader2, Undo2 } from "lucide-react";
+import { Eye, FileUp, Loader2, Plus, Undo2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { cifraParaEditar, EditorDeCifra, prepararCifraParaSalvar } from "@/components/editor-cifra";
@@ -91,6 +91,8 @@ export function FormularioMusica({
   const [autorMelodia, setAutorMelodia] = useState(musica?.autor_melodia ?? "");
   const [indicacoes, setIndicacoes] = useState<Indicacao[]>(() => indicacoesDe(musica));
   const [observacao, setObservacao] = useState(musica?.observacao ?? "");
+  // Sem observação, só o "+ Observação": o campo vazio pesava mais que as indicações e o "+ Também".
+  const [observacaoAberta, setObservacaoAberta] = useState(Boolean(musica?.observacao));
   const [fontes, setFontes] = useState<Fonte[]>(lerFontes(musica?.fontes));
   const [avisoFonte, setAvisoFonte] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState(musica?.youtube_url ?? "");
@@ -150,6 +152,7 @@ export function FormularioMusica({
     setAutorMelodia("");
     setIndicacoes([indicacaoVazia()]);
     setObservacao("");
+    setObservacaoAberta(false);
     setAvisoFonte(null);
     setFontes([]);
     setYoutubeUrl("");
@@ -297,33 +300,43 @@ export function FormularioMusica({
           aoCriarMomento={criarMomento}
         />
         {/* A observação completa o "Quando cantar": o que os momentos e as missas não dizem. Só o que muda
-            a escolha, porque no Montar ela pede confirmação antes de escolher a música. */}
-        <div className="space-y-2 border-t pt-3">
-          <Label htmlFor="observacao">Observação</Label>
-          <Textarea
-            id="observacao"
-            rows={3}
-            maxLength={LIMITE_DA_OBSERVACAO}
-            placeholder="Ex.: pode ser usada até o dia 16 de dezembro, quando se encerra a primeira dimensão do Advento."
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-            aria-describedby="observacao-dica"
-            className="min-h-[76px] resize-y"
-          />
-          <div className="flex items-start justify-between gap-3">
-            <p id="observacao-dica" className="text-xs text-muted-foreground">
-              Só o que muda a escolha da música. Aparece na página dela e, no Montar, antes de escolher.
-            </p>
-            <span
-              className={cn(
-                "shrink-0 text-xs tabular-nums text-muted-foreground",
-                observacao.length >= LIMITE_DA_OBSERVACAO - 50 && "font-semibold text-dourado-texto"
-              )}
-            >
-              {observacao.length}/{LIMITE_DA_OBSERVACAO}
-            </span>
+            a escolha, porque no Montar ela pede confirmação antes de escolher a música. Poucas músicas têm:
+            sem ela, o botão "+ Observação" (com borda, como o "+ Também em outro momento"), que abre o campo. */}
+        {!observacaoAberta ? (
+          <Button type="button" variant="outline" size="lg" className="w-full px-4" onClick={() => setObservacaoAberta(true)}>
+            <Plus />
+            Observação
+          </Button>
+        ) : (
+          <div className="space-y-2 border-t pt-3">
+            <Label htmlFor="observacao">Observação</Label>
+            <Textarea
+              id="observacao"
+              // Aberta pelo botão (a música não tinha observação), o cursor já vai para o campo.
+              autoFocus={!musica?.observacao}
+              rows={3}
+              maxLength={LIMITE_DA_OBSERVACAO}
+              placeholder="Ex.: pode ser usada até o dia 16 de dezembro, quando se encerra a primeira dimensão do Advento."
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
+              aria-describedby="observacao-dica"
+              className="min-h-[76px] resize-y"
+            />
+            <div className="flex items-start justify-between gap-3">
+              <p id="observacao-dica" className="text-xs text-muted-foreground">
+                Só o que muda a escolha da música. Aparece na página dela e, no Montar, antes de escolher.
+              </p>
+              <span
+                className={cn(
+                  "shrink-0 text-xs tabular-nums text-muted-foreground",
+                  observacao.length >= LIMITE_DA_OBSERVACAO - 50 && "font-semibold text-dourado-texto"
+                )}
+              >
+                {observacao.length}/{LIMITE_DA_OBSERVACAO}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </Bloco>
 
       <Bloco>

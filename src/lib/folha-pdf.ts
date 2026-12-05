@@ -201,12 +201,13 @@ export async function gerarPdfDaFolha(
 
 /**
  * O nome do arquivo: "Quaresma — coral" → "Quaresma - coral.pdf" (o travessão sai, o espaço não dobra); o "º" de
- * "2º Domingo" fica.
+ * "2º Domingo", o "#" do tom ("... - F#.pdf", o compartilhar da cifra) e os parênteses de "Água viva (Samaritana)"
+ * ficam.
  */
 export function nomeDoPdf(nome: string): string {
   const limpo = nome
     .replace(/\s*[—–]\s*/g, " - ")
-    .replace(/[^a-zA-Z0-9À-úºª\s_-]/g, "")
+    .replace(/[^a-zA-Z0-9À-úºª#()\s_-]/g, "")
     .replace(/\s+/g, " ")
     .trim();
   return `${limpo || "Repertório"}.pdf`;

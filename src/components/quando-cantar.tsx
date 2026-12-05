@@ -118,20 +118,22 @@ export function QuandoCantar({
         ))}
       </ul>
       {!soAEmBranco && (
-        <div>
-          <button
+        // Com borda, como o "Adicionar fonte": só o texto com o "+" não parecia botão.
+        <div className="space-y-1.5">
+          <Button
             type="button"
+            variant="outline"
+            size="lg"
+            className="w-full px-4"
             aria-haspopup="dialog"
             onClick={() => setAberto({ i: null, falta: null })}
-            className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary transition-colors hover:bg-accent"
           >
-            <Plus className="h-4 w-4" />
+            <Plus />
             Também em outro momento
-          </button>
+          </Button>
+          {/* Continua o botão: outro momento, em outras missas (nas mesmas, é só marcar o momento na linha). */}
           {total === 1 && (
-            <p className="text-xs text-muted-foreground">
-              Para momentos que valem em outras missas. Ex.: Entrada em São José; Ofertório em São João Batista.
-            </p>
+            <p className="text-xs text-muted-foreground">Em outras missas. Ex.: Ofertório em São João Batista.</p>
           )}
         </div>
       )}

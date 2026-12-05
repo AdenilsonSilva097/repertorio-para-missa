@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–015 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–016 (as 312 missas já vêm da 009). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -22,10 +22,15 @@
 --    quando cantar em várias missas (013): momentos diferentes em missas diferentes, a citada que
 --    vence o Comum, a fonte que amplia a ficha (e a etiqueta da ficha), "Todas" com "Um tempo", a
 --    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte;
---    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição.
+--    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição;
+--    só a letra, sem acordes (016): com refrão e com as marcas "1." e "R.".
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
---    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio.
+--    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio; o do
+--    2º Domingo do Advento salvo no ano passado ("Começar por ele" e a página do repertório), com um
+--    ofertório do Tempo Comum que não serve no Advento ("Fora das sugestões desta missa");
+--    os repertórios do tempo (016): o do Advento, em letra (com o Ordinário, partituras, um só com
+--    YouTube e um só com a letra), e o da Quaresma, em partitura.
 --  · histórico das músicas (012): cadastro, edições de pessoas diferentes (uma hoje inativa), edição
 --    sem login ("Sistema"), músicas de antes do histórico e uma música excluída.
 -- ============================================================================================
@@ -831,6 +836,44 @@ $c$[Am]Senhor, tu me son[Dm]das e me conhe[E]ces,
 [Am]sabes quando me [Dm]sento e quando me le[E]van[Am]to.$c$,
  'Am', '[{"livro":"gradual_romano","parte":"tempo:comum-16","nome_livro":null,"volume":null}]');
 
+-- --------------------------------------------------------------------------------------------
+-- Só a letra (016): o texto sem acordes. A música fica com a Letra, sem a Cifra (tem_cifra falso,
+-- tem_letra verdadeiro) e sem tom.
+--  · 75: Advento, Comunhão, com refrão;
+--  · 76: todas as missas, Ato Penitencial, com as marcas "1." e "R.".
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000075', 'Esperamos o Senhor (só a letra)', 'Comunidade São José', NULL,
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Comunhão"]'::jsonb, 'abrangencia', 'tempo_liturgico', 'tempo_liturgico', 'Advento',
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+Esperamos o Senhor, ele vem nos visitar,
+vem trazer a salvação, vem seu povo libertar!
+{eoc}
+
+No silêncio da espera, a esperança acende a luz,
+e o deserto vai florir na chegada de Jesus.
+
+Quem tem sede venha a ele, quem tem fome há de comer:
+o Senhor é pão da vida, quem o come vai viver.$c$,
+ NULL, '[]'),
+
+('a0000000-0000-4000-8000-000000000076', 'Senhor, que viestes salvar (só a letra)', 'Texto litúrgico', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Ato Penitencial"]'::jsonb, 'abrangencia', 'todas', 'tempo_liturgico', NULL,
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL)),
+$c$1. Senhor, que viestes salvar os corações arrependidos,
+R. Piedade, piedade, piedade de nós!
+
+2. Ó Cristo, que viestes chamar os pecadores humilhados,
+R. Piedade, piedade, piedade de nós!
+
+3. Senhor, que intercedeis por nós junto a Deus Pai que nos perdoa,
+R. Piedade, piedade, piedade de nós!$c$,
+ NULL, '[]');
+
 -- O app antigo grava só as colunas de antes; o trigger monta a indicação (com a ficha da fonte).
 INSERT INTO musicas (id, titulo, autor_letra, momentos, abrangencia, missa_id, cifra_chordpro, tom_original, fontes)
 VALUES ('a0000000-0000-4000-8000-000000000074', 'Bem-aventurados os mansos (app antigo, com fonte)',
@@ -955,6 +998,17 @@ INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, create
   ('c0000000-0000-4000-8000-000000000011', 'Festa da Padroeira',
    'e0000000-0000-4000-8000-000000000001', 'cifra', 'livre', now() - interval '60 days');
 
+-- O do ano passado: salvo no sábado antes do 2º Domingo do Advento de 2025.
+INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, created_at, updated_at) VALUES
+  ('c0000000-0000-4000-8000-000000000012', 'Advento II — Matriz',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'cifra', 'dominical',
+   '2025-12-06 15:00-03', '2025-12-06 15:00-03');
+
+-- Repertórios do tempo (016): de um tempo inteiro, sem missa nem tipo de missa.
+INSERT INTO repertorios (id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, created_at) VALUES
+  ('c0000000-0000-4000-8000-000000000013', 'Tempo do Advento', NULL, 'Advento', 'letra', NULL, now() - interval '2 days'),
+  ('c0000000-0000-4000-8000-000000000014', 'Quaresma — coral', NULL, 'Quaresma', 'partitura', NULL, now() - interval '270 days');
+
 INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo_exportacao, tom) VALUES
   -- 1º Domingo do Advento: todos os momentos, dois cantos na comunhão, momento da paróquia,
   -- tom trocado, música só com YouTube e sem nada para imprimir, partitura no final.
@@ -1014,4 +1068,42 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 1, 'Entrada', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000057', 2, 'Comunhão', 'cifra', 'D'),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000050', 3, 'Homenagem às mães', 'cifra', NULL),
-  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 4, 'Final', 'cifra', NULL);
+  ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 4, 'Final', 'cifra', NULL),
+  -- Advento II de 2025: o "Semeador da Palavra" (Tempo Comum) não serve no Advento; tons trocados, o Kyrie
+  -- em partitura e a mesma música na entrada e no final.
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000002',  1, 'Entrada', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000007',  2, 'Ato Penitencial', 'cifra', 'Em'),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000044',  3, 'Kyrie', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000053',  4, 'Salmo', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000021',  5, 'Aclamação', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000036',  6, 'Ofertório', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000041',  7, 'Santo', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000042',  8, 'Cordeiro', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000069',  9, 'Comunhão', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000002', 10, 'Final', 'cifra', 'A'),
+  -- Tempo do Advento: em letra, com o Ordinário e a Aclamação, um momento da paróquia, dois Kyries,
+  -- cantos só em partitura (saem com ela), um só com YouTube (só o título), um só com a letra e a
+  -- mesma música na entrada e no final.
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000002',  1, 'Entrada', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000005',  2, 'Entrada', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000006',  3, 'Acendimento da coroa do Advento', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000007',  4, 'Ato Penitencial', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000043',  5, 'Kyrie', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000044',  6, 'Kyrie', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000012',  7, 'Glória', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000021',  8, 'Aclamação', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000046',  9, 'Ofertório', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000052', 10, 'Ofertório', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000008', 11, 'Ofertório', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000041', 12, 'Santo', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000042', 13, 'Cordeiro', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000047', 14, 'Comunhão', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000075', 15, 'Comunhão', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000048', 16, 'Pós-comunhão', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000049', 17, 'Final', 'letra', NULL),
+  ('c0000000-0000-4000-8000-000000000013', 'a0000000-0000-4000-8000-000000000002', 18, 'Final', 'letra', NULL),
+  -- Quaresma — coral: em partitura (os que não a têm saem com a cifra), um com o tom trocado.
+  ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000019', 1, 'Ato Penitencial', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000020', 2, 'Aclamação', 'partitura', NULL),
+  ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000047', 3, 'Comunhão', 'partitura', 'D'),
+  ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000049', 4, 'Final', 'partitura', NULL);

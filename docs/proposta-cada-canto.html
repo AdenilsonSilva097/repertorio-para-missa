@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Formato e tom de cada canto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600;700&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#C78824, #E3AA4C);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --ambar: light-dark(#92400E, #FCD34D);
+  --ambar-suave: light-dark(#FEF3C7, #3A2A0A);
+  --erro: light-dark(#B42318, #F08A7E);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  --roxo: light-dark(#6E3FA3, #A983DD);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1180px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.seg-doc { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+.seg-doc .rot { padding: 7px 10px; font: 600 12px var(--sans); color: var(--tinta-2); background: var(--superficie-2); border-right: 1px solid var(--linha); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 800px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 18px/1.3 var(--serif); margin: 28px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao > p, .secao > ul, .secao > ol { max-width: 820px; }
+.secao li { margin-bottom: 6px; }
+
+.controle-fixo { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px 0; margin-top: 24px; background: color-mix(in srgb, var(--papel) 88%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-bottom: 1px solid var(--linha); }
+.chave { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--linha); background: var(--superficie); border-radius: 10px; padding: 6px 12px; font: 500 13px var(--sans); color: var(--tinta); cursor: pointer; }
+.chave .bolinha { width: 30px; height: 18px; border-radius: 9px; background: var(--linha); position: relative; transition: background .15s; }
+.chave .bolinha::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+.chave[aria-pressed="true"] .bolinha { background: var(--primaria); }
+.chave[aria-pressed="true"] .bolinha::after { left: 14px; background: var(--primaria-texto); }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 20px; }
+.cartao-doc { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; }
+.cartao-doc > b { display: block; font: 600 16px/1.3 var(--serif); margin-bottom: 4px; }
+.cartao-doc > p { margin: 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.cartao-doc .num { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .1em; }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 820px; }
+.nota b { color: var(--dourado-texto); }
+.nota.decidido { background: var(--ok-suave); }
+.nota.decidido b { color: var(--ok); }
+
+table.comp { border-collapse: collapse; width: 100%; margin-top: 18px; font-size: 14px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.comp th, .comp td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+.comp thead th { background: var(--superficie-2); font: 600 13px var(--sans); }
+.comp tbody th { font-weight: 600; color: var(--tinta-2); width: 190px; }
+.comp .bom { color: var(--ok); font-weight: 600; }
+.comp .ruim { color: var(--erro); font-weight: 600; }
+.tabela-rola { overflow-x: auto; }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 40px 36px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 408px; max-width: 100%; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rotulo.cinza { color: var(--tinta-2); }
+.rotulo.vermelho { color: var(--erro); }
+.rotulo .recomendada { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--ok-suave); color: var(--ok); font-size: 10.5px; letter-spacing: .04em; }
+figcaption { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+figcaption b { color: var(--tinta); }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+figcaption .mais { color: var(--ok); font-weight: 600; }
+figcaption .menos { color: var(--erro); font-weight: 600; }
+
+/* ───────────── O celular, no tamanho real (390 px de tela) ───────────── */
+.fone {
+  width: 408px; max-width: 100%; height: 820px;
+  border: 9px solid var(--bezel); border-radius: 50px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 14px/1.45 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 14px 36px -12px rgb(0 0 0 / .28);
+}
+.fone button { font: inherit; color: inherit; cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 34px; padding: 0 28px; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.f-status i { display: inline-block; width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; opacity: .85; }
+.f-status i::after { content: ""; position: absolute; inset: 1.5px 6px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+.f-topo { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 12px 6px 8px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo h4 { flex: 1; font: 600 18px/1.2 var(--serif); margin: 0; }
+.f-voltar { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; border-radius: 10px; }
+.f-voltar .i { width: 20px; height: 20px; }
+.f-tela { flex: 1; overflow-y: auto; padding: 16px; scrollbar-width: thin; }
+.f-barra { padding: 10px 16px 22px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 10px; font: 600 14px var(--sans) !important; border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto) !important; }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta) !important; }
+.btn-fantasma { background: none; color: var(--tinta-2) !important; }
+.btn.largo { width: 100%; height: 48px; font-size: 15px !important; }
+.btn.m44 { height: 44px; }
+
+/* o Revisar */
+.cartao-missa { position: relative; overflow: hidden; border: 1px solid var(--linha); background: var(--superficie); border-radius: 12px; padding: 12px 16px 12px 22px; }
+.cartao-missa::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--roxo); }
+.cartao-missa b { display: block; font: 600 16px/1.3 var(--serif); }
+.cartao-missa small { color: var(--tinta-2); font-size: 12px; }
+.g-rot { margin: 22px 4px 8px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.seg { display: flex; border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; background: var(--superficie); }
+.seg button { flex: 1; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; color: var(--tinta-2); }
+.seg button + button { border-left: 1px solid var(--linha); }
+.seg button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+.contagem { margin: 8px 4px 0; font-size: 12px; font-weight: 600; }
+.ajuda { margin: 2px 4px 0; font-size: 12px; color: var(--tinta-2); }
+.abre { margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 12px; border: 1px solid var(--linha); background: var(--superficie); border-radius: 12px; padding: 12px 16px; text-align: left; }
+.abre .txt { flex: 1; min-width: 0; }
+.abre b { display: block; font-size: 14px; font-weight: 500; }
+.abre small { display: block; font-size: 12px; color: var(--tinta-2); }
+.abre .i { color: var(--tinta-2); }
+.lista { margin-top: 8px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; padding: 0; list-style: none; }
+.lista > :not(:first-child) { border-top: 1px solid var(--linha); }
+.linha { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 9px 12px 9px 16px; border: 0; background: none; text-align: left; }
+button.linha:hover { background: color-mix(in srgb, var(--superficie-2) 60%, transparent); }
+.linha .txt { flex: 1; min-width: 0; }
+.linha small { display: block; font-size: 12px; color: var(--tinta-2); }
+.linha b { display: block; font-weight: 500; font-size: 14px; line-height: 1.35; }
+.linha > .i { color: var(--tinta-2); }
+.sem-chev { width: 16px; flex-shrink: 0; }
+.saida { flex-shrink: 0; text-align: right; font-size: 13px; font-weight: 600; color: var(--tinta); }
+.saida em { display: block; font-style: normal; font-size: 11px; font-weight: 600; color: var(--dourado-texto); }
+.saida em::before { content: "● "; font-size: 8px; vertical-align: 1px; }
+.saida.cinza { color: var(--tinta-2); font-weight: 500; }
+.saida.ambar { background: var(--ambar-suave); color: var(--ambar); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+.vazio { margin: 0; padding: 14px 16px; color: var(--tinta-2); font-size: 13.5px; }
+.pe { padding: 12px; }
+.stub { border: 1px solid var(--linha); background: var(--superficie); border-radius: 12px; padding: 12px 16px; color: var(--tinta-2); font-size: 13px; }
+
+/* a folha de baixo */
+.fundo { position: absolute; inset: 0; background: rgb(0 0 0 / .42); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+.folha { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--superficie); border-radius: 22px 22px 0 0; padding: 8px 16px 22px; transform: translateY(105%); transition: transform .25s ease; max-height: 90%; overflow-y: auto; box-shadow: 0 -10px 30px rgb(0 0 0 / .2); }
+.folha.alta { height: 90%; }
+.fone.com-folha .fundo { opacity: 1; pointer-events: auto; }
+.fone.com-folha .folha { transform: none; }
+.alca { width: 40px; height: 4px; border-radius: 2px; background: var(--linha); margin: 0 auto 14px; }
+.f-sobre { margin: 0; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.f-tit { margin: 2px 0 0; font: 600 18px/1.3 var(--serif); }
+.folha .g-rot { margin-top: 18px; }
+.opcoes { border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.opcoes > :not(:first-child) { border-top: 1px solid var(--linha); }
+.opcao { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px; border: 0; background: none; text-align: left; }
+.opcao .txt { flex: 1; min-width: 0; }
+.opcao b { display: block; font-weight: 600; }
+.opcao small { display: block; font-size: 12px; color: var(--tinta-2); }
+.opcao > .i { color: var(--tinta-2); width: 20px; height: 20px; }
+.opcao[aria-checked="true"] { background: var(--primaria-suave); }
+.opcao[aria-checked="true"] > .i { color: var(--primaria); }
+.radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--linha); flex-shrink: 0; }
+.opcao[aria-checked="true"] .radio { border: 7px solid var(--primaria); }
+.padrao { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--superficie-2); color: var(--tinta-2); vertical-align: 1px; }
+.falta { margin: 8px 4px 0; font-size: 12.5px; color: var(--tinta-2); }
+.tom-linha { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.tom-btn { width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--linha); background: var(--superficie); display: grid; place-items: center; }
+.tom-btn .i { width: 20px; height: 20px; }
+.tom-valor { min-width: 64px; text-align: center; font: 700 24px var(--mono); color: var(--primaria); }
+.link-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; width: 100%; border: 0; background: none; color: var(--primaria); font-weight: 600; }
+.reserva { height: 44px; margin: 0; display: grid; place-items: center; font-size: 12.5px; color: var(--tinta-2); }
+.folha .largo { margin-top: 18px; }
+.pk-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pk-grupo { margin: 16px 4px 6px; font: 600 11.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.folha .lista { margin-top: 0; }
+
+/* opção B: a linha que abre no lugar */
+.bloco-b { background: var(--superficie-2); }
+.bloco-b > .linha { background: var(--superficie); }
+.painel { padding: 12px 12px 14px; }
+.seg-canto { background: var(--superficie); }
+.seg-canto button { font-size: 14px; }
+.tom-b { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tom-b .rot { flex: 1; font-weight: 500; padding-left: 4px; }
+.tom-b .tom-btn { width: 44px; height: 44px; }
+.tom-b .tom-valor { min-width: 48px; font-size: 18px; }
+.tom-b .link-btn { width: auto; padding: 0 8px; }
+
+/* opção D: a de antes, maior */
+.lista-d li { display: flex; gap: 12px; padding: 14px 16px; }
+.lista-d .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--superficie-2); color: var(--tinta-2); font-size: 12px; font-weight: 600; flex-shrink: 0; margin-top: 1px; }
+.lista-d .txt { flex: 1; min-width: 0; }
+.lista-d small { display: block; font-size: 12px; color: var(--tinta-2); }
+.lista-d b { display: block; font-weight: 500; }
+.lista-d .seg { margin-top: 10px; }
+.lista-d .unico { margin: 6px 0 0; font-size: 12.5px; color: var(--tinta-2); }
+.lista-d .tom-b { margin-top: 10px; }
+
+/* as linhas de antes (o que deu errado), no tamanho real */
+.antes { width: 358px; max-width: 100%; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); overflow: hidden; font: 14px/1.45 var(--sans); color: var(--tinta); }
+.antes .li { display: flex; gap: 12px; padding: 12px 16px; }
+.antes .li + .li { border-top: 1px solid var(--linha); }
+.antes .n { display: grid; place-items: center; border-radius: 50%; background: var(--superficie-2); color: var(--tinta-2); font-weight: 600; flex-shrink: 0; }
+.antes small { display: block; font-size: 12px; color: var(--tinta-2); }
+.antes b { font-weight: 500; }
+.mseg { display: inline-flex; border: 1px solid var(--linha); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+.mseg span { display: grid; place-items: center; font-weight: 500; color: var(--tinta-2); background: var(--papel); }
+.mseg span + span { border-left: 1px solid var(--linha); }
+.mseg .on { background: var(--primaria); color: var(--primaria-texto); }
+.mseg .off { opacity: .4; }
+.mtom { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.mtom span.b { display: grid; place-items: center; border: 1px solid var(--linha); border-radius: 8px; background: var(--superficie); }
+.mtom span.v { min-width: 40px; text-align: center; font: 700 14px var(--mono); color: var(--primaria); }
+.antes .cab { padding: 6px 12px; background: var(--superficie-2); font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+
+/* a faixa do salvo */
+.faixas { display: flex; flex-wrap: wrap; gap: 30px 36px; justify-content: center; margin-top: 24px; }
+.faixa-fig { margin: 0; width: 358px; max-width: 100%; }
+.faixa { display: flex; gap: 12px; align-items: flex-start; border: 1px solid color-mix(in srgb, var(--primaria) 20%, transparent); background: var(--primaria-suave); border-radius: 16px; padding: 12px 16px 14px; font: 14px/1.45 var(--sans); color: var(--tinta); }
+.faixa > .i { width: 20px; height: 20px; color: var(--primaria); margin-top: 2px; }
+.faixa .txt { flex: 1; min-width: 0; }
+.faixa b { display: block; font-weight: 600; }
+.faixa small { display: block; font-size: 12px; color: var(--tinta-2); }
+.faixa .botoes { display: flex; gap: 8px; margin-top: 10px; }
+.faixa .botoes.pilha { flex-direction: column; }
+.faixa .botoes.iguais .btn { flex: 1; height: 44px; }
+.faixa .botoes.pilha .btn { width: 100%; height: 44px; }
+
+/* v0.2.0: o rodapé da montagem, antes da refatoração (no tamanho real) */
+.velho { width: 358px; max-width: 100%; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); padding: 16px; font: 14px/1.45 var(--sans); color: var(--tinta); }
+.v-rot { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.v-topo { display: flex; gap: 8px; }
+.v-select { flex: 1; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 6px; }
+.v-select .i { color: var(--tinta-2); }
+.v-icone { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--primaria); border-radius: 6px; background: var(--primaria-suave); }
+.v-ponto { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primaria); box-shadow: 0 0 0 2px var(--superficie); }
+.v-painel { margin-top: 8px; border: 1px solid var(--linha); border-radius: 6px; background: color-mix(in srgb, var(--superficie-2) 50%, transparent); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.v-l1 { display: flex; align-items: center; gap: 8px; }
+.v-l1 .txt { flex: 1; min-width: 0; }
+.v-l1 small { display: block; font-size: 11px; color: var(--tinta-2); }
+.v-tit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-seg { display: inline-flex; flex-shrink: 0; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; }
+.v-seg span { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; font-size: 12px; background: var(--superficie); color: var(--tinta-2); }
+.v-seg span .i { width: 14px; height: 14px; }
+.v-seg .on { background: var(--primaria); color: var(--primaria-texto); }
+.v-seg .off { opacity: .4; }
+.v-sempdf { flex-shrink: 0; font-size: 12px; color: var(--tinta-2); }
+.v-tom { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.v-link { font-size: 12px; color: var(--tinta-2); text-decoration: underline; }
+.v-tomrot { font-size: 12px; color: var(--tinta-2); }
+.v-gerar { margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 6px; background: var(--primaria); color: var(--primaria-texto); font-weight: 600; }
+
+/* opção E: o painel da v0.2.0, refeito com 44 px */
+.linha-e { padding: 10px 12px 10px 14px; }
+.topo-e { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.topo-e .txt { flex: 1; min-width: 0; }
+.topo-e small { display: block; font-size: 12px; color: var(--tinta-2); }
+.topo-e small em { font-style: normal; font-weight: 600; color: var(--dourado-texto); }
+.topo-e b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; line-height: 1.35; }
+.seg-e { flex-shrink: 0; border-radius: 10px; }
+.seg-e button { flex: none; height: 44px; padding: 0 10px; font-size: 13px; }
+.tom-e { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.tom-e .rot { font-size: 13px; color: var(--tinta-2); }
+.tom-e .tom-btn { width: 44px; height: 44px; }
+.tom-e .tom-valor { min-width: 44px; font-size: 18px; }
+.tom-e .link-btn { width: auto; padding: 0 6px; font-size: 13px; }
+
+/* "Mostrar a área de toque": cada alvo com a medida (verde a partir de 44 px; vermelho abaixo) */
+body.toque .alvo { position: relative; outline: 2px dashed var(--ok); outline-offset: -2px; }
+body.toque .alvo[data-ok="0"] { outline-color: var(--erro); }
+body.toque .alvo::after { content: attr(data-tam); position: absolute; top: 1px; right: 1px; z-index: 3; font: 700 9.5px/1 var(--mono); padding: 2px 3px; border-radius: 3px; background: var(--ok); color: #fff; pointer-events: none; letter-spacing: 0; text-transform: none; }
+body.toque .alvo[data-ok="0"]::after { background: var(--erro); }
+
+@media (max-width: 460px) {
+  .fone { border-width: 6px; border-radius: 40px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-cima" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-volta" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-letra" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
+  <symbol id="i-cifra" viewBox="0 0 24 24"><circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></symbol>
+  <symbol id="i-partitura" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><circle cx="10" cy="16" r="2"/><path d="M12 16v-5l3 1"/></symbol>
+  <symbol id="i-pasta" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+  <symbol id="i-livro" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></symbol>
+</svg>
+
+<div class="pagina">
+  <div class="doc-topo">
+    <div><small>Repertório para Missa · proposta · 04/12/2026</small><b>Revisar e gerar: o ajuste de cada canto e a faixa do salvo</b></div>
+    <div class="seg-doc" role="group" aria-label="Tema">
+      <span class="rot">Tema</span>
+      <button type="button" data-tema="light">Claro</button>
+      <button type="button" data-tema="dark">Escuro</button>
+      <button type="button" data-tema="" aria-pressed="true">Do aparelho</button>
+    </div>
+  </div>
+
+  <div class="nota decidido"><b>Decidido em 04/12/2026:</b> na faixa do salvo, a F2. Nenhuma das opções A–E da lista agradou; a lista foi refeita em <code>docs/proposta-revisar-previa.html</code> (a P2).</div>
+
+  <h1>Formato e tom de cada canto</h1>
+  <p class="lede">A lista voltou para o leiaute do commit <code>1a6e9e4</code>, agora fechada por padrão. Aqui estão: como era antes da refatoração do leiaute, cinco jeitos de refazer o ajuste canto a canto com botões do tamanho do dedo (um deles aproveita o de antes) e três jeitos para o botão da faixa do salvo.</p>
+
+  <div class="controle-fixo">
+    <button type="button" class="chave" id="chave-toque" aria-pressed="false"><span class="bolinha"></span>Mostrar a área de toque (medida em px)</button>
+  </div>
+
+  <!-- ───────────── 1. O que deu errado ───────────── -->
+  <section class="secao" id="errado">
+    <p class="sobretitulo">1 · O que deu errado</p>
+    <h2>Eu encolhi os botões para caber numa linha</h2>
+    <p>Nas duas mudanças eu tentei pôr os três formatos e o tom na mesma linha do título, numa tela de 390 px. Para caber, os botões encolheram:</p>
+    <ul>
+      <li>o original tinha <b>32 px</b> de altura;</li>
+      <li>as duas tentativas tinham <b>28 px</b>;</li>
+      <li>na última, o botão ficou com uns 37 px de largura e a letra caiu para 11 px.</li>
+    </ul>
+    <p>O mínimo recomendado para o dedo é <b>44 px</b>:</p>
+    <ul>
+      <li>Apple: 44 pt;</li>
+      <li>Android: 48 dp;</li>
+      <li>WCAG 2.5.5: 44 × 44 px.</li>
+    </ul>
+    <p>Com menos que isso, o dedo acerta o botão do lado. Foi esse o erro que você viu. Ligue <b>"Mostrar a área de toque"</b>, no alto, para ver as medidas.</p>
+    <p>Também deixei de lado o que os dados dizem:</p>
+    <ul>
+      <li><b>Em produção, contado em 4/12, 59 das 65 músicas só têm PDF, e só 1 tem a letra digitada.</b> O botão "Letra" fica apagado em quase todas as linhas. São três botões para músicas que quase sempre têm um ou dois formatos. Não consegui contar agora quantas têm a cifra e a partitura juntas.</li>
+      <li><b>O tom só vale na cifra digitada</b>, e hoje só uma música tem cifra digitada.</li>
+      <li><b>Mexer num canto é a exceção.</b> Na maioria das vezes, a pessoa abre a lista para conferir o que sai e muda um ou dois cantos.</li>
+    </ul>
+    <div class="nota"><b>O que tiro disso:</b> a linha deve mostrar o que sai e levar ao ajuste. O ajuste precisa de alvos grandes e deve mostrar só o que a música tem.</div>
+
+    <div class="galeria">
+      <figure class="figura" style="width:358px">
+        <div class="rotulo cinza">O original · commit 1a6e9e4 · está no app agora</div>
+        <div class="antes">
+          <div class="li"><span class="n" style="width:24px;height:24px;font-size:12px">1</span><div><small>Entrada</small><b>Eis que de longe vem o Senhor</b>
+            <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center">
+              <span class="mseg"><span class="alvo" style="height:32px;padding:0 10px;font-size:12px">Letra</span><span class="alvo on" style="height:32px;padding:0 10px;font-size:12px">Cifra</span><span class="alvo off" style="height:32px;padding:0 10px;font-size:12px">Partitura</span></span>
+              <span class="mtom"><span class="b alvo" style="width:32px;height:32px">−</span><span class="v">Em</span><span class="b alvo" style="width:32px;height:32px">+</span></span>
+            </div></div></div>
+          <div class="li"><span class="n" style="width:24px;height:24px;font-size:12px">2</span><div><small>Entrada</small><b>Ó vem, ó vem, Emanuel</b>
+            <div style="margin-top:10px"><span class="mseg"><span class="alvo off" style="height:32px;padding:0 10px;font-size:12px">Letra</span><span class="alvo off" style="height:32px;padding:0 10px;font-size:12px">Cifra</span><span class="alvo on" style="height:32px;padding:0 10px;font-size:12px">Partitura</span></span></div></div></div>
+        </div>
+        <figcaption>Botões de <b>32 px</b>, com formatos apagados que parecem tocáveis. Cada canto ocupa uns 105 px, então 32 cantos dão <b>3.400 px</b> de rolagem.</figcaption>
+      </figure>
+      <figure class="figura" style="width:358px">
+        <div class="rotulo vermelho">1ª mudança · compacta</div>
+        <div class="antes">
+          <div class="li" style="gap:10px;padding:10px 12px"><span class="n" style="width:20px;height:20px;font-size:11px">1</span><div><span style="font-size:12px;color:var(--tinta-2)">Entrada · </span><b>Eis que de longe vem o Senhor</b>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center">
+              <span class="mseg"><span class="alvo" style="height:28px;padding:0 8px;font-size:12px">Letra</span><span class="alvo on" style="height:28px;padding:0 8px;font-size:12px">Cifra</span><span class="alvo off" style="height:28px;padding:0 8px;font-size:12px">Partitura</span></span>
+              <span class="mtom"><span class="b alvo" style="width:32px;height:32px">−</span><span class="v">Em</span><span class="b alvo" style="width:32px;height:32px">+</span></span>
+            </div></div></div>
+          <div class="li" style="gap:10px;padding:10px 12px"><span class="n" style="width:20px;height:20px;font-size:11px">2</span><div><span style="font-size:12px;color:var(--tinta-2)">Entrada · </span><b>Ó vem, ó vem, Emanuel</b>
+            <div style="margin-top:6px"><span class="mseg"><span class="alvo off" style="height:28px;padding:0 8px;font-size:12px">Letra</span><span class="alvo off" style="height:28px;padding:0 8px;font-size:12px">Cifra</span><span class="alvo on" style="height:28px;padding:0 8px;font-size:12px">Partitura</span></span></div></div></div>
+        </div>
+        <figcaption>A linha ficou menor, mas o toque também (<b>28 px</b>). O momento se repete em cada canto, e os botões quebram embaixo do título.</figcaption>
+      </figure>
+      <figure class="figura" style="width:358px">
+        <div class="rotulo vermelho">2ª mudança · por momento</div>
+        <div class="antes">
+          <div class="cab">Entrada</div>
+          <div class="li" style="align-items:center;padding:8px 12px"><div style="flex:1"><b>Eis que de longe vem o Senhor</b></div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+              <span class="mseg"><span class="alvo" style="height:28px;padding:0 6px;font-size:11px">Letra</span><span class="alvo on" style="height:28px;padding:0 6px;font-size:11px">Cifra</span><span class="alvo off" style="height:28px;padding:0 6px;font-size:11px">Partitura</span></span>
+              <span class="mtom"><span class="b alvo" style="width:32px;height:32px">−</span><span class="v">Em</span><span class="b alvo" style="width:32px;height:32px">+</span></span>
+            </div></div>
+          <div class="li" style="align-items:center;padding:8px 12px"><div style="flex:1"><b>Ó vem, ó vem, Emanuel</b></div>
+            <span class="mseg"><span class="alvo off" style="height:28px;padding:0 6px;font-size:11px">Letra</span><span class="alvo off" style="height:28px;padding:0 6px;font-size:11px">Cifra</span><span class="alvo on" style="height:28px;padding:0 6px;font-size:11px">Partitura</span></span></div>
+        </div>
+        <figcaption>O pior dos três: botões de <b>37 × 28 px</b> com letra de 11 px, colados uns nos outros.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── 2. Antes da refatoração ───────────── -->
+  <section class="secao" id="antes-da-refatoracao">
+    <p class="sobretitulo">2 · Antes da refatoração do leiaute</p>
+    <h2>Como era na v0.2.0</h2>
+    <p>Até a v0.3.0, de 02/12, a montagem era uma página só, e o ajuste ficava no rodapé dela:</p>
+    <ul>
+      <li>o seletor <b>"Tipo de repertório"</b>, com Cifras ou Partituras;</li>
+      <li>ao lado, um botão <b>só com o ícone ⚙</b>, de 40 px, que abria o painel "Formato e tom por música". Um ponto no canto dele avisava que havia ajuste.</li>
+    </ul>
+    <p>No painel, cada música ocupava uma linha:</p>
+    <ul>
+      <li>à esquerda, o momento e o título, cortado numa linha só;</li>
+      <li>à direita, <b>[Cifra | Partitura]</b>;</li>
+      <li>embaixo, também à direita, o tom e o link "original (G)".</li>
+    </ul>
+    <p>A letra ainda não existia, então eram <b>só dois formatos</b>. Por isso a escolha cabia ao lado do título.</p>
+    <div class="galeria">
+      <figure class="figura" style="width:358px">
+        <div class="rotulo cinza">v0.2.0 · o rodapé da montagem, com o painel aberto</div>
+        <div class="velho">
+          <p class="v-rot">Tipo de repertório</p>
+          <div class="v-topo">
+            <span class="v-select alvo">Cifras<svg class="i"><use href="#i-baixo"/></svg></span>
+            <span class="v-icone alvo"><svg class="i"><use href="#i-ajustes"/></svg><span class="v-ponto"></span></span>
+          </div>
+          <div class="v-painel">
+            <div>
+              <div class="v-l1"><div class="txt"><small>Entrada</small><span class="v-tit">Eis que de longe vem o Senhor</span></div>
+                <span class="v-seg"><span class="alvo on"><svg class="i"><use href="#i-livro"/></svg>Cifra</span><span class="alvo off"><svg class="i"><use href="#i-partitura"/></svg>Partitura</span></span></div>
+              <div class="v-tom"><span class="v-link alvo">original (Em)</span><span class="v-tomrot">Tom</span><span class="mtom"><span class="b alvo" style="width:32px;height:32px">−</span><span class="v">Fm</span><span class="b alvo" style="width:32px;height:32px">+</span></span></div>
+            </div>
+            <div class="v-l1"><div class="txt"><small>Entrada</small><span class="v-tit">Ó vem, ó vem, Emanuel</span></div>
+              <span class="v-seg"><span class="alvo off"><svg class="i"><use href="#i-livro"/></svg>Cifra</span><span class="alvo on"><svg class="i"><use href="#i-partitura"/></svg>Partitura</span></span></div>
+            <div class="v-l1"><div class="txt"><small>Salmo</small><span class="v-tit">Salmo 79 — Iluminai a vossa face</span></div>
+              <span class="v-sempdf">Sem PDF</span></div>
+            <div class="v-l1"><div class="txt"><small>Aclamação</small><span class="v-tit">Aleluia — Mostrai-nos, Senhor</span></div>
+              <span class="v-seg"><span class="alvo on"><svg class="i"><use href="#i-livro"/></svg>Cifra</span><span class="alvo"><svg class="i"><use href="#i-partitura"/></svg>Partitura</span></span></div>
+          </div>
+          <div class="v-gerar"><svg class="i"><use href="#i-pdf"/></svg>Gerar PDF Unificado</div>
+        </div>
+        <figcaption>Redesenhada a partir do código do commit <code>189331c</code>, o último antes da refatoração, no tamanho real.</figcaption>
+      </figure>
+      <div style="width:408px;max-width:100%;display:flex;flex-direction:column;gap:14px">
+        <div class="cartao-doc"><span class="num">O QUE ERA BOM</span><b>Uma linha por música</b><p>O título à esquerda e a escolha à direita: dava para percorrer a lista de cima a baixo sem procurar nada. Cada música ocupava uns 50 px, o painel ficava fechado até alguém pedir e o ponto mostrava que havia ajuste.</p></div>
+        <div class="cartao-doc"><span class="num">O QUE NÃO ERA</span><b>Alvos pequenos e um botão escondido</b><p>Os botões tinham 28 px e o link "original" tinha 16 px de altura. O botão que abria o painel era só um ícone, difícil de descobrir, e hoje o app pede botão com texto. O título longo era cortado, e o formato que a música não tinha ficava apagado, mas ocupando espaço.</p></div>
+        <div class="cartao-doc"><span class="num">DÁ PARA APROVEITAR?</span><b>Sim: é a opção E, abaixo</b><p>A linha continua a mesma, com o título à esquerda e a escolha à direita, mas os botões passam para 44 px e só aparecem os formatos que a música tem. Assim, a maioria das linhas continua com um ou dois botões, como na v0.2. Três botões só aparecem nas músicas que têm letra, cifra e partitura. Em produção, só uma música tem texto digitado, então no máximo ela está nesse caso. O título pode ocupar duas linhas.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 3. O que as opções seguem ───────────── -->
+  <section class="secao" id="principios">
+    <p class="sobretitulo">3 · O que as opções seguem</p>
+    <h2>Quatro regras</h2>
+    <div class="cartoes">
+      <div class="cartao-doc"><span class="num">1</span><b>Alvo de 44 px ou mais</b><p>Cada coisa tocável tem pelo menos 44 px de altura. A linha que abre tem 60 px, as opções da folha têm 58 px e o tom tem 48 px.</p></div>
+      <div class="cartao-doc"><span class="num">2</span><b>Só o que a música tem</b><p>Formato que a música não tem não vira botão apagado. Com um formato só, não há o que escolher, e a linha mostra o texto "Só partitura", sem botão.</p></div>
+      <div class="cartao-doc"><span class="num">3</span><b>A linha diz o que sai</b><p>"Letra", "Cifra · G", "Partitura" ou "Só o título". O canto mudado ganha a marca dourada "ajustado". A lista serve para conferir de relance.</p></div>
+      <div class="cartao-doc"><span class="num">4</span><b>O que o app já faz</b><p>A linha de resumo que abre, como no "Quando cantar"; a folha que sobe de baixo, como na confirmação e no "Gerar PDF"; e o seletor grande do "Formato do PDF".</p></div>
+    </div>
+  </section>
+
+  <!-- ───────────── 4. As opções ───────────── -->
+  <section class="secao" id="opcoes">
+    <p class="sobretitulo">4 · As opções</p>
+    <h2>Cinco jeitos de ajustar um canto</h2>
+    <p>Os celulares funcionam: toque nos cantos, mude o formato e o tom, ou troque o "Formato do PDF" do alto. Os cantos são de exemplo e cobrem os casos:</p>
+    <ul>
+      <li>só a partitura;</li>
+      <li>cifra em PDF e partitura;</li>
+      <li>cifra digitada, com o tom;</li>
+      <li>sem nada.</li>
+    </ul>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Opção A · A linha abre uma folha</div>
+        <div class="fone" data-opcao="A"></div>
+        <figcaption>
+          <b>Cada canto é uma linha de 60 px</b> com o que sai à direita. Tocar abre a folha de baixo, só com o que a música tem:
+          <ul>
+            <li>os formatos, em linhas de 58 px, com a explicação de cada um ("O PDF da partitura") e a marca "o do repertório";</li>
+            <li>o tom, com botões de 48 px.</li>
+          </ul>
+          A escolha vale na hora, e "Pronto" fecha a folha. No computador, a folha vira uma janela no meio, como no "Gerar PDF".
+          <ul>
+            <li><span class="mais">+</span> Os maiores alvos das quatro opções, e a lista fica curta e fácil de conferir.</li>
+            <li><span class="mais">+</span> Usa os jeitos que o app já tem: o "Quando cantar" e a folha do PDF.</li>
+            <li><span class="mais">+</span> Tem espaço para crescer, por exemplo com o capotraste mais tarde.</li>
+            <li><span class="menos">−</span> Mudar um canto leva um toque a mais: abrir e depois escolher.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Opção B · A linha abre no lugar</div>
+        <div class="fone" data-opcao="B"></div>
+        <figcaption>
+          <b>A mesma linha de 60 px</b>, mas tocar abre o ajuste ali mesmo, embaixo dela. O formato fica no seletor grande de 44 px, igual ao do alto, e o tom também tem 44 px. Só um canto fica aberto por vez.
+          <ul>
+            <li><span class="mais">+</span> Não cobre a tela e mantém o contexto.</li>
+            <li><span class="mais">+</span> É a mudança mais simples de fazer no código.</li>
+            <li><span class="menos">−</span> A lista mexe ao abrir e fechar.</li>
+            <li><span class="menos">−</span> Os alvos são menores que na A (44 contra 58 px).</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Opção C · Só os ajustes</div>
+        <div class="fone" data-opcao="C"></div>
+        <figcaption>
+          <b>A seção mostra só os cantos já ajustados.</b> O botão "Ajustar um canto" (44 px) abre a lista dos cantos por momento, e escolher um abre a mesma folha da opção A.
+          <ul>
+            <li><span class="mais">+</span> A tela do Revisar fica a mais curta de todas, porque só aparece o que é exceção.</li>
+            <li><span class="menos">−</span> Mudar um canto leva três toques: "Ajustar", escolher o canto e escolher o formato.</li>
+            <li><span class="menos">−</span> Não dá para ver de relance como sai cada canto, só a contagem "7 em letra · 2 em partitura".</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo cinza">Opção D · A de antes, maior</div>
+        <div class="fone" data-opcao="D"></div>
+        <figcaption>
+          <b>O leiaute do commit, com alvos de 44 px</b>: o seletor ocupa a largura toda e mostra só os formatos que a música tem. Com um formato só, aparece o texto "Só partitura: o único formato desta música".
+          <ul>
+            <li><span class="mais">+</span> Mudar um canto é um toque só.</li>
+            <li><span class="mais">+</span> É a que menos muda o que você já conhece.</li>
+            <li><span class="menos">−</span> Cada canto fica com uns 130 px, e 32 cantos dão <b>4.200 px</b> de rolagem. Isso só aparece quando a lista é aberta, mas aberta fica pesada.</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Opção E · A de antes da refatoração, com 44 px <span class="recomendada">recomendada</span></div>
+        <div class="fone" data-opcao="E"></div>
+        <figcaption>
+          <b>O painel da v0.2.0, refeito.</b> Cada canto é uma linha com o momento e o título à esquerda, e o formato à direita, com os botões de 44 px e só os formatos que a música tem.
+          <ul>
+            <li>Com um formato só, aparece o texto "Só partitura", como na opção A.</li>
+            <li>Na cifra digitada, o tom fica embaixo, à direita, como era antes, com 44 px e o "Original (G)" ao lado.</li>
+            <li>O canto mudado ganha "· ajustado" ao lado do momento.</li>
+          </ul>
+          <ul>
+            <li><span class="mais">+</span> Mudar um canto é um toque só, e dá para ver o que sai de relance.</li>
+            <li><span class="mais">+</span> É o jeito que você já conhecia. O botão de abrir com ícone vira a linha "Formato e tom de cada canto", que já existe.</li>
+            <li><span class="mais">+</span> É pouco trabalho no código: só a linha muda.</li>
+            <li><span class="menos">−</span> Com três formatos, sobram uns 140 px para o título, que quebra em duas linhas. Veja o Santo, mais abaixo no celular. Em produção, isso só pode acontecer com uma música, a única com texto digitado.</li>
+            <li><span class="menos">−</span> A lista fica um pouco mais longa que na A, e cada canto com tom ganha uma segunda linha.</li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3>Lado a lado</h3>
+    <div class="tabela-rola">
+      <table class="comp">
+        <thead><tr><th></th><th>A · folha</th><th>B · no lugar</th><th>C · só os ajustes</th><th>D · a de antes, maior</th><th>E · a da v0.2, com 44 px</th><th>Hoje (o commit)</th></tr></thead>
+        <tbody>
+          <tr><th>Menor alvo de toque</th><td class="bom">48 px (opções: 58)</td><td class="bom">44 px</td><td class="bom">44 px</td><td class="bom">44 px</td><td class="bom">44 px</td><td class="ruim">32 px</td></tr>
+          <tr><th>Toques para mudar um canto</th><td>2 (+ "Pronto")</td><td>2</td><td>3 (+ "Pronto")</td><td class="bom">1</td><td class="bom">1</td><td>1</td></tr>
+          <tr><th>Lista aberta com 32 cantos</th><td>≈ 1.950 px</td><td>≈ 1.950 px, mais o aberto</td><td>só os ajustes</td><td class="ruim">≈ 4.200 px</td><td>≈ 2.300 px</td><td>≈ 3.400 px</td></tr>
+          <tr><th>Vê o que cada canto sai</th><td class="bom">sim, na linha</td><td class="bom">sim, na linha</td><td class="ruim">não, só a contagem</td><td>sim, no botão marcado</td><td>sim, no botão marcado</td><td>sim, no botão marcado</td></tr>
+          <tr><th>Já existe no app</th><td>"Quando cantar" e a folha do PDF</td><td>o acordeão do Montar</td><td>parte da A</td><td>o seletor do alto</td><td>o painel da v0.2.0</td><td>—</td></tr>
+          <tr><th>Trabalho no código</th><td>médio (uma folha nova)</td><td>pequeno</td><td>médio a grande</td><td>pequeno</td><td>pequeno</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ───────────── 5. A faixa do salvo ───────────── -->
+  <section class="secao" id="faixa">
+    <p class="sobretitulo">5 · A faixa do salvo</p>
+    <h2>"Agora não" precisa parecer botão</h2>
+    <p>Pus o "Agora não" sem borda. No fundo azul-claro da faixa, ele parecia texto, então não era essa a ideia. A ideia era o botão secundário do app, o que tem borda, ao lado do principal. Já troquei para ele (F1, abaixo). Mesmo assim, ele fica com 36 px de altura, como os botões pequenos do app. Por isso pus aqui mais duas opções de 44 px.</p>
+    <div class="faixas">
+      <figure class="faixa-fig">
+        <div class="rotulo vermelho">F0 · O que eu tinha feito</div>
+        <div class="faixa"><svg class="i"><use href="#i-pasta"/></svg><div class="txt"><b>Já há um repertório salvo para este tempo</b><small>Tempo do Advento · 32 cantos · 04/12/2026</small>
+          <div class="botoes"><span class="btn btn-pri alvo">Começar por ele</span><span class="btn btn-fantasma alvo">Agora não</span></div></div></div>
+        <figcaption>Sem borda, o "Agora não" se confunde com o texto.</figcaption>
+      </figure>
+      <figure class="faixa-fig">
+        <div class="rotulo cinza">F1 · No app agora</div>
+        <div class="faixa"><svg class="i"><use href="#i-pasta"/></svg><div class="txt"><b>Já há um repertório salvo para este tempo</b><small>Tempo do Advento · 32 cantos · 04/12/2026</small>
+          <div class="botoes"><span class="btn btn-pri alvo">Começar por ele</span><span class="btn btn-sec alvo">Agora não</span></div></div></div>
+        <figcaption>Com borda, agora parece botão, mas tem 36 px, abaixo do recomendado.</figcaption>
+      </figure>
+      <figure class="faixa-fig">
+        <div class="rotulo">F2 · Lado a lado, iguais <span class="recomendada">recomendada</span></div>
+        <div class="faixa"><svg class="i"><use href="#i-pasta"/></svg><div class="txt"><b>Já há um repertório salvo para este tempo</b><small>Tempo do Advento · 32 cantos · 04/12/2026</small>
+          <div class="botoes iguais"><span class="btn btn-pri alvo">Começar por ele</span><span class="btn btn-sec alvo">Agora não</span></div></div></div>
+        <figcaption>Dois botões de 44 px que dividem a largura. A faixa cresce só 8 px, e fica claro que são duas escolhas do mesmo tamanho.</figcaption>
+      </figure>
+      <figure class="faixa-fig">
+        <div class="rotulo cinza">F3 · Um embaixo do outro</div>
+        <div class="faixa"><svg class="i"><use href="#i-pasta"/></svg><div class="txt"><b>Já há um repertório salvo para este tempo</b><small>Tempo do Advento · 32 cantos · 04/12/2026</small>
+          <div class="botoes pilha"><span class="btn btn-pri alvo">Começar por ele</span><span class="btn btn-sec alvo">Agora não</span></div></div></div>
+        <figcaption>Os maiores alvos, mas a faixa fica com o dobro da altura e empurra os momentos para baixo.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────── 6. Recomendação ───────────── -->
+  <section class="secao" id="recomendacao">
+    <p class="sobretitulo">6 · Recomendação</p>
+    <h2>A opção E, com a faixa F2</h2>
+    <p><b>Na lista</b>, recomendo a E, que aproveita o jeito de antes da refatoração:</p>
+    <ul>
+      <li>o título à esquerda e a escolha à direita;</li>
+      <li>um toque para mudar um canto;</li>
+      <li>botões de 44 px, só com os formatos que a música tem.</li>
+    </ul>
+    <p>A E só piora com três formatos, quando o título fica estreito. Em produção, no máximo uma música está nesse caso, e mesmo nela o título só quebra em duas linhas, sem cortar nada.</p>
+    <p><b>Se preferir uma lista mais limpa</b>, com só o que sai em cada linha, a A é a outra boa escolha, com alvos ainda maiores, mas um toque a mais.</p>
+    <p><b>Na faixa</b>, recomendo F2: os mesmos dois botões, com 44 px e larguras iguais.</p>
+    <h3>O que muda no código (E + F2)</h3>
+    <ul>
+      <li>No <code>revisar.tsx</code>, a linha de cada canto fica assim:
+        <ul>
+          <li>à esquerda, o momento e o título, em até duas linhas;</li>
+          <li>à direita, o seletor com os formatos que a música tem, de 44 px. Com um formato só, a linha mostra o texto "Só …"; sem nenhum, "Só o título";</li>
+          <li>embaixo, o tom da cifra digitada, de 44 px.</li>
+        </ul>
+        O número sai.</li>
+      <li>Na <code>celebracao.tsx</code>, os dois botões da faixa ficam com 44 px e larguras iguais.</li>
+      <li>Nada muda no banco, no PDF nem no que se salva.</li>
+    </ul>
+    <div class="nota decidido"><b>Para você decidir:</b> (1) E, A, B, C ou D? (2) F1, F2 ou F3? (3) Se for a A: a escolha vale na hora, sem "Cancelar", como o resto do Revisar. Pode ser assim?</div>
+  </section>
+</div>
+
+<script>
+/* ───────────── Os cantos de exemplo ───────────── */
+const CANTOS = [
+  { momento: "Entrada", titulo: "Eis que de longe vem o Senhor", letra: true, cifra: "digitada", partitura: false, tom: "Em" },
+  { momento: "Entrada", titulo: "Ó vem, ó vem, Emanuel", letra: false, cifra: null, partitura: true },
+  { momento: "Ato penitencial", titulo: "Senhor, tende piedade (Advento)", letra: true, cifra: "digitada", partitura: false, tom: "Dm" },
+  { momento: "Salmo", titulo: "Salmo 79 — Iluminai a vossa face", letra: false, cifra: null, partitura: false },
+  { momento: "Aclamação", titulo: "Aleluia — Mostrai-nos, Senhor", letra: false, cifra: "pdf", partitura: true },
+  { momento: "Ofertório", titulo: "Bendito seja Deus", letra: false, cifra: "pdf", partitura: false },
+  { momento: "Santo", titulo: "Santo (Missa do Advento)", letra: true, cifra: "digitada", partitura: true, tom: "G" },
+  { momento: "Cordeiro", titulo: "Cordeiro de Deus", letra: false, cifra: "pdf", partitura: true },
+  { momento: "Comunhão", titulo: "Vem, Senhor Jesus", letra: true, cifra: "digitada", partitura: false, tom: "A" },
+  { momento: "Comunhão", titulo: "O Senhor virá", letra: false, cifra: null, partitura: true },
+  { momento: "Final", titulo: "Maranathá, vem, Senhor", letra: false, cifra: "pdf", partitura: false },
+];
+const FORMATOS = ["letra", "cifra", "partitura"];
+const ROT = { letra: "Letra", cifra: "Cifra", partitura: "Partitura" };
+const ICONE = { letra: "i-letra", cifra: "i-cifra", partitura: "i-partitura" };
+/* a ordem de troca do app (formatoQueSai) */
+const PREF = { letra: ["letra", "cifra", "partitura"], cifra: ["cifra", "letra", "partitura"], partitura: ["partitura", "cifra", "letra"] };
+const TONS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+const ic = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+const tem = (c, f) => Boolean(c[f]);
+const disponiveis = (c) => FORMATOS.filter((f) => tem(c, f));
+const queSai = (c, pedido) => PREF[pedido].find((f) => tem(c, f)) ?? null;
+const digitada = (c) => c.cifra === "digitada";
+const temEscolha = (c) => disponiveis(c).length > 1;
+const eLista = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(", ") + " nem " + xs[xs.length - 1] : xs[0]);
+function transpor(tom, d) {
+  const menor = tom.endsWith("m");
+  const raiz = menor ? tom.slice(0, -1) : tom;
+  return TONS[(TONS.indexOf(raiz) + d + 12) % 12] + (menor ? "m" : "");
+}
+
+/* o estado de cada celular: o formato do repertório, o formato próprio e o tom de cada canto */
+const estados = {}, ui = {};
+for (const op of ["A", "B", "C", "D", "E"]) {
+  estados[op] = { global: "letra", proprio: { 4: "partitura" }, tom: { 6: "A" } };
+  ui[op] = { aberto: true, folha: null, picker: false, expandido: op === "B" ? 0 : null };
+}
+/* o Santo, ajustado para a cifra em Lá, mostra a marca "ajustado" */
+for (const op of ["A", "B", "C", "D", "E"]) estados[op].proprio[6] = "cifra";
+
+const efetivo = (st, i) => st.proprio[i] ?? queSai(CANTOS[i], st.global);
+const comTom = (st, i) => efetivo(st, i) === "cifra" && digitada(CANTOS[i]);
+const tomDe = (st, i) => st.tom[i] ?? CANTOS[i].tom;
+function saidaTexto(st, i) {
+  const f = efetivo(st, i);
+  if (!f) return "Só o título";
+  return ROT[f] + (comTom(st, i) ? " · " + tomDe(st, i) : "");
+}
+const formatoProprio = (st, i) => st.proprio[i] !== undefined && st.proprio[i] !== queSai(CANTOS[i], st.global);
+const outroTom = (st, i) => comTom(st, i) && st.tom[i] !== undefined && st.tom[i] !== CANTOS[i].tom;
+const ajustado = (st, i) => formatoProprio(st, i) || outroTom(st, i);
+
+function resumo(st) {
+  const conta = { letra: 0, cifra: 0, partitura: 0, nada: 0 };
+  CANTOS.forEach((_, i) => conta[efetivo(st, i) ?? "nada"]++);
+  const ordem = [st.global, ...FORMATOS.filter((f) => f !== st.global)];
+  return [...ordem.map((f) => conta[f] && `${conta[f]} em ${ROT[f].toLowerCase()}`), conta.nada && `${conta.nada} só com o título`].filter(Boolean).join(" · ");
+}
+function ajustesTexto(st) {
+  const p = CANTOS.filter((_, i) => formatoProprio(st, i)).length;
+  const t = CANTOS.filter((_, i) => outroTom(st, i)).length;
+  return [`${CANTOS.length} cantos`, p && `${p} com formato próprio`, t && `${t} em outro tom`, !p && !t && "nenhum ajuste"].filter(Boolean).join(" · ");
+}
+
+/* ───────────── As partes da tela ───────────── */
+function topo(st) {
+  return `<div class="cartao-missa"><b>Tempo do Advento</b><small>Repertório do tempo</small></div>
+    <p class="g-rot">Formato do PDF</p>
+    <div class="seg" role="group" aria-label="Formato do PDF">${FORMATOS.map((f) => `<button type="button" class="alvo" data-acao="global" data-f="${f}" aria-pressed="${st.global === f}">${ic(ICONE[f])}${ROT[f]}s</button>`).join("")}</div>
+    <p class="contagem">${resumo(st)}</p>
+    <p class="ajuda">Vale para todos os cantos; o que não tem o formato sai no próximo que tiver.</p>`;
+}
+function abre(st, u) {
+  return `<button type="button" class="abre alvo" data-acao="alternar" aria-expanded="${u.aberto}"><span class="txt"><b>Formato e tom de cada canto</b><small>${ajustesTexto(st)}</small></span>${ic(u.aberto ? "i-cima" : "i-baixo")}</button>`;
+}
+const salvar = () => `<p class="g-rot">Salvar como</p><div class="stub">◉ Novo repertório · Tempo do Advento — 04/12/2026</div>`;
+
+/* a linha de resumo: o momento, o título e o que sai; a de um formato só não é botão */
+function linhaResumo(st, i, acao, chev = "i-chev", expandida, semMomento = false) {
+  const c = CANTOS[i];
+  const txt = `<span class="txt">${semMomento ? "" : `<small>${c.momento}</small>`}<b>${c.titulo}</b></span>`;
+  if (!temEscolha(c)) {
+    const f = efetivo(st, i);
+    const saida = f ? `<span class="saida cinza">Só ${ROT[f].toLowerCase()}</span>` : `<span class="saida ambar">Só o título</span>`;
+    return `<div class="linha">${txt}${saida}<span class="sem-chev"></span></div>`;
+  }
+  const exp = expandida === undefined ? "" : ` aria-expanded="${expandida}"`;
+  return `<button type="button" class="linha alvo" data-acao="${acao}" data-i="${i}"${exp}>${txt}<span class="saida">${saidaTexto(st, i)}${ajustado(st, i) ? "<em>ajustado</em>" : ""}</span>${ic(chev)}</button>`;
+}
+
+const DETALHE = (c, f) => ({ letra: "A letra digitada, sem os acordes", cifra: digitada(c) ? "A cifra digitada, no tom que escolher" : "O PDF da cifra", partitura: "O PDF da partitura" })[f];
+function falta(c) {
+  const sem = FORMATOS.filter((f) => !tem(c, f)).map((f) => ROT[f].toLowerCase());
+  return sem.length ? `<p class="falta">Esta música não tem ${eLista(sem)}.</p>` : "";
+}
+
+/* a folha do canto (A e C) */
+function folhaDoCanto(st, i) {
+  const c = CANTOS[i], f = efetivo(st, i), padrao = queSai(c, st.global);
+  let h = `<div class="alca"></div><p class="f-sobre">${c.momento}</p><h5 class="f-tit">${c.titulo}</h5>
+    <p class="g-rot">Formato</p><div class="opcoes" role="radiogroup" aria-label="Formato">` +
+    disponiveis(c).map((x) => `<button type="button" class="opcao alvo" role="radio" aria-checked="${f === x}" data-acao="formato" data-i="${i}" data-f="${x}">${ic(ICONE[x])}<span class="txt"><b>${ROT[x]}${x === padrao ? '<span class="padrao">o do repertório</span>' : ""}</b><small>${DETALHE(c, x)}</small></span><span class="radio"></span></button>`).join("") +
+    `</div>${falta(c)}`;
+  if (comTom(st, i)) {
+    h += `<p class="g-rot">Tom</p><div class="tom-linha"><button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="-1" aria-label="Baixar meio tom">${ic("i-menos")}</button><span class="tom-valor">${tomDe(st, i)}</span><button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="1" aria-label="Subir meio tom">${ic("i-mais")}</button></div>` +
+      (outroTom(st, i) ? `<button type="button" class="link-btn alvo" data-acao="original" data-i="${i}">${ic("i-volta")}Voltar ao tom original (${c.tom})</button>` : `<p class="reserva">No tom original</p>`);
+  }
+  return h + `<button type="button" class="btn btn-pri largo alvo" data-acao="fechar">Pronto</button>`;
+}
+
+/* a lista dos cantos para escolher (C) */
+function folhaDaEscolha(st) {
+  let h = `<div class="alca"></div><div class="pk-topo"><h5 class="f-tit">Qual canto?</h5><button type="button" class="btn btn-sec m44 alvo" data-acao="fechar">Fechar</button></div>`;
+  let momento = null, aberta = false;
+  CANTOS.forEach((c, i) => {
+    if (c.momento !== momento) {
+      if (aberta) h += `</div>`;
+      h += `<p class="pk-grupo">${c.momento}</p><div class="lista">`;
+      momento = c.momento; aberta = true;
+    }
+    h += linhaResumo(st, i, "abrir", "i-chev", undefined, true);
+  });
+  return h + (aberta ? `</div>` : "");
+}
+
+/* o ajuste no lugar (B) e o seletor de cada canto (D) */
+function seletorDoCanto(st, i) {
+  const c = CANTOS[i], f = efetivo(st, i);
+  let h = `<div class="seg seg-canto" role="group" aria-label="Formato de ${c.titulo}">${disponiveis(c).map((x) => `<button type="button" class="alvo" data-acao="formato" data-i="${i}" data-f="${x}" aria-pressed="${f === x}">${ic(ICONE[x])}${ROT[x]}</button>`).join("")}</div>${falta(c)}`;
+  if (comTom(st, i))
+    h += `<div class="tom-b"><span class="rot">Tom</span>${outroTom(st, i) ? `<button type="button" class="link-btn alvo" data-acao="original" data-i="${i}">${ic("i-volta")}Original</button>` : ""}<button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="-1" aria-label="Baixar meio tom">${ic("i-menos")}</button><span class="tom-valor">${tomDe(st, i)}</span><button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="1" aria-label="Subir meio tom">${ic("i-mais")}</button></div>`;
+  return h;
+}
+
+/* a linha da opção E: o painel da v0.2.0 com 44 px (o título à esquerda, os formatos que a música tem à direita) */
+function linhaE(st, i) {
+  const c = CANTOS[i], f = efetivo(st, i);
+  const direita = !temEscolha(c)
+    ? (f ? `<span class="saida cinza">Só ${ROT[f].toLowerCase()}</span>` : `<span class="saida ambar">Só o título</span>`)
+    : `<div class="seg seg-e" role="group" aria-label="Formato de ${c.titulo}">${disponiveis(c).map((x) => `<button type="button" class="alvo" data-acao="formato" data-i="${i}" data-f="${x}" aria-pressed="${f === x}">${ROT[x]}</button>`).join("")}</div>`;
+  const tom = comTom(st, i)
+    ? `<div class="tom-e">${outroTom(st, i) ? `<button type="button" class="link-btn alvo" data-acao="original" data-i="${i}">${ic("i-volta")}Original (${c.tom})</button>` : ""}<span class="rot">Tom</span><button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="-1" aria-label="Baixar meio tom">${ic("i-menos")}</button><span class="tom-valor">${tomDe(st, i)}</span><button type="button" class="tom-btn alvo" data-acao="tom" data-i="${i}" data-d="1" aria-label="Subir meio tom">${ic("i-mais")}</button></div>`
+    : "";
+  return `<div class="linha-e"><div class="topo-e"><span class="txt"><small>${c.momento}${ajustado(st, i) ? " <em>· ajustado</em>" : ""}</small><b>${c.titulo}</b></span>${direita}</div>${tom}</div>`;
+}
+
+const SECOES = {
+  A: (st, u) => abre(st, u) + (u.aberto ? `<div class="lista">${CANTOS.map((_, i) => linhaResumo(st, i, "abrir")).join("")}</div>` : ""),
+  B: (st, u) => abre(st, u) + (u.aberto ? `<div class="lista">${CANTOS.map((c, i) => {
+      const aberto = u.expandido === i;
+      const linha = linhaResumo(st, i, "expandir", aberto ? "i-cima" : "i-baixo", aberto);
+      return aberto && temEscolha(c) ? `<div class="bloco-b">${linha}<div class="painel">${seletorDoCanto(st, i)}</div></div>` : linha;
+    }).join("")}</div>` : ""),
+  C: (st) => {
+    const aj = CANTOS.map((_, i) => i).filter((i) => ajustado(st, i));
+    return `<p class="g-rot">Ajustes de cada canto</p><div class="lista">` +
+      (aj.length ? aj.map((i) => linhaResumo(st, i, "abrir")).join("") : `<p class="vazio">Nenhum: todos os cantos saem no formato do PDF, acima.</p>`) +
+      `<div class="pe"><button type="button" class="btn btn-sec largo alvo" data-acao="escolher">${ic("i-mais")}Ajustar um canto</button></div></div>`;
+  },
+  E: (st, u) => abre(st, u) + (u.aberto ? `<div class="lista">${CANTOS.map((_, i) => linhaE(st, i)).join("")}</div>` : ""),
+  D: (st, u) => abre(st, u) + (u.aberto ? `<ol class="lista lista-d">${CANTOS.map((c, i) => {
+      const f = efetivo(st, i);
+      const ctl = temEscolha(c) ? seletorDoCanto(st, i)
+        : f ? `<p class="unico">Só ${ROT[f].toLowerCase()}: o único formato desta música</p>`
+        : `<p class="unico"><span class="saida ambar">Só o título</span> sem letra, cifra nem partitura</p>`;
+      return `<li><span class="num">${i + 1}</span><div class="txt"><small>${c.momento}</small><b>${c.titulo}</b>${ctl}</div></li>`;
+    }).join("")}</ol>` : ""),
+};
+
+function montar(op) {
+  const fone = document.querySelector(`.fone[data-opcao="${op}"]`);
+  fone.innerHTML = `<div class="f-status"><span>9:41</span><i></i></div>
+    <div class="f-topo"><button type="button" class="f-voltar" aria-label="Voltar">${ic("i-voltar")}</button><h4>Revisar e gerar</h4><button type="button" class="btn btn-sec">Compartilhar</button></div>
+    <div class="f-tela"><div class="conteudo"></div></div>
+    <div class="f-barra"><button type="button" class="btn btn-pri largo alvo">${ic("i-pdf")}Gerar PDF · ${CANTOS.length} cantos</button></div>
+    <div class="fundo" data-acao="fechar"></div><div class="folha" role="dialog" aria-modal="true"></div>`;
+  fone.addEventListener("click", (e) => {
+    const alvo = e.target.closest("[data-acao]");
+    if (!alvo || !fone.contains(alvo)) return;
+    const st = estados[op], u = ui[op], i = Number(alvo.dataset.i);
+    switch (alvo.dataset.acao) {
+      case "global": st.global = alvo.dataset.f; st.proprio = {}; break;
+      case "alternar": u.aberto = !u.aberto; break;
+      case "abrir": u.picker = false; u.folha = i; break;
+      case "expandir": u.expandido = u.expandido === i ? null : i; break;
+      case "escolher": u.picker = true; u.folha = null; break;
+      case "fechar": u.folha = null; u.picker = false; break;
+      case "formato": {
+        const f = alvo.dataset.f;
+        if (f === queSai(CANTOS[i], st.global)) delete st.proprio[i]; else st.proprio[i] = f;
+        break;
+      }
+      case "tom": {
+        const novo = transpor(tomDe(st, i), Number(alvo.dataset.d));
+        if (novo === CANTOS[i].tom) delete st.tom[i]; else st.tom[i] = novo;
+        break;
+      }
+      case "original": delete st.tom[i]; break;
+    }
+    desenhar(op);
+  });
+  desenhar(op);
+}
+
+function desenhar(op) {
+  const fone = document.querySelector(`.fone[data-opcao="${op}"]`);
+  const st = estados[op], u = ui[op];
+  fone.querySelector(".conteudo").innerHTML = topo(st) + SECOES[op](st, u) + salvar();
+  const folha = fone.querySelector(".folha");
+  if (u.folha !== null) { folha.innerHTML = folhaDoCanto(st, u.folha); folha.classList.remove("alta"); fone.classList.add("com-folha"); }
+  else if (u.picker) { folha.innerHTML = folhaDaEscolha(st); folha.classList.add("alta"); fone.classList.add("com-folha"); }
+  else fone.classList.remove("com-folha");
+  if (document.body.classList.contains("toque")) requestAnimationFrame(medirAlvos);
+}
+
+/* ───────────── A área de toque ───────────── */
+function medirAlvos() {
+  document.querySelectorAll(".alvo").forEach((el) => {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w) return;
+    el.dataset.tam = `${w}×${h}`;
+    el.dataset.ok = w >= 44 && h >= 44 ? "1" : "0";
+  });
+}
+document.getElementById("chave-toque").addEventListener("click", (e) => {
+  const ligado = document.body.classList.toggle("toque");
+  e.currentTarget.setAttribute("aria-pressed", ligado);
+  if (ligado) medirAlvos();
+});
+
+/* ───────────── O tema ───────────── */
+document.querySelectorAll("[data-tema]").forEach((b) => b.addEventListener("click", () => {
+  const t = b.dataset.tema;
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+}));
+
+["A", "B", "C", "D", "E"].forEach(montar);
+document.fonts?.ready.then(() => document.body.classList.contains("toque") && medirAlvos());
+</script>
+</body>
+</html>

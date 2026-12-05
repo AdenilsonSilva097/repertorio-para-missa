@@ -1,4 +1,4 @@
-// Versão do app: 0.5.0. Mudar esta linha a cada release faz o app instalado mostrar "Há uma versão nova"
+// Versão do app: 0.6.0. Mudar esta linha a cada release faz o app instalado mostrar "Há uma versão nova"
 // (o navegador só procura o service worker novo quando este arquivo muda).
 //
 // v4: não guarda as trocas de tela (RSC) e não assume sozinho: a versão nova espera o "Atualizar" do

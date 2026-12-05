@@ -22,13 +22,13 @@ export type Livro =
   | "antifonario_missal"
   | "missal_romano";
 
-/** Os livros que dá para escolher (no cadastro e no filtro da lista). */
+/** As fontes que dá para escolher (no cadastro e no filtro da lista). Na tela, "Fonte": nem todas são livros. */
 export const LIVROS: { valor: Livro; rotulo: string }[] = [
   { valor: "gradual_simples", rotulo: "Gradual Simples" },
   { valor: "gradual_romano", rotulo: "Gradual Romano" },
   { valor: "hinario_cnbb", rotulo: "Hinário Litúrgico da CNBB" },
   { valor: "albuns_cnbb", rotulo: "Álbuns da CNBB" },
-  { valor: "outro", rotulo: "Outro livro" },
+  { valor: "outro", rotulo: "Outra fonte" },
 ];
 
 /** Os de antes da 014: ainda se leem e têm nome, mas não se escolhem. */
@@ -287,7 +287,7 @@ export function rotuloCurtoDaFonte(f: Pick<Fonte, "livro" | "nome_livro" | "volu
     albuns_cnbb: "Álbum da CNBB",
     antifonario_missal: "Antifonário do Missal",
     missal_romano: "Missal Romano",
-    outro: "Outro livro",
+    outro: "Outra fonte",
   };
   if (f.livro === "outro") return f.nome_livro ?? CURTOS.outro;
   return f.volume ? `${CURTOS[f.livro]} vol. ${f.volume}` : CURTOS[f.livro];

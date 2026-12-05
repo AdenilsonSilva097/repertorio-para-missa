@@ -65,7 +65,11 @@ export function LinhaDoCanto({
           type="button"
           aria-pressed={escolhida}
           onClick={aoAlternar}
-          className={cn("flex min-w-0 flex-1 items-start gap-3 px-3 pt-3 text-left", temLinks ? "pb-2" : "pb-3")}
+          // min-h-11: a música sem autor, fonte nem etiqueta (uma linha só) ficava com 39 px de toque.
+          className={cn(
+            "flex min-h-11 min-w-0 flex-1 items-start gap-3 px-3 pt-3 text-left",
+            temLinks ? "pb-2" : "pb-3"
+          )}
         >
           <span
             aria-hidden
@@ -102,14 +106,14 @@ export function LinhaDoCanto({
             )}
           </span>
         </button>
-        {/* O ícone da observação: um toque só dele, de 40px (o círculo dourado é menor). */}
+        {/* O ícone da observação: um toque só dele, de 44 px (o círculo dourado é menor). */}
         {musica.observacao && (
           <button
             type="button"
             onClick={aoVerObservacao}
             aria-label={`Observação de "${musica.titulo}"`}
             title="Ver a observação"
-            className="group mr-1 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-dourado-texto"
+            className="group mr-0.5 mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-dourado-texto"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-dourado-suave transition-colors group-hover:bg-dourado/25">
               <IconeDaObservacao aria-hidden className="h-4 w-4" />

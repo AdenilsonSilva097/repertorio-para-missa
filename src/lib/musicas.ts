@@ -2,7 +2,7 @@
  * Rótulos de uma música para as telas (a lista, a música e o Montar): os autores, onde ela vale e o filtro
  * do que ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
  */
-import { NOME_DO_COMUM } from "@/lib/catalogo";
+import { nasMissasDa, NOME_DO_COMUM } from "@/lib/catalogo";
 import { lerFontes, rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 import { ampliacoes, juntar, nasCelebracoes, type Indicacao } from "@/lib/indicacoes";
 import type { Comum, CorLiturgica } from "@/lib/liturgia";
@@ -38,6 +38,11 @@ export type Destino = {
    * a que a fonte ou outra ficha da indicação já a leva.
    */
   nasMemorias: string | null;
+  /**
+   * "e nas missas da Vigília, da Noite, da Aurora e do Dia", "e na Vigília de Pentecostes": a ficha da celebração
+   * vale também nas missas dela (lib/missas.ts), menos as que a indicação já cita.
+   */
+  nasMissas: string | null;
 };
 
 /** "no Comum dos Mártires", "nos Comuns dos Mártires, dos Pastores e das Virgens". */
@@ -47,8 +52,9 @@ function nosComuns(comuns: Comum[]): string {
 }
 
 /**
- * Onde uma indicação vale: todas as missas, o tempo (com as semanas) ou cada missa, com o que a fonte amplia
- * e, no Comum dos Santos e Santas, as memórias dos outros Comuns.
+ * Onde uma indicação vale: todas as missas, o tempo (com as semanas) ou cada missa, com o que a fonte amplia,
+ * no Comum dos Santos e Santas as memórias dos outros Comuns e, na celebração com mais de uma missa (o Natal, as
+ * vigílias), as missas dela.
  */
 export function destinosDaIndicacao(
   ind: Indicacao,
@@ -56,7 +62,9 @@ export function destinosDaIndicacao(
   fontes: Fonte[],
 ): Destino[] {
   if (ind.abrangencia === "todas")
-    return [{ chave: "todas", texto: "Todas as missas", cor: null, amplia: null, nasMemorias: null }];
+    return [
+      { chave: "todas", texto: "Todas as missas", cor: null, amplia: null, nasMemorias: null, nasMissas: null },
+    ];
   if (ind.abrangencia === "tempo_liturgico")
     return [
       {
@@ -67,6 +75,7 @@ export function destinosDaIndicacao(
         cor: corDoTempo(ind.tempo_liturgico),
         amplia: null,
         nasMemorias: null,
+        nasMissas: null,
       },
     ];
   const amplia = ampliacoes(ind, fontes, (id) => missaPorId(id)?.chave ?? null);
@@ -88,6 +97,7 @@ export function destinosDaIndicacao(
         ? daFicha.map((a) => `e, pelo ${rotuloCurtoDaFonte(a.fonte)}, ${nasCelebracoes(a.extras)}`).join("; ")
         : null,
       nasMemorias,
+      nasMissas: m?.chave ? nasMissasDa(m.chave, chaves) : null,
     };
   });
 }

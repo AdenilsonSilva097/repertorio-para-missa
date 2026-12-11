@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–016 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–018 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -24,6 +24,7 @@
 --    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte;
 --    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição;
 --    só a letra, sem acordes (016): com refrão e com as marcas "1." e "R.".
+--    as missas de uma celebração (018): só na Missa da Noite do Natal, só na Vigília de Pentecostes.
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio; o do
@@ -873,6 +874,36 @@ R. Piedade, piedade, piedade de nós!
 3. Senhor, que intercedeis por nós junto a Deus Pai que nos perdoa,
 R. Piedade, piedade, piedade de nós!$c$,
  NULL, '[]');
+
+-- --------------------------------------------------------------------------------------------
+-- As missas de uma celebração (018): as quatro do Natal e as das vigílias.
+--  · 77: só na Missa da Noite do Natal (Entrada), com a fonte Gradual Romano da mesma missa: "Própria"
+--    nela; não aparece no "Natal do Senhor" nem nas outras três. A 13 ("Noite feliz de Belém", do Natal
+--    do Senhor) aparece nas quatro, com a etiqueta "Natal".
+--  · 78: só na Vigília de Pentecostes (Entrada); a 71 ("O justo crescerá") é Ofertório também na Vigília
+--    de São João Batista, pela celebração (sem a Entrada do Comum dos Santos: a celebração citada vence).
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000077', 'Tu és meu Filho, eu hoje te gerei', 'Sl 2', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Entrada"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:natal:noite')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+[G]O Senhor me [C]disse: tu és meu [D]Filho,
+[Em]eu hoje te ge[C]rei, ale[D]lu[G]ia!
+{eoc}$c$,
+ 'G', '[{"livro":"gradual_romano","parte":"tempo:natal:noite","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000078', 'Quem tem sede venha a mim', 'Jo 7,37-39', 'Frei Bento Lima',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Entrada"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:pentecostes:vigilia')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c$[D]Quem tem sede [G]venha a mim e [A]beba,
+[D]do seu seio [G]correrão rios de água [A]vi[D]va.$c$,
+ 'D', '[]');
 
 -- O app antigo grava só as colunas de antes; o trigger monta a indicação (com a ficha da fonte).
 INSERT INTO musicas (id, titulo, autor_letra, momentos, abrangencia, missa_id, cifra_chordpro, tom_original, fontes)

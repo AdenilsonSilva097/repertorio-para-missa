@@ -6,9 +6,9 @@
  *   decididos pela Tabela dos dias litúrgicos ([calendario.ts](./calendario.ts)).
  * - Regras do Brasil conferidas nos Diretórios da Liturgia da CNBB (2024 a 2026): Epifania, Ascensão,
  *   São Pedro e São Paulo, Assunção e Todos os Santos no domingo; Aparecida; os santos do próprio.
- * - Missa da tarde: sábado a partir das 16h já é a do domingo; a véspera de Natal, Epifania, Pentecostes,
- *   São João Batista, São Pedro e São Paulo e Assunção tem a missa vespertina da vigília; sábado santo à
- *   noite é a Vigília Pascal.
+ * - Missa da tarde: sábado a partir das 16h já é a do domingo; a véspera de Natal, Epifania, Ascensão,
+ *   Pentecostes, São João Batista, São Pedro e São Paulo e Assunção tem a missa vespertina da vigília; sábado
+ *   santo à noite é a Vigília Pascal.
  */
 import { anoCivil, deTexto, dia, diaDaPascoa, diaDaSemana, DIA_MS, paraTexto } from "./datas";
 import { calendarioDoAno, vigiliaDe } from "./calendario";

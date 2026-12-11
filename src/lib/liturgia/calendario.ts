@@ -298,6 +298,7 @@ export function vigiliaDe(data: string): string | null {
   const especiais: Record<string, string> = {
     "Natal de Nosso Senhor Jesus Cristo": "Vigília do Natal",
     "Epifania do Senhor": "Vigília da Epifania",
+    "Ascensão do Senhor": "Vigília da Ascensão",
     "Domingo de Pentecostes": "Vigília de Pentecostes",
   };
   const doDia = cache.get(Number(data.slice(0, 4)))!.get(data)!;

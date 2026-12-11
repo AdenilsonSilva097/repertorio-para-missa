@@ -202,7 +202,7 @@ function LinhaDaIndicacao({
         ? ""
         : destinos[0]?.texto ?? "";
   const amplia = destinos.flatMap((d) => (d.amplia ? [d.amplia] : []));
-  const nasMemorias = destinos.flatMap((d) => (d.nasMemorias ? [d.nasMemorias] : []));
+  const nasMemorias = destinos.flatMap((d) => [d.nasMemorias, d.nasMissas].filter((t): t is string => Boolean(t)));
   const convite = (texto: string) => <span className="font-semibold text-primary">{texto}</span>;
 
   return (
@@ -240,7 +240,8 @@ function LinhaDaIndicacao({
               {texto}
             </span>
           ))}
-          {/* Sem o ícone do livro: não é a fonte, é a ficha do Comum dos Santos e Santas. */}
+          {/* Sem o ícone do livro: não é a fonte, é a ficha (do Comum dos Santos e Santas, da celebração com
+              mais de uma missa). */}
           {nasMemorias.map((texto) => (
             <span key={texto} className="mt-0.5 block text-xs text-muted-foreground">
               {texto}
@@ -562,6 +563,9 @@ function MissasDaIndicacao({
                   )}
                   {d?.nasMemorias && (
                     <span className="mt-0.5 block text-xs text-muted-foreground">{d.nasMemorias}</span>
+                  )}
+                  {d?.nasMissas && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{d.nasMissas}</span>
                   )}
                 </span>
                 <button

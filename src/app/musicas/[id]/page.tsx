@@ -302,6 +302,7 @@ function Destinos({
             {d.texto}
             {d.amplia && <span className="block text-xs text-muted-foreground">{d.amplia}</span>}
             {d.nasMemorias && <span className="block text-xs text-muted-foreground">{d.nasMemorias}</span>}
+            {d.nasMissas && <span className="block text-xs text-muted-foreground">{d.nasMissas}</span>}
           </span>
         </li>
       ))}

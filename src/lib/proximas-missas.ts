@@ -3,6 +3,7 @@
  * (o repertório é da missa, para qualquer ano): a data só aparece na lista, como informação (`quando`), e não
  * sai dela — escolher na lista é escolher a missa (e o tempo em que ela cai), como na janela das missas.
  */
+import { missasDa } from "./catalogo";
 import { corDaMissa, type MissaDoCadastro } from "./missas";
 import { diaLiturgico, diasLiturgicos, type CorLiturgica, type DiaLiturgico } from "./liturgia";
 import { deTexto, dia, diaDaSemana, paraTexto } from "./liturgia/datas";
@@ -53,8 +54,6 @@ function detalheDo(d: DiaLiturgico, chave: string): string | null {
   if (chave === "tempo:vigilia-pascal") return "Tríduo Pascal · à noite";
   if (chave === "tempo:quinta-santa") return "Tríduo Pascal · Missa da Ceia do Senhor";
   if (d.precedencia === 1 && d.tempo === "semana_santa") return "Tríduo Pascal";
-  // O catálogo tem uma missa só para o Natal: a da noite de 24 e as do dia 25.
-  if (chave === "tempo:natal") return "Solenidade · também a missa da noite de 24";
   const partes: string[] = [];
   if (d.grau === "solenidade") partes.push("Solenidade");
   else if (d.grau === "festa") partes.push("Festa");
@@ -67,9 +66,13 @@ function detalheDo(d: DiaLiturgico, chave: string): string | null {
  * As missas de hoje até o segundo domingo: os domingos, as solenidades, as festas, a Quarta-feira de Cinzas,
  * Finados e o Tríduo (precedência até 8, com chave no catálogo). As memórias e os dias de semana ficam na janela.
  *
- * A missa da tarde segue o motor (`diaLiturgico`): no sábado a partir das 16h, já é a do domingo; na véspera do
- * Natal (e das outras vigílias), a da vigília; no Sábado Santo, a Vigília Pascal. O Sábado Santo da lista também
- * vira a Vigília Pascal. Uma missa aparece uma vez só; a que não está em `missas` (pela chave) fica de fora.
+ * A celebração com mais de uma missa (`missasDa`) traz as dela, cada uma no seu dia: a da vigília na véspera, à
+ * tarde (antes da celebração); no Natal, também a da noite de 24 e, no dia 25, a da aurora e a do dia, no lugar
+ * do "Natal do Senhor". A da véspera que já passou fica de fora.
+ *
+ * A missa da tarde segue o motor (`diaLiturgico`): no sábado a partir das 16h, já é a do domingo; na véspera de
+ * uma vigília, a da vigília (que vem com a celebração); no Sábado Santo, a Vigília Pascal. O Sábado Santo da lista
+ * também vira a Vigília Pascal. Uma missa aparece uma vez só; a que não está em `missas` (pela chave) fica de fora.
  */
 export function proximasMissas(agora: Date, missas: MissaDoCadastro[]): ProximaMissa[] {
   const porChave = new Map(missas.flatMap((m) => (m.chave ? [[m.chave, m] as const] : [])));
@@ -83,11 +86,21 @@ export function proximasMissas(agora: Date, missas: MissaDoCadastro[]): ProximaM
   };
 
   const hoje = dataDeHoje(agora);
-  let inicio = deTexto(hoje);
+  const nHoje = deTexto(hoje);
+  let inicio = nHoje;
 
-  // A missa da tarde que já é a do dia seguinte.
+  /** "Hoje · Dom 6/12", "Amanhã · Seg 7/12", "Ter 8/12"; com a hora, "Hoje à tarde", "Amanhã à noite · Qui 24/12". */
+  const rotulo = (n: number, hora?: "à tarde" | "à noite") => {
+    const data = diaCurto(paraTexto(n));
+    const dias = n - nHoje;
+    if (!hora) return dias === 0 ? `Hoje · ${data}` : dias === 1 ? `Amanhã · ${data}` : data;
+    return dias === 0 ? `Hoje ${hora}` : dias === 1 ? `Amanhã ${hora} · ${data}` : `${data} ${hora}`;
+  };
+
+  // A missa da tarde que já é a do dia seguinte. A da vigília vem com a celebração, no laço abaixo.
   const daTarde = diaLiturgico(agora);
-  if (daTarde.data !== hoje && daTarde.chave) {
+  const vigiliaNoLaco = daTarde.vigilia && daTarde.chave !== null && missasDa(daTarde.chave).length > 0;
+  if (daTarde.data !== hoje && daTarde.chave && !vigiliaNoLaco) {
     const pascal = daTarde.chave === "tempo:vigilia-pascal";
     const domingo = !daTarde.vigilia;
     const [, m, d] = daTarde.data.split("-").map(Number);
@@ -101,8 +114,8 @@ export function proximasMissas(agora: Date, missas: MissaDoCadastro[]): ProximaM
           ? `A missa da tarde já é a do domingo, ${d}/${m}`
           : "A missa da vigília",
     );
-    inicio = deTexto(daTarde.data);
   }
+  if (daTarde.data !== hoje) inicio = deTexto(daTarde.data);
 
   // Até o segundo domingo (o primeiro é o próprio dia, se for domingo).
   const fim = inicio + ((7 - diaDaSemana(inicio)) % 7) + 7;
@@ -110,9 +123,17 @@ export function proximasMissas(agora: Date, missas: MissaDoCadastro[]): ProximaM
     const sabadoSanto = d.precedencia === 1 && d.tempo === "semana_santa" && !d.chave;
     const chave = sabadoSanto ? "tempo:vigilia-pascal" : d.chave;
     if (!chave || d.precedencia > 8) continue;
-    const n = deTexto(d.data) - deTexto(hoje);
-    const quando = n === 0 ? `Hoje · ${diaCurto(d.data)}` : n === 1 ? `Amanhã · ${diaCurto(d.data)}` : diaCurto(d.data);
-    incluir(d, chave, quando, detalheDo(d, chave));
+    const n = deTexto(d.data);
+    const missasDela = missasDa(chave);
+    for (const m of missasDela) {
+      const naVespera = m.qual === "vigilia" || m.qual === "noite";
+      if (naVespera && n - 1 < nHoje) continue;
+      const vigilia = m.qual === "vigilia";
+      const hora = vigilia ? "à tarde" : m.qual === "noite" ? "à noite" : undefined;
+      incluir(d, m.chave, rotulo(naVespera ? n - 1 : n, hora), vigilia ? "A missa da vigília" : detalheDo(d, chave));
+    }
+    // A celebração também, menos a que tem a missa do dia entre as suas (o Natal: as quatro no lugar dela).
+    if (!missasDela.some((m) => m.qual === "dia")) incluir(d, chave, rotulo(n), detalheDo(d, chave));
   }
   return lista;
 }

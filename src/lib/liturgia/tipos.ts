@@ -61,6 +61,6 @@ export type DiaLiturgico = {
   votiva: Votiva;
   /** Memórias facultativas e comemorações que podem ser celebradas no lugar do dia. */
   opcoes: Opcao[];
-  /** Missa vespertina da vigília (Natal, Epifania, Pentecostes, São João Batista, Pedro e Paulo, Assunção). */
+  /** Missa vespertina da vigília (Natal, Epifania, Ascensão, Pentecostes, São João Batista, Pedro e Paulo, Assunção). */
   vigilia: boolean;
 };

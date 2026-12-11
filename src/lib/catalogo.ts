@@ -5,7 +5,8 @@
  * ela que a data escolhida casa com a missa cadastrada.
  *
  * Chaves: "tempo:cristo-rei", "tempo:comum-15", "santo:10-28", "santo:01-20:sebastiao", "comum:martires",
- * "sacramento:casamento".
+ * "sacramento:casamento"; as missas de uma celebração, com o sufixo: "tempo:natal:noite", "santo:06-24:vigilia".
+ * O motor dá a chave da celebração; as missas dela (o Natal, as vigílias) só existem aqui e em `missas`.
  */
 import {
   comunsDoSanto,
@@ -39,7 +40,16 @@ export type Celebracao = {
   apelidos: string[];
   /** Domingos e festas com leituras do Ano A, B ou C: a música pode valer só num deles. */
   porAno?: boolean;
+  /**
+   * Nas missas de uma celebração que tem mais de uma no Missal (`MISSAS_DAS_CELEBRACOES`): a chave da
+   * celebração ("tempo:natal") e qual missa é. A música da celebração serve em todas as missas dela.
+   */
+  mae?: string;
+  qual?: QualMissa;
 };
+
+/** Qual das missas de uma celebração: a da vigília (na véspera, à tarde) e, no Natal, a da noite, da aurora e do dia. */
+export type QualMissa = "vigilia" | "noite" | "aurora" | "dia";
 
 type Extra = Partial<Pick<Celebracao, "curto" | "comuns" | "apelidos" | "porAno">>;
 
@@ -465,12 +475,50 @@ const SACRAMENTOS: [tipo: string, chave: string, nome: string, apelidos: string[
 ];
 
 const SANTOS = SANTORAL.map(doSanto);
-const LITURGICAS = [...TEMPO, ...SANTOS];
+
+/**
+ * As celebrações que têm mais de uma missa no Missal: o Natal (as missas da Vigília, da Noite, da Aurora e do
+ * Dia) e as solenidades com a missa da vigília (Epifania, Ascensão, Pentecostes, São João Batista, São Pedro e
+ * São Paulo e a Assunção; a Vigília Pascal é uma celebração à parte). Cada missa é uma celebração do catálogo
+ * e uma linha de `missas` (migração 018), com o grau, a cor e os Comuns da celebração; a chave é a dela com o
+ * sufixo ("tempo:natal:noite", "santo:06-24:vigilia"). A celebração continua: a música dela serve em todas as
+ * suas missas (lib/missas.ts); a de uma missa, só nela.
+ */
+const MISSAS_DAS_CELEBRACOES: [mae: string, qual: QualMissa, nome: string, quando: string][] = [
+  ["tempo:natal", "vigilia", "Natal do Senhor: Missa da Vigília", "24/12, à tarde"],
+  ["tempo:natal", "noite", "Natal do Senhor: Missa da Noite", "24/12, à noite"],
+  ["tempo:natal", "aurora", "Natal do Senhor: Missa da Aurora", "25/12, ao amanhecer"],
+  ["tempo:natal", "dia", "Natal do Senhor: Missa do Dia", "25/12"],
+  ["tempo:epifania", "vigilia", "Vigília da Epifania", "Na véspera, à tarde"],
+  ["tempo:ascensao", "vigilia", "Vigília da Ascensão", "Na véspera, à tarde"],
+  ["tempo:pentecostes", "vigilia", "Vigília de Pentecostes", "Na véspera, à tarde"],
+  ["santo:06-24", "vigilia", "Vigília de São João Batista", "Na véspera, à tarde"],
+  ["santo:06-29", "vigilia", "Vigília dos Santos Pedro e Paulo", "Na véspera, à tarde"],
+  ["santo:08-15", "vigilia", "Vigília da Assunção de Nossa Senhora", "Na véspera, à tarde"],
+];
+
+const LITURGICAS_SEM_AS_MISSAS = [...TEMPO, ...SANTOS];
+const MISSAS_DELAS: Celebracao[] = MISSAS_DAS_CELEBRACOES.map(([chaveDaMae, qual, nome, quando]) => {
+  const mae = LITURGICAS_SEM_AS_MISSAS.find((c) => c.chave === chaveDaMae)!;
+  return {
+    ...mae,
+    chave: `${chaveDaMae}:${qual}`,
+    nome,
+    curto: nome,
+    quando,
+    apelidos: [],
+    porAno: false,
+    mae: chaveDaMae,
+    qual,
+  };
+});
+const LITURGICAS = [...LITURGICAS_SEM_AS_MISSAS, ...MISSAS_DELAS];
 
 export const CATALOGO: Celebracao[] = [
   ...LITURGICAS,
   ...COMUNS.map(([comum, descricao, apelidos]): Celebracao => {
-    const quantas = LITURGICAS.filter((c) => c.comuns.includes(comum)).length;
+    // As missas de uma celebração (a vigília de São João Batista) não contam de novo.
+    const quantas = LITURGICAS_SEM_AS_MISSAS.filter((c) => c.comuns.includes(comum)).length;
     return {
       chave: `comum:${comum}`,
       nome: NOME_DO_COMUM[comum],
@@ -503,6 +551,35 @@ export const nomeCurto = (chave: string) => PORCHAVE.get(chave)?.curto ?? chave;
 /** Comuns que a celebração usa (para "Comum dos Mártires" valer em Santa Inês). */
 export const comunsDa = (chave: string): Comum[] =>
   chave.startsWith("comum:") ? [] : (PORCHAVE.get(chave)?.comuns ?? []);
+
+/** A celebração de uma das missas dela ("tempo:natal:noite" → "tempo:natal"); null nas demais. */
+export const maeDa = (chave: string): string | null => PORCHAVE.get(chave)?.mae ?? null;
+
+/** As missas de uma celebração, na ordem do dia (do Natal: Vigília, Noite, Aurora e Dia); vazio nas demais. */
+export const missasDa = (chave: string): Celebracao[] => MISSAS_DELAS.filter((c) => c.mae === chave);
+
+const DA_MISSA: Record<QualMissa, string> = {
+  vigilia: "da Vigília",
+  noite: "da Noite",
+  aurora: "da Aurora",
+  dia: "do Dia",
+};
+
+/**
+ * Onde a música da celebração vale também, para a ficha dela (a página da música e o formulário): "e nas
+ * missas da Vigília, da Noite, da Aurora e do Dia", "e na Vigília de Pentecostes". Sem as que a indicação já
+ * cita (`ja`); null na celebração sem outras missas.
+ */
+export function nasMissasDa(chave: string, ja: (string | null)[] = []): string | null {
+  const todas = missasDa(chave);
+  const missas = todas.filter((c) => !ja.includes(c.chave));
+  if (missas.length === 0) return null;
+  // A vigília sozinha pelo nome ("Vigília de Pentecostes"); as do Natal pelo que as distingue.
+  if (todas.length === 1) return `e na ${missas[0].nome}`;
+  const nomes = missas.map((c) => DA_MISSA[c.qual!]);
+  if (nomes.length === 1) return `e na missa ${nomes[0]}`;
+  return `e nas missas ${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
 
 const ROTULO_DO_GRAU: Record<GrauNoCatalogo, string> = {
   solenidade: "Solenidade",

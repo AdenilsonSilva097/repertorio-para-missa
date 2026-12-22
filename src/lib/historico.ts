@@ -4,6 +4,7 @@
  * de `musicas` para o que a tela mostra ("missa_id" → o nome da missa, "p:<id>" → o momento da paróquia).
  */
 import { lerFontes, rotuloDaFonte, textoDasSemanas, textoIndicada } from "@/lib/fontes";
+import { anosRestritos, soNosAnos } from "@/lib/ano-liturgico";
 import { ABRANGENCIAS, lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
 import { rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
 import { ordenarMomentos, rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
@@ -108,7 +109,7 @@ function nomeDaMissa(id: unknown, missas: MissaDoCadastro[]): string | null {
 
 const rotuloDaAbrangencia = (v: unknown) => ABRANGENCIAS.find((a) => a.valor === v)?.rotulo ?? texto(v);
 
-/** Uma indicação numa linha: "Entrada · São José, Comum dos Santos e Santas". */
+/** Uma indicação numa linha: "Entrada · São José, Comum dos Santos e Santas"; de alguns anos, "... · Só no Ano C". */
 function textoDaIndicacao(ind: Indicacao, ctx: ContextoDoHistorico): string {
   const momentos =
     ordenarMomentos(ind.momentos, ctx.daParoquia)
@@ -122,7 +123,8 @@ function textoDaIndicacao(ind: Indicacao, ctx: ContextoDoHistorico): string {
             .filter(Boolean)
             .join(", ")
         : ind.missas.map((id) => nomeDaMissa(id, ctx.missas)).join(", ") || "—";
-  return `${momentos} · ${onde}`;
+  const anos = anosRestritos(ind.anos);
+  return anos ? `${momentos} · ${onde} · ${soNosAnos(anos)}` : `${momentos} · ${onde}`;
 }
 
 /** As mudanças de uma edição, na ordem do formulário, com os nomes que a tela mostra. */

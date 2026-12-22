@@ -7,6 +7,7 @@
  * litúrgico, lib/liturgia); os sacramentos, em todos menos o Tríduo; os Comuns, em nenhum (servem só
  * para marcar músicas no cadastro).
  */
+import { ANOS_LITURGICOS, anosRestritos, type AnoLiturgico } from "./ano-liturgico";
 import { celebracaoDoCatalogo, comunsDa, maeDa, nomeCurto, pedeCantosProprios } from "./catalogo";
 import { lerFontes, type Fonte } from "./fontes";
 import { ampliacoes, lerIndicacoes, type Indicacao } from "./indicacoes";
@@ -216,6 +217,11 @@ export type Contexto = {
    * a etiqueta do tempo (e as semanas mais indicadas) e a de todas as missas.
    */
   tempoInteiro: boolean;
+  /**
+   * O ano litúrgico da montagem (lib/ano-liturgico.ts): a indicação que não vale nele fica de fora. Null quando o
+   * ano não aparece (a missa cujas leituras não mudam, sem música de um ano só) e fora do Montar (a lista).
+   */
+  ano: AnoLiturgico | null;
 };
 
 /**
@@ -264,6 +270,7 @@ export function contextoDaMissa(missa: MissaDoCadastro, tempo: string | null): C
       missa.chave && pedeCantosProprios(missa.chave) && !soComemoracao(missa.chave, doTempo)
     ),
     tempoInteiro: ehTempoInteiro(missa.chave),
+    ano: null,
   };
 }
 
@@ -299,12 +306,30 @@ const PROPRIA: Encaixe = { nivel: 1, motivo: "Própria" };
 export const MOTIVO_TODAS = "Todas as missas";
 
 /**
- * Uma indicação serve nesta missa? "Missas": própria quando cita a missa (ou a celebração dela, pela fonte
+ * Uma indicação serve nesta missa, no ano da montagem? A de outro ano não serve; a de alguns anos, no ano dela,
+ * ganha o ano na etiqueta ("Própria · Ano C"; "Ano C", sem outra etiqueta).
+ */
+function encaixeDaIndicacao(
+  ind: Indicacao,
+  ctx: Contexto,
+  fontes: Fonte[],
+  chaveDaMissa: (id: string) => string | null,
+): Encaixe | null {
+  const anos = anosRestritos(ind.anos);
+  if (ctx.ano && anos && !anos.includes(ctx.ano)) return null;
+  const e = encaixeEmQualquerAno(ind, ctx, fontes, chaveDaMissa);
+  if (!e || !ctx.ano || !anos) return e;
+  const ano = `Ano ${ctx.ano}`;
+  return { ...e, motivo: e.motivo ? `${e.motivo} · ${ano}` : ano };
+}
+
+/**
+ * Uma indicação serve nesta missa (sem olhar o ano)? "Missas": própria quando cita a missa (ou a celebração dela, pela fonte
  * que amplia uma ficha), do Comum quando uma ficha é um Comum que a celebração usa. A etiqueta do Comum é a
  * ficha da música ("Comum dos Santos e Santas"), também quando a fonte a leva a outro Comum: a música é do
  * Comum dos Santos e só serve também ao dos Pastores.
  */
-function encaixeDaIndicacao(
+function encaixeEmQualquerAno(
   ind: Indicacao,
   ctx: Contexto,
   fontes: Fonte[],
@@ -383,6 +408,39 @@ export function encaixeNaMissa(
     if (!melhor || e.nivel < melhor.nivel) melhor = e;
   }
   return melhor ? { porMomento, melhor } : null;
+}
+
+/**
+ * A música tem, nesta missa, uma indicação de alguns anos só? Com uma delas, o ano aparece no Montar também
+ * numa missa cujas leituras não mudam (o dia de semana do Advento, com um canto do tempo só no Ano C).
+ */
+export function temIndicacaoDeAlgunsAnos(
+  m: MusicaParaSugerir,
+  ctx: Contexto,
+  chaveDaMissa: (id: string) => string | null,
+): boolean {
+  const fontes = lerFontes(m.fontes);
+  const semAno = { ...ctx, ano: null };
+  return lerIndicacoes(m.indicacoes).some(
+    (ind) => anosRestritos(ind.anos) !== null && encaixeDaIndicacao(ind, semAno, fontes, chaveDaMissa) !== null,
+  );
+}
+
+/**
+ * Os anos em que a música serviria no momento (null: o momento de outro nome, que aceita qualquer um), nesta
+ * missa: a que ficou de fora pelo ano ("Mais 2 cantos, dos Anos A e B") ou foi escolhida noutro ano (o salvo de
+ * outro ano: "é do Ano B").
+ */
+export function anosEmQueServe(
+  m: MusicaParaSugerir,
+  ctx: Contexto,
+  chaveDaMissa: (id: string) => string | null,
+  momento: string | null,
+): AnoLiturgico[] {
+  return ANOS_LITURGICOS.filter((ano) => {
+    const e = encaixeNaMissa(m, { ...ctx, ano }, chaveDaMissa);
+    return e !== null && (momento === null || e.porMomento.has(momento));
+  });
 }
 
 /**

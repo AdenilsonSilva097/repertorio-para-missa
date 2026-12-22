@@ -41,7 +41,7 @@ import {
 } from "@/lib/momentos";
 import { LIVROS, lerFontes } from "@/lib/fontes";
 import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
-import { autoresCurtos, O_QUE_FALTA, O_QUE_TEM, ondeValeCurto, opcaoDaFicha } from "@/lib/musicas";
+import { anosDaMusica, autoresCurtos, O_QUE_FALTA, O_QUE_TEM, ondeValeCurto, opcaoDaFicha } from "@/lib/musicas";
 import { cn } from "@/lib/utils";
 
 type Musica = {
@@ -613,6 +613,7 @@ export default function MusicasPage() {
                     {/* Os momentos e onde vale (o que a música tem saiu daqui: cortava o "onde"; é a ficha "O que tem") */}
                     <p className="truncate text-xs text-muted-foreground">
                       {momentos} · {ondeValeCurto(m.lidas, (id) => missaPorId.get(id))}
+                      {anosDaMusica(m.lidas) && ` · ${anosDaMusica(m.lidas)}`}
                     </p>
                     {/* Com a Missa, por que a música serve nela, como no Montar; as de todas as missas, em cinza. */}
                     {etiqueta && (

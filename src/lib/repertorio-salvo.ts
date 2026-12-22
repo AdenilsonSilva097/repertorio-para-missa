@@ -36,12 +36,14 @@ export type RepertorioSalvo = {
   tempo: string | null;
   tipo_exportacao: string;
   tipo_missa: string | null;
+  /** O ano litúrgico da montagem (019: A, B ou C); nulo quando o ano não apareceu. */
+  ano_liturgico: string | null;
   updated_at: string;
   repertorio_musicas: MusicaDoSalvo[];
 };
 
 export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
+  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
 
 /** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
 export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>

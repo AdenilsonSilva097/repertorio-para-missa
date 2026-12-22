@@ -3,10 +3,12 @@
  * (o repertório é da missa, para qualquer ano): a data só aparece na lista, como informação (`quando`), e não
  * sai dela — escolher na lista é escolher a missa (e o tempo em que ela cai), como na janela das missas.
  */
-import { missasDa } from "./catalogo";
+import type { AnoLiturgico } from "./ano-liturgico";
+import { maeDa, missasDa } from "./catalogo";
 import { corDaMissa, type MissaDoCadastro } from "./missas";
 import { diaLiturgico, diasLiturgicos, type CorLiturgica, type DiaLiturgico } from "./liturgia";
 import { deTexto, dia, diaDaSemana, paraTexto } from "./liturgia/datas";
+import { ehTempoInteiro, nomeDoTempoInteiro } from "./repertorio-do-tempo";
 
 export type ProximaMissa = {
   /** Quando, só para informar: "Hoje à tarde", "Hoje · Dom 6/12", "Ter 8/12". */
@@ -32,7 +34,7 @@ const dataDeHoje = (agora: Date) =>
   paraTexto(dia(agora.getFullYear(), agora.getMonth() + 1, agora.getDate()));
 
 /** O tempo do motor (`advento`, `semana_santa`...) como o app o chama (`TEMPOS_DAS_MISSAS`). */
-function tempoDoApp(d: DiaLiturgico, chave: string): string {
+export function tempoDoApp(d: DiaLiturgico, chave: string | null = d.chave): string {
   if (chave === "tempo:vigilia-pascal") return "Tríduo Pascal";
   switch (d.tempo) {
     case "advento":
@@ -136,4 +138,75 @@ export function proximasMissas(agora: Date, missas: MissaDoCadastro[]): ProximaM
     if (!missasDela.some((m) => m.qual === "dia")) incluir(d, chave, rotulo(n), detalheDo(d, chave));
   }
   return lista;
+}
+
+// ------------------------------------------------------------------------------------------------
+// O ano litúrgico sugerido (lib/ano-liturgico.ts)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * O ano sugerido para a missa e por quê: `data` é a da próxima vez em que ela acontece (contando hoje), só para
+ * explicar a sugestão (não vai para a montagem nem para o salvo); null nas missas sem data (os Comuns, os
+ * sacramentos, as criadas à mão), que ficam com o ano de agora. No repertório do tempo, `inicioDoTempo`: a data é a
+ * do próximo começo do tempo.
+ */
+export type SugestaoDoAno = { ano: AnoLiturgico; data: string | null; hoje: boolean; inicioDoTempo: string | null };
+
+/** As missas que o motor não dá pela chave: a Vigília Pascal é a da Páscoa; a Missa do Crisma, a da Quinta-feira Santa. */
+const MESMO_DIA_QUE: Record<string, string> = {
+  "tempo:vigilia-pascal": "tempo:pascoa",
+  "tempo:missa-crisma": "tempo:quinta-santa",
+};
+
+/** Até onde procurar a próxima vez: três anos (a memória de um santo que cai no domingo pula o ano). */
+const LIMITE_EM_DIAS = 3 * 366;
+
+/**
+ * O ano da próxima vez em que a missa acontece, contando hoje: hoje, 22/12/2026, o 2º Domingo do Advento é em
+ * 5/12/2027, no Ano C; a Sagrada Família é em 27/12/2026, no Ano B. As missas de uma celebração (as do Natal, as
+ * vigílias) vão pela celebração. O dia de semana de um tempo: o próximo dia dele. O repertório do tempo: o próximo
+ * começo do tempo (o Advento de 28/11/2027). Os Comuns, os sacramentos e as missas criadas à mão: o ano de agora.
+ */
+export function anoSugerido(missa: Pick<MissaDoCadastro, "chave" | "tempo">, agora: Date): SugestaoDoAno {
+  const nHoje = dia(agora.getFullYear(), agora.getMonth() + 1, agora.getDate());
+  const doDia = (n: number) => diaLiturgico(paraTexto(n));
+  const deAgora: SugestaoDoAno = { ano: doDia(nHoje).ano, data: null, hoje: false, inicioDoTempo: null };
+  const procurar = (vale: (n: number) => boolean, inicioDoTempo: string | null = null): SugestaoDoAno => {
+    for (let n = nHoje; n <= nHoje + LIMITE_EM_DIAS; n++)
+      if (vale(n)) return { ano: doDia(n).ano, data: paraTexto(n), hoje: n === nHoje, inicioDoTempo };
+    return deAgora;
+  };
+
+  const chave = missa.chave ?? "";
+  const noTempo = (n: number) => tempoDoApp(doDia(n)) === missa.tempo;
+  if (ehTempoInteiro(chave) && missa.tempo) return procurar((n) => noTempo(n) && !noTempo(n - 1), missa.tempo);
+  if (chave.startsWith("semana:")) return missa.tempo ? procurar(noTempo) : deAgora;
+  if (!chave || chave.startsWith("comum:") || chave.startsWith("sacramento:")) return deAgora;
+  const celebracao = maeDa(chave) ?? chave;
+  const alvo = MESMO_DIA_QUE[celebracao] ?? celebracao;
+  return procurar((n) => {
+    const d = doDia(n);
+    return d.chave === alvo || d.opcoes.some((o) => o.chave === alvo);
+  });
+}
+
+/** "5/12/2027". */
+const dataCurta = (data: string) => {
+  const [a, m, d] = data.split("-").map(Number);
+  return `${d}/${m}/${a}`;
+};
+
+/**
+ * Por que o ano sugerido: "A próxima vez desta missa é em 5/12/2027, no Ano C."; "Esta missa é hoje, no Ano B.";
+ * "O próximo Tempo do Advento começa em 28/11/2027, no Ano C."; sem data, "Estamos no Ano B.".
+ */
+export function porQueOAno(s: SugestaoDoAno): string {
+  if (!s.data) return `Estamos no Ano ${s.ano}.`;
+  if (s.inicioDoTempo)
+    return s.hoje
+      ? `O ${nomeDoTempoInteiro(s.inicioDoTempo)} começa hoje, no Ano ${s.ano}.`
+      : `O próximo ${nomeDoTempoInteiro(s.inicioDoTempo)} começa em ${dataCurta(s.data)}, no Ano ${s.ano}.`;
+  return s.hoje
+    ? `Esta missa é hoje, no Ano ${s.ano}.`
+    : `A próxima vez desta missa é em ${dataCurta(s.data)}, no Ano ${s.ano}.`;
 }

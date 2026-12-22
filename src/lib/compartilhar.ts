@@ -42,10 +42,16 @@ export function linkDoYoutube(endereco: string): string {
  *     ▶ https://youtu.be/...
  *
  * Os cantos seguidos do mesmo momento ficam sob um título só. O `subtitulo` (o nome do repertório) só aparece
- * quando diz algo além do nome da missa.
+ * quando diz algo além do nome da missa. O ano litúrgico, quando a montagem tem, vai ao lado da missa
+ * ("*2º Domingo do Advento* · Ano C").
  */
-export function textoParaCompartilhar(missa: string, subtitulo: string | null, cantos: CantoParaCompartilhar[]): string {
-  const linhas = [`*${missa}*`];
+export function textoParaCompartilhar(
+  missa: string,
+  subtitulo: string | null,
+  cantos: CantoParaCompartilhar[],
+  ano: string | null = null
+): string {
+  const linhas = [ano ? `*${missa}* · Ano ${ano}` : `*${missa}*`];
   if (subtitulo && subtitulo.trim() && subtitulo.trim() !== missa) linhas.push(`_${subtitulo.trim()}_`);
   let anterior: string | null = null;
   for (const c of cantos) {

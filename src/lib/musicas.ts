@@ -2,6 +2,7 @@
  * Rótulos de uma música para as telas (a lista, a música e o Montar): os autores, onde ela vale e o filtro
  * do que ela tem. O PDF usa o texto longo dos autores (`textoDosAutores`, em lib/itens-pdf.ts).
  */
+import { anosEmOrdem, anosRestritos, rotuloDosAnos, type AnoLiturgico } from "@/lib/ano-liturgico";
 import { nasMissasDa, NOME_DO_COMUM } from "@/lib/catalogo";
 import { lerFontes, rotuloCurtoDaFonte, textoIndicada, type Fonte } from "@/lib/fontes";
 import { ampliacoes, juntar, nasCelebracoes, type Indicacao } from "@/lib/indicacoes";
@@ -129,6 +130,21 @@ export function ondeValeCurto(
   if (unicos.length === 0) return "—";
   if (unicos.length === 1) return unicos[0].longo;
   return `${unicos[0].curto} e mais ${unicos.length - 1}`;
+}
+
+/**
+ * Os anos litúrgicos da música, para o fim da linha da lista ("Ano C", "Anos B e C"): só quando ela não vale nos
+ * três (todas as indicações são de alguns anos, e juntas não dão os três). Null: vale em todos.
+ */
+export function anosDaMusica(indicacoes: Indicacao[]): string | null {
+  const anos: AnoLiturgico[] = [];
+  for (const ind of indicacoes) {
+    const restritos = anosRestritos(ind.anos);
+    if (!restritos) return null;
+    anos.push(...restritos);
+  }
+  const juntos = anosRestritos(anosEmOrdem(anos));
+  return juntos && juntos.length > 0 ? rotuloDosAnos(juntos) : null;
 }
 
 type OQueAMusicaTem = {

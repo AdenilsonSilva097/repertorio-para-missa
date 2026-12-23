@@ -37,6 +37,24 @@ export function cifraNoTom(
 
 export type ParDaCifra = { acorde: string; letra: string };
 
+/**
+ * O rótulo do versículo da Aclamação (lib/versiculos.ts, migração 020): "Versículo · Mc 1,15". Em maiúsculas, só o
+ * "Versículo": "MC 1,15" não se lê como referência.
+ */
+const ROTULO_COM_REFERENCIA = /^(Versículo)( · .+)$/;
+
+/** O rótulo em duas partes: a que vai em maiúsculas e a referência, que fica como está (null sem ela). */
+export function partesDoRotulo(texto: string): [string, string | null] {
+  const m = ROTULO_COM_REFERENCIA.exec(texto.trim());
+  return m ? [m[1], m[2]] : [texto, null];
+}
+
+/** O rótulo em maiúsculas, para o PDF (a referência do versículo, não). */
+export function rotuloEmMaiusculas(texto: string): string {
+  const [principal, referencia] = partesDoRotulo(texto);
+  return principal.toUpperCase() + (referencia ?? "");
+}
+
 export type LinhaDaCifra =
   | { tipo: "rotulo"; texto: string }
   | { tipo: "espaco" }

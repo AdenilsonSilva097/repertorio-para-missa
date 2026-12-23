@@ -20,6 +20,8 @@ export type CantoDoRoteiro = {
   pdf: string | null;
   /** De que é o PDF. */
   pdfDe: "cifra" | "partitura" | null;
+  /** Na Aclamação, o versículo do salvo (020), que a cifra e a letra mostram depois do refrão. */
+  versiculo?: string | null;
 };
 
 export type RoteiroDaCifra = { repertorio: string; nome: string; cantos: CantoDoRoteiro[] };
@@ -48,6 +50,7 @@ export function enderecoDoCanto(canto: CantoDoRoteiro, posicao: number): string 
   const busca = new URLSearchParams();
   if (canto.abre === "letra") busca.set("modo", "letra");
   else if (canto.abre === "cifra" && canto.tom) busca.set("tom", canto.tom);
+  if (canto.versiculo) busca.set("versiculo", canto.versiculo);
   busca.set("canto", String(posicao));
   return `/cifra/${canto.id}?${busca}`;
 }

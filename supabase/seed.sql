@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–016 (as 312 missas já vêm da 009). Os PDFs citados aqui são
+-- Roda depois das migrações 001–020 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -24,13 +24,23 @@
 --    fonte sem ficha e o cadastro do app antigo (só as colunas de antes) com fonte;
 --    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição;
 --    só a letra, sem acordes (016): com refrão e com as marcas "1." e "R.".
+--    as missas de uma celebração (018): só na Missa da Noite do Natal, só na Vigília de Pentecostes.
+--    o ano litúrgico (019): os três Salmos do 2º Domingo do Advento, um por ano (A, B e C), um deles com
+--    a 2ª indicação noutro ano (posta numa edição), e um canto do Advento só no Ano C ("Um tempo": o ano
+--    aparece também no dia de semana do Advento).
+--    o versículo da Aclamação (020): as Aclamações com "O versículo muda com a missa" (com acordes e só
+--    com a letra) e uma com o versículo dentro da letra (o "Separar" do formulário); os versículos da
+--    missa (de todos os anos e de um ano), a missa sem versículo, os do Casamento ("Já usados nesta
+--    missa", de pessoas diferentes) e os acordes de uma música em dois versículos.
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio; o do
 --    2º Domingo do Advento salvo no ano passado ("Começar por ele" e a página do repertório), com um
---    ofertório do Tempo Comum que não serve no Advento ("Fora das sugestões desta missa");
+--    ofertório do Tempo Comum que não serve no Advento ("Fora das sugestões desta missa") e o Salmo do
+--    Ano A, o ano dele (019: "Este salvo é do Ano A", "é do Ano A" e o aviso);
 --    os repertórios do tempo (016): o do Advento, em letra (com o Ordinário, partituras, um só com
 --    YouTube e um só com a letra), e o da Quaresma, em partitura.
+--    o Casamento com a Aclamação e o versículo desta celebração (020).
 --  · histórico das músicas (012): cadastro, edições de pessoas diferentes (uma hoje inativa), edição
 --    sem login ("Sistema"), músicas de antes do histórico e uma música excluída.
 -- ============================================================================================
@@ -874,6 +884,134 @@ R. Piedade, piedade, piedade de nós!
 R. Piedade, piedade, piedade de nós!$c$,
  NULL, '[]');
 
+-- --------------------------------------------------------------------------------------------
+-- As missas de uma celebração (018): as quatro do Natal e as das vigílias.
+--  · 77: só na Missa da Noite do Natal (Entrada), com a fonte Gradual Romano da mesma missa: "Própria"
+--    nela; não aparece no "Natal do Senhor" nem nas outras três. A 13 ("Noite feliz de Belém", do Natal
+--    do Senhor) aparece nas quatro, com a etiqueta "Natal".
+--  · 78: só na Vigília de Pentecostes (Entrada); a 71 ("O justo crescerá") é Ofertório também na Vigília
+--    de São João Batista, pela celebração (sem a Entrada do Comum dos Santos: a celebração citada vence).
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000077', 'Tu és meu Filho, eu hoje te gerei', 'Sl 2', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Entrada"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:natal:noite')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+[G]O Senhor me [C]disse: tu és meu [D]Filho,
+[Em]eu hoje te ge[C]rei, ale[D]lu[G]ia!
+{eoc}$c$,
+ 'G', '[{"livro":"gradual_romano","parte":"tempo:natal:noite","nome_livro":null,"volume":null}]'),
+
+('a0000000-0000-4000-8000-000000000078', 'Quem tem sede venha a mim', 'Jo 7,37-39', 'Frei Bento Lima',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Entrada"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:pentecostes:vigilia')),
+   'semana_de', NULL, 'semana_ate', NULL)),
+$c$[D]Quem tem sede [G]venha a mim e [A]beba,
+[D]do seu seio [G]correrão rios de água [A]vi[D]va.$c$,
+ 'D', '[]');
+
+-- --------------------------------------------------------------------------------------------
+-- O ano litúrgico (019): os Salmos do 2º Domingo do Advento, um por ano.
+--  · 79: Ano B; 81: Ano A; 80: Ano C, também no 5º Domingo da Quaresma, e (2ª indicação, numa edição
+--    abaixo) no 30º Domingo do Tempo Comum, Ano B. No 2º Domingo do Advento, o Montar sugere o ano da
+--    próxima vez e mostra só o Salmo dele ("Própria · Ano C"), com "Mais 2 cantos, dos Anos A e B".
+--  · 82: Comunhão no Advento ("Um tempo"), só no Ano C: o ano aparece também no "Dia de semana do Advento".
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000079', 'Mostrai-nos, ó Senhor, vossa bondade', 'Sl 84', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:advento-2')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["B"]'::jsonb)),
+$c${soc}
+[D]Mostrai-nos, ó Se[G]nhor, vossa bon[A]dade,
+e a [G]vossa salva[A]ção nos conce[D]dei!
+{eoc}$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000080', 'Maravilhas fez conosco o Senhor', 'Sl 125', 'Frei Bento Lima',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array(
+     (SELECT id FROM missas WHERE chave = 'tempo:advento-2'),
+     (SELECT id FROM missas WHERE chave = 'tempo:quaresma-5')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["C"]'::jsonb)),
+$c${soc}
+[G]Maravilhas fez co[C]nosco o Se[D]nhor,
+[Em]exultemos de ale[C]gri[D]a[G]!
+{eoc}$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000081', 'Nos seus dias a justiça florirá', 'Sl 71', 'Pe. Tiago Rocha',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:advento-2')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["A"]'::jsonb)),
+$c${soc}
+[A]Nos seus dias a jus[D]tiça flori[E]rá
+e grande [D]paz, até que a [E]lua perca o bri[A]lho!
+{eoc}$c$,
+ 'A', '[]'),
+
+('a0000000-0000-4000-8000-000000000082', 'Erguei a cabeça, a libertação se aproxima', 'Lc 21,28', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Comunhão"]'::jsonb, 'abrangencia', 'tempo_liturgico', 'tempo_liturgico', 'Advento',
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL, 'anos', '["C"]'::jsonb)),
+$c$[Em]Erguei a ca[C]beça, a liberta[D]ção se apro[Em]xima,
+[C]vigiai e o[D]rai em todo [Em]tempo.$c$,
+ 'Em', '[]');
+
+-- A 2ª indicação da 80, numa edição (o histórico: "Salmo · 30º Domingo do Tempo Comum · Só no Ano B").
+UPDATE musicas
+   SET indicacoes = indicacoes || jsonb_build_array(jsonb_build_object(
+         'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+         'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:comum-30')),
+         'semana_de', NULL, 'semana_ate', NULL, 'anos', '["B"]'::jsonb))
+ WHERE id = 'a0000000-0000-4000-8000-000000000080';
+
+-- --------------------------------------------------------------------------------------------
+-- O versículo da Aclamação (020). As Aclamações com "O versículo muda com a missa" (versiculo_da_missa):
+--  · 21 (o Aleluia festivo, nos repertórios: marcado pelo Edu, no histórico abaixo) e 20 (o da Quaresma),
+--    só com o refrão;
+--  · 84: só a letra, sem acordes (o versículo sai sem acordes, e o aviso "Pôr os acordes" não aparece).
+-- A 83 é como o "Aleluia Festival" da produção: o versículo da Imaculada dentro da letra, depois do refrão.
+-- Na edição, "O versículo muda com a missa" (desmarcado) e o "Separar": "É o da Imaculada Conceição".
+-- Os versículos e os acordes vêm depois do histórico, cada um com quem o escreveu.
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes, versiculo_da_missa)
+VALUES
+('a0000000-0000-4000-8000-000000000083', 'Aleluia da festa (com o versículo na letra)', NULL, 'Frei Bento Lima',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Aclamação"]'::jsonb, 'abrangencia', 'todas', 'tempo_liturgico', NULL,
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+[D]Ale[A]luia, ale[Bm]luia, ale[G]luia, ale[A]lu[D]ia!
+{eoc}
+[D]Alegra-te, Ma[G]ria, cheia de [A]graça:
+o Se[G]nhor está con[A]ti[D]go!$c$,
+ 'D', '[]', false),
+
+('a0000000-0000-4000-8000-000000000084', 'Aleluia do povo (só a letra)', NULL, 'Comunidade São José',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Aclamação"]'::jsonb, 'abrangencia', 'todas', 'tempo_liturgico', NULL,
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL)),
+$c${soc}
+Aleluia, aleluia, aleluia!
+Aleluia, aleluia, aleluia!
+{eoc}$c$,
+ NULL, '[]', true);
+
+-- A 20 já existia: marcada como se fosse no cadastro (sem o registro da edição).
+UPDATE musicas SET versiculo_da_missa = true WHERE id = 'a0000000-0000-4000-8000-000000000020';
+DELETE FROM musicas_historico
+ WHERE operacao = 'editou' AND alteracoes ? 'versiculo_da_missa'
+   AND musica_id = 'a0000000-0000-4000-8000-000000000020';
+
 -- O app antigo grava só as colunas de antes; o trigger monta a indicação (com a ficha da fonte).
 INSERT INTO musicas (id, titulo, autor_letra, momentos, abrangencia, missa_id, cifra_chordpro, tom_original, fontes)
 VALUES ('a0000000-0000-4000-8000-000000000074', 'Bem-aventurados os mansos (app antigo, com fonte)',
@@ -968,6 +1106,57 @@ UPDATE musicas
  WHERE id = 'a0000000-0000-4000-8000-000000000001';
 UPDATE musicas_historico SET em = now() - interval '1 day' WHERE id = (SELECT max(id) FROM musicas_historico);
 
+-- Edu Editor, há 12 horas: o Aleluia festivo (21) passa a ter o versículo de cada missa (020).
+UPDATE musicas SET versiculo_da_missa = true WHERE id = 'a0000000-0000-4000-8000-000000000021';
+UPDATE musicas_historico SET em = now() - interval '12 hours' WHERE id = (SELECT max(id) FROM musicas_historico);
+
+-- --------------------------------------------------------------------------------------------
+-- Os versículos da Aclamação (020), com as palavras do teste (não as do Lecionário). Quem escreveu é o
+-- "login" da sessão (o trigger o grava); sem login, como o SQL do script da API (origem 'api').
+--  · Missas em que o versículo é da missa (da_missa): a Imaculada e a Missa da Noite do Natal (todos os
+--    anos); o 2º Domingo do Advento no Ano A (o do salvo "Advento II — Matriz") e no Ano C (o que o Montar
+--    sugere: "Este salvo é do Ano A" troca o versículo). O 1º Domingo do Advento fica sem: "Escrever o
+--    versículo". A Imaculada tem os acordes da 21 (o Edu os pôs); o Advento II, não: "Pôr os acordes".
+--  · O Casamento (o versículo muda a cada celebração): dois "Já usados nesta missa", um da Lia (leitora:
+--    ela corrige o dela e os acordes que pôs, não o do Edu) e um do Edu; o salvo "Casamento — Ana e Pedro"
+--    usa o da Lia, com os acordes da 21.
+-- --------------------------------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '', false);
+INSERT INTO versiculos (id, missa_id, ano_liturgico, texto, referencia, da_missa, origem) VALUES
+  ('f0000000-0000-4000-8000-000000000001', (SELECT id FROM missas WHERE chave = 'santo:12-08'), NULL,
+   'Alegra-te, Maria, cheia de graça: o Senhor está contigo!', 'Lc 1,28', true, 'api'),
+  ('f0000000-0000-4000-8000-000000000002', (SELECT id FROM missas WHERE chave = 'tempo:natal:noite'), NULL,
+   'Trago uma boa notícia, uma grande alegria: hoje nasceu para vós o Salvador, o Cristo Senhor.', 'Lc 2,10-11', true, 'api'),
+  ('f0000000-0000-4000-8000-000000000003', (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'A',
+   'Preparai o caminho do Senhor, endireitai as suas veredas: todos verão a salvação de Deus.', 'Lc 3,4.6', true, 'api');
+
+-- Ana Admin escreveu o do Ano C do 2º Domingo do Advento, no Montar.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', false);
+INSERT INTO versiculos (id, missa_id, ano_liturgico, texto, referencia, da_missa) VALUES
+  ('f0000000-0000-4000-8000-000000000004', (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'C',
+   'Abri caminho para o Senhor e aplainai as suas estradas: toda criatura verá a salvação de Deus.', 'Lc 3,4.6', true);
+
+-- Lia Leitora: o versículo de um casamento e os acordes da 21 nele.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000003","role":"authenticated"}', false);
+INSERT INTO versiculos (id, missa_id, ano_liturgico, texto, referencia, da_missa) VALUES
+  ('f0000000-0000-4000-8000-000000000005', (SELECT id FROM missas WHERE chave = 'sacramento:casamento'), NULL,
+   'Quem ama nasceu de Deus e conhece a Deus, porque Deus é amor.', '1Jo 4,7-8', false);
+INSERT INTO cifras_do_versiculo (musica_id, versiculo_id, cifra) VALUES
+  ('a0000000-0000-4000-8000-000000000021', 'f0000000-0000-4000-8000-000000000005',
+$c$[G]Quem ama nasceu de [C]Deus
+e co[D]nhece a [G]Deus,
+porque [C]Deus é a[D]mo[G]r.$c$);
+
+-- Edu Editor: o de outro casamento e os acordes da 21 na Imaculada.
+SELECT set_config('request.jwt.claims', '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', false);
+INSERT INTO versiculos (id, missa_id, ano_liturgico, texto, referencia, da_missa) VALUES
+  ('f0000000-0000-4000-8000-000000000006', (SELECT id FROM missas WHERE chave = 'sacramento:casamento'), NULL,
+   'Amai-vos uns aos outros, como eu vos amei: este é o meu mandamento.', 'Jo 15,12', false);
+INSERT INTO cifras_do_versiculo (musica_id, versiculo_id, cifra) VALUES
+  ('a0000000-0000-4000-8000-000000000021', 'f0000000-0000-4000-8000-000000000001',
+$c$[G]Alegra-te, Ma[C]ria, cheia de [D]graça:
+o Se[C]nhor está con[D]ti[G]go!$c$);
+
 -- A sessão volta a ficar sem login.
 SELECT set_config('request.jwt.claims', '', false);
 
@@ -998,10 +1187,10 @@ INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, create
   ('c0000000-0000-4000-8000-000000000011', 'Festa da Padroeira',
    'e0000000-0000-4000-8000-000000000001', 'cifra', 'livre', now() - interval '60 days');
 
--- O do ano passado: salvo no sábado antes do 2º Domingo do Advento de 2025.
-INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, created_at, updated_at) VALUES
+-- O do ano passado: salvo no sábado antes do 2º Domingo do Advento de 2025, que foi no Ano A (019).
+INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, ano_liturgico, created_at, updated_at) VALUES
   ('c0000000-0000-4000-8000-000000000012', 'Advento II — Matriz',
-   (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'cifra', 'dominical',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'cifra', 'dominical', 'A',
    '2025-12-06 15:00-03', '2025-12-06 15:00-03');
 
 -- Repertórios do tempo (016): de um tempo inteiro, sem missa nem tipo de missa.
@@ -1044,11 +1233,12 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
   ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000044', 2, 'Kyrie', 'partitura', NULL),
   ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000061', 3, 'Comunhão', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000051', 4, 'Final', 'partitura', NULL),
-  -- Casamento: momentos inventados por quem montou.
+  -- Casamento: momentos inventados por quem montou; a Aclamação com o versículo desta celebração (020).
   ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000062', 1, 'Entrada da noiva', 'cifra', NULL),
-  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000046', 2, 'Ofertório', 'cifra', NULL),
-  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000070', 3, 'Assinatura do livro', 'cifra', 'D'),
-  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000049', 4, 'Saída dos noivos', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000021', 2, 'Aclamação', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000046', 3, 'Ofertório', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000070', 4, 'Assinatura do livro', 'cifra', 'D'),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000049', 5, 'Saída dos noivos', 'cifra', NULL),
   -- Quaresma: Glória (aviso) e Aleluia na aclamação (aviso).
   ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000018', 1, 'Entrada', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000054', 2, 'Glória', 'cifra', NULL),
@@ -1069,12 +1259,12 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000057', 2, 'Comunhão', 'cifra', 'D'),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000050', 3, 'Homenagem às mães', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 4, 'Final', 'cifra', NULL),
-  -- Advento II de 2025: o "Semeador da Palavra" (Tempo Comum) não serve no Advento; tons trocados, o Kyrie
-  -- em partitura e a mesma música na entrada e no final.
+  -- Advento II de 2025: o "Semeador da Palavra" (Tempo Comum) não serve no Advento; o Salmo do Ano A (019);
+  -- tons trocados, o Kyrie em partitura e a mesma música na entrada e no final.
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000002',  1, 'Entrada', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000007',  2, 'Ato Penitencial', 'cifra', 'Em'),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000044',  3, 'Kyrie', 'partitura', NULL),
-  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000053',  4, 'Salmo', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000081',  4, 'Salmo', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000021',  5, 'Aclamação', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000036',  6, 'Ofertório', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000041',  7, 'Santo', 'cifra', NULL),
@@ -1107,3 +1297,7 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
   ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000020', 2, 'Aclamação', 'partitura', NULL),
   ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000047', 3, 'Comunhão', 'partitura', 'D'),
   ('c0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000049', 4, 'Final', 'partitura', NULL);
+
+-- O versículo do Casamento — Ana e Pedro (020): o da Lia, com os acordes da 21.
+UPDATE repertorios SET versiculo_id = 'f0000000-0000-4000-8000-000000000005'
+ WHERE id = 'c0000000-0000-4000-8000-000000000006';

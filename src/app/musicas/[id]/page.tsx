@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronRight, CirclePlay, FileMusic, FileText, Loader2, Music2, Pencil } from "lucide-react";
+import { BookOpen, ChevronRight, CirclePlay, FileMusic, FileText, Loader2, Music2, Pencil } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/auth-provider";
 import { Aviso, pegarRecado, type Mensagem } from "@/components/aviso";
@@ -18,6 +18,7 @@ import { lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
 import { COLUNAS_MISSA, type MissaDoCadastro } from "@/lib/missas";
 import { ordenarMomentos, rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
 import { autoresCurtos, destinosDaIndicacao } from "@/lib/musicas";
+import { anosRestritos, soNosAnos } from "@/lib/ano-liturgico";
 import { cn } from "@/lib/utils";
 
 // O começo da letra usa a chordsheetjs: carregada à parte, só nas músicas com cifra digitada.
@@ -279,6 +280,7 @@ function Momentos({ valor, daParoquia }: { valor: string[]; daParoquia: MomentoD
  * Onde a indicação vale, um lugar por linha, com o ponto da cor litúrgica (cinza sem cor: todas as missas, os
  * Comuns); embaixo da ficha que a fonte amplia, até onde ("e, pelo Gradual Simples, no Comum dos Pastores..."),
  * e, no Comum dos Santos e Santas, as memórias dos outros Comuns ("e, nas memórias, nos Comuns dos Mártires...").
+ * A indicação de alguns anos só diz quais, embaixo ("Só no Ano C").
  */
 function Destinos({
   ind,
@@ -289,7 +291,9 @@ function Destinos({
   missas: Map<string, MissaDoCadastro>;
   fontes: Fonte[];
 }) {
+  const anos = anosRestritos(ind.anos);
   return (
+    <>
     <ul className="space-y-0.5">
       {destinosDaIndicacao(ind, (id) => missas.get(id), fontes).map((d) => (
         <li key={d.chave} className="flex items-start gap-2">
@@ -302,10 +306,18 @@ function Destinos({
             {d.texto}
             {d.amplia && <span className="block text-xs text-muted-foreground">{d.amplia}</span>}
             {d.nasMemorias && <span className="block text-xs text-muted-foreground">{d.nasMemorias}</span>}
+            {d.nasMissas && <span className="block text-xs text-muted-foreground">{d.nasMissas}</span>}
           </span>
         </li>
       ))}
     </ul>
+    {anos && anos.length > 0 && (
+      <p className="mt-1 flex items-center gap-1.5 text-xs font-medium">
+        <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />
+        {soNosAnos(anos)}
+      </p>
+    )}
+    </>
   );
 }
 

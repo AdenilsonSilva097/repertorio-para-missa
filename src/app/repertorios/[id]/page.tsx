@@ -36,6 +36,7 @@ import {
 } from "@/lib/repertorio-salvo";
 import { rotuloDoTipo } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
+import { ehAclamacao, versiculoDoSalvo, type VersiculoDoSalvo } from "@/lib/versiculos";
 
 /** O grupo do salvo, como na lista: o tempo principal da missa; os sacramentos à parte. */
 function grupoDa(missa: MissaDoCadastro | null): string {
@@ -57,6 +58,8 @@ export default function RepertorioPage() {
   const [rep, setRep] = useState<RepertorioSalvo | null>(null);
   const [missas, setMissas] = useState<MissaDoCadastro[]>([]);
   const [musicas, setMusicas] = useState<Map<string, MusicaDoPdf>>(new Map());
+  // O versículo da Aclamação do salvo (020) e os acordes das músicas dele: vão no PDF, na cifra e no roteiro.
+  const [doSalvo, setDoSalvo] = useState<VersiculoDoSalvo>(null);
   const [naoAchou, setNaoAchou] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   // O PDF que a folha acabou de gerar: o aviso fixo embaixo, com "Abrir o PDF".
@@ -81,11 +84,15 @@ export default function RepertorioPage() {
       }
       const salvo = data as unknown as RepertorioSalvo;
       const ids = [...new Set(salvo.repertorio_musicas.map((l) => l.musica_id))];
-      const rMusicas = ids.length
-        ? await supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids)
-        : { data: [], error: null };
+      const [rMusicas, versiculo] = await Promise.all([
+        ids.length
+          ? supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids)
+          : Promise.resolve({ data: [], error: null }),
+        versiculoDoSalvo(supabase, salvo, ids),
+      ]);
       if (rMusicas.error) setMensagem({ tipo: "erro", texto: `Erro ao carregar as músicas: ${rMusicas.error.message}` });
       setMusicas(new Map(((rMusicas.data ?? []) as MusicaDoPdf[]).map((m) => [m.id, m])));
+      setDoSalvo(versiculo);
       setMissas((rMissas.data ?? []) as MissaDoCadastro[]);
       setRep(salvo);
     });
@@ -105,7 +112,7 @@ export default function RepertorioPage() {
     ? {
         repertorio: rep.id,
         nome: rep.nome,
-        cantos: linhas.map((l) => cantoDoRoteiro(l, musicas.get(l.musica_id)!)),
+        cantos: linhas.map((l) => cantoDoRoteiro(l, musicas.get(l.musica_id)!, doSalvo)),
       }
     : null;
 
@@ -139,7 +146,11 @@ export default function RepertorioPage() {
       return { momento: l.momento ?? "Outros cantos", titulo: m.titulo, youtube: m.youtube_url };
     });
     const titulo = nomeDaCelebracao ?? rep.nome;
-    setMensagem(avisoDoCompartilhar(await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos))));
+    setMensagem(
+      avisoDoCompartilhar(
+        await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos, rep.ano_liturgico))
+      )
+    );
   }
 
   async function excluir() {
@@ -240,7 +251,11 @@ export default function RepertorioPage() {
             {/* O nome da missa (ou do tempo), quando o do repertório é outro. */}
             {nomeDaCelebracao !== rep.nome && <p className="mt-0.5 text-sm sm:hidden">{nomeDaCelebracao ?? "—"}</p>}
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {[!tempo && rotuloDoTipo(rep.tipo_missa), `salvo em ${new Date(rep.updated_at).toLocaleDateString("pt-BR")}`]
+              {[
+                !tempo && rotuloDoTipo(rep.tipo_missa),
+                rep.ano_liturgico && `Ano ${rep.ano_liturgico}`,
+                `salvo em ${new Date(rep.updated_at).toLocaleDateString("pt-BR")}`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -295,6 +310,7 @@ export default function RepertorioPage() {
                       linha={l}
                       musica={musicas.get(l.musica_id)!}
                       posicao={i}
+                      doSalvo={doSalvo}
                       aoAbrirNoApp={() => roteiro && guardarRoteiro(roteiro)}
                     />
                   </li>
@@ -318,8 +334,9 @@ export default function RepertorioPage() {
             titulo: nomeDaCelebracao ?? rep.nome,
             chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
             cor: corDoPdf(cor),
+            ano: rep.ano_liturgico,
           }}
-          cantos={cantosDasLinhas(rep.repertorio_musicas, (id) => musicas.get(id))}
+          cantos={cantosDasLinhas(rep.repertorio_musicas, (id) => musicas.get(id), doSalvo)}
           escolherFormato
           nomeDoArquivo={rep.nome}
           aoGerado={setPdfPronto}
@@ -405,10 +422,11 @@ function comoSai(linha: MusicaDoSalvo, musica: MusicaDoPdf) {
   return { salvo, formato, trocou, tom, digitada, letra, pdf };
 }
 
-/** O canto no roteiro da tela da cifra (lib/roteiro-da-cifra.ts). */
-function cantoDoRoteiro(linha: MusicaDoSalvo, musica: MusicaDoPdf): CantoDoRoteiro {
+/** O canto no roteiro da tela da cifra (lib/roteiro-da-cifra.ts); na Aclamação, com o versículo do salvo. */
+function cantoDoRoteiro(linha: MusicaDoSalvo, musica: MusicaDoPdf, doSalvo: VersiculoDoSalvo): CantoDoRoteiro {
   const s = comoSai(linha, musica);
   return {
+    versiculo: doSalvo && musica.versiculo_da_missa && ehAclamacao(linha.momento) ? doSalvo.versiculo.id : null,
     id: musica.id,
     momento: linha.momento ?? "Outros cantos",
     titulo: musica.titulo,
@@ -429,12 +447,14 @@ function LinhaDoSalvo({
   linha,
   musica,
   posicao,
+  doSalvo,
   aoAbrirNoApp,
 }: {
   linha: MusicaDoSalvo;
   musica: MusicaDoPdf;
   /** A posição do canto no salvo (a do roteiro). */
   posicao: number;
+  doSalvo: VersiculoDoSalvo;
   aoAbrirNoApp: () => void;
 }) {
   const { salvo, formato, trocou, tom, digitada, letra, pdf } = comoSai(linha, musica);
@@ -465,7 +485,7 @@ function LinhaDoSalvo({
   if (digitada || letra)
     return (
       <Link
-        href={enderecoDoCanto(cantoDoRoteiro(linha, musica), posicao)}
+        href={enderecoDoCanto(cantoDoRoteiro(linha, musica, doSalvo), posicao)}
         onClick={aoAbrirNoApp}
         className={cn(classe, "-mx-1.5 rounded-lg px-1.5 transition-colors hover:bg-accent/50")}
       >

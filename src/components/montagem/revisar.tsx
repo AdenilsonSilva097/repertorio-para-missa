@@ -11,6 +11,7 @@ import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { AnoLiturgico } from "@/lib/ano-liturgico";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
 import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
@@ -19,9 +20,11 @@ import type { MissaDoCadastro } from "@/lib/missas";
 import { tempoDoId } from "@/lib/repertorio-do-tempo";
 import { rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
+import { ehAclamacao } from "@/lib/versiculos";
 import { Conclusao } from "./conclusao";
 import { FolhaDoCanto } from "./folha-do-canto";
 import type { Musica } from "./tipos";
+import type { VersiculoDaMontagem } from "./versiculo";
 
 type Salvo = { id: string; nome: string; updated_at: string };
 
@@ -90,14 +93,23 @@ export function esquecerAVoltaDoRevisar() {
  * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
  * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
  *
+ * O ano litúrgico (`ano`, quando aparece na montagem) vai embaixo do nome da missa, no salvo, no PDF e no texto do
+ * WhatsApp. Ainda sem confirmar, a faixa (`lembreteDoAno`) lembra, sem impedir o PDF.
+ *
  * Gerado o PDF, a tela de conclusão (`Conclusao`) fica no lugar do Revisar, na entrada da história que era a da
  * folha (`NA_CONCLUSAO`): mandar ou abrir o PDF, gerar outro, compartilhar a lista, ver o salvo, concluir.
  * O "voltar" volta ao Revisar, onde ele estava.
+ *
+ * Na Aclamação, a música cujo versículo vem da missa (migração 020) sai com o versículo depois do refrão (o da
+ * missa no ano, ou o escolhido para esta celebração, que vai no salvo); a linha diz em âmbar o que falta ("Versículo
+ * Mc 1,15 sem os acordes", "Esta missa ainda não tem o versículo"), e a folha do canto deixa resolver.
  */
 export function Revisar({
   missa,
   cor,
   tipoMissa,
+  ano,
+  lembreteDoAno,
   salvoId,
   aoSalvar,
   escolhidas,
@@ -110,12 +122,17 @@ export function Revisar({
   aoVoltarAoTomOriginal,
   aoVoltar,
   aoConcluir,
+  versiculo,
 }: {
   /** A missa ou, no repertório do tempo, o tempo (`missaDoTempo`). */
   missa: MissaDoCadastro;
   /** A cor litúrgica da tela (a do PDF). */
   cor: CorLiturgica | null;
   tipoMissa: TipoDeMissa;
+  /** O ano litúrgico da montagem; null quando o ano não aparece (as leituras da missa não mudam). */
+  ano: AnoLiturgico | null;
+  /** A faixa do ano, quando ele ainda não foi confirmado (components/montagem/ano.tsx). */
+  lembreteDoAno: ReactNode;
   /** O repertório salvo de onde a montagem veio (quando é desta missa, vem marcado). */
   salvoId: string | null;
   /** Salvou (atualizou ou criou): o id e o nome. */
@@ -132,6 +149,8 @@ export function Revisar({
   aoVoltar: () => void;
   /** Da conclusão ("Concluir"): descarta a montagem e volta a "Qual é a missa?". */
   aoConcluir: () => void;
+  /** O versículo da Aclamação (components/montagem/versiculo.tsx). */
+  versiculo: VersiculoDaMontagem;
 }) {
   const supabase = createSupabaseBrowser();
   const router = useRouter();
@@ -242,7 +261,21 @@ export function Revisar({
     musica: m,
     formato: tipoEfetivo(m),
     tom: tomPorMusica[m.id] ?? null,
+    versiculo: versiculo.blocoDo(m, item.momento),
   }));
+
+  /* O que falta no versículo do canto da Aclamação (só quando sai a letra ou a cifra digitada, que o levam). */
+  function faltaNoVersiculo(item: ItemDoRepertorio, m: Musica, sai: Formato | null): string | null {
+    if (!ehAclamacao(item.momento) || !m.versiculo_da_missa || !versiculo.tipo || versiculo.carregando) return null;
+    if (sai !== "letra" && !usaCifraDigitada(m, sai)) return null;
+    if (!versiculo.atual)
+      return versiculo.tipo === "muda"
+        ? "O versículo desta celebração não foi escolhido"
+        : "Esta missa ainda não tem o versículo";
+    if (sai === "letra" || versiculo.cifraDe(m.id)) return null;
+    const qual = versiculo.atual.referencia ? `Versículo ${versiculo.atual.referencia}` : "O versículo";
+    return versiculo.acordesAntigos(m.id) ? `${qual} com os acordes do texto antigo` : `${qual} sem os acordes`;
+  }
 
   /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso); a mensagem do resultado */
   async function compartilharALista(): Promise<Mensagem | null> {
@@ -251,7 +284,9 @@ export function Revisar({
       titulo: m.titulo,
       youtube: m.youtube_url,
     }));
-    return avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)));
+    return avisoDoCompartilhar(
+      await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos, ano))
+    );
   }
 
   async function compartilhar() {
@@ -331,6 +366,10 @@ export function Revisar({
       })),
       p_tipo_missa: tempo ? null : tipoMissa,
       p_tempo: tempo,
+      // Sem o ano na montagem, "" (o banco grava nulo); o app antigo, que não manda nada, não o apaga.
+      p_ano_liturgico: ano ?? "",
+      // O versículo escolhido para esta celebração (nas missas em que ele muda); "" apaga (o da missa vem dela).
+      p_versiculo_id: versiculo.paraSalvar,
     });
     if (error) throw new Error(`Erro ao salvar o repertório: ${error.message}`);
     // O novo passa a ser o que se está editando: gerar de novo o atualiza, em vez de criar outro.
@@ -354,6 +393,7 @@ export function Revisar({
         titulo: missa.nome,
         chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
         cor: corDoPdf(cor),
+        ano,
       }}
       cantos={cantosDaFolha}
       nomeDoArquivo={
@@ -412,8 +452,12 @@ export function Revisar({
         <div className="relative overflow-hidden rounded-xl border bg-card py-3 pl-5 pr-4">
           <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-liturgica" />
           <p className="font-serif font-semibold leading-snug">{missa.nome}</p>
-          <p className="text-xs text-muted-foreground">{tempo ? "Repertório do tempo" : rotuloDoTipo(tipoMissa)}</p>
+          <p className="text-xs text-muted-foreground">
+            {tempo ? "Repertório do tempo" : rotuloDoTipo(tipoMissa)}
+            {ano && ` · Ano ${ano}`}
+          </p>
         </div>
+        {lembreteDoAno}
 
         <Grupo titulo="Como os cantos saem">
           <div className="overflow-hidden rounded-xl border bg-card">
@@ -459,6 +503,7 @@ export function Revisar({
                     : sai !== formato && sai === tipoPadrao(m)
                       ? `Não tem ${rotuloDoFormato(formato).toLowerCase()}`
                       : null;
+                  const doVersiculo = faltaNoVersiculo(item, m, sai);
                   return (
                     <li
                       key={`${item.id}-${m.id}`}
@@ -479,11 +524,14 @@ export function Revisar({
                         </span>
                         <span className="min-w-0">
                           <span className="line-clamp-2 text-sm font-medium leading-snug">{m.titulo}</span>
-                          {motivo && (
-                            <span className="mt-0.5 block text-xs leading-snug text-amber-700 dark:text-amber-400">
-                              {motivo}
+                          {[motivo, doVersiculo].filter(Boolean).map((texto) => (
+                            <span
+                              key={texto}
+                              className="mt-0.5 block text-xs leading-snug text-amber-700 dark:text-amber-400"
+                            >
+                              {texto}
                             </span>
-                          )}
+                          ))}
                         </span>
                         <EtiquetaDoFormato
                           formato={sai}
@@ -592,6 +640,7 @@ export function Revisar({
           padrao={formatoQueSai(aberto.musica, formato)}
           tom={tomDe(aberto.musica)}
           tomMudado={Boolean(tomPorMusica[aberto.musica.id])}
+          versiculo={ehAclamacao(aberto.item.momento) ? versiculo : null}
           aoMudarFormato={(f) => aoMudarTipoDaMusica(aberto.musica.id, f)}
           aoMudarTom={(d) => aoMudarTom(aberto.musica, d)}
           aoVoltarAoTomOriginal={() => aoVoltarAoTomOriginal(aberto.musica.id)}

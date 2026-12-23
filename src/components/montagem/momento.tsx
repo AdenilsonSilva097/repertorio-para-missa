@@ -5,10 +5,12 @@ import { ArrowUpDown, Check, CheckCheck, ChevronRight, Trash2 } from "lucide-rea
 import { Aviso } from "@/components/aviso";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dosAnos, type AnoLiturgico } from "@/lib/ano-liturgico";
 import type { Aviso as AvisoDaMissa, ItemDoRepertorio } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 import { LinhaDoCanto } from "./canto";
 import type { Musica, Sugerida } from "./tipos";
+import { AvisoDosAcordes, QuadroDoVersiculo, type VersiculoDaMontagem } from "./versiculo";
 
 /** O que a tela sabe de um momento do repertório (calculado na montagem). */
 export type DadosDoMomento = {
@@ -24,6 +26,18 @@ export type DadosDoMomento = {
   fora: Musica[];
   /** A etiqueta deles: "Fora das sugestões desta missa" (ou "deste tempo", no repertório do tempo). */
   etiquetaDeFora: string;
+  /**
+   * Os de `fora` que servem aqui em outro ano litúrgico (o salvo de outro ano): os anos de cada um. A etiqueta diz
+   * "Fora das sugestões: é do Ano B".
+   */
+  foraPeloAno: Record<string, AnoLiturgico[]>;
+  /** O ano litúrgico da montagem, quando aparece (lib/ano-liturgico.ts). */
+  ano: AnoLiturgico | null;
+  /**
+   * Os cantos deste momento que ficaram de fora só pelo ano (servem em outro), sem os escolhidos: "Mais 2 cantos,
+   * dos Anos A e B". Null sem o ano ou sem nenhum.
+   */
+  deOutrosAnos: { total: number; anos: AnoLiturgico[] } | null;
   /** Solenidade, festa ou memória: quantos do tempo ficaram de fora (ou estão à mostra, se pediu). */
   doTempo: number;
   mostrandoTempo: boolean;
@@ -38,6 +52,11 @@ export type DadosDoMomento = {
    * as missas (um a um). Null no da missa.
    */
   grupos: { doTempo: Sugerida[]; deTodas: Sugerida[] } | null;
+  /**
+   * Na Aclamação, o versículo da missa (migração 020): o quadro em cima dos cantos e o aviso dos acordes embaixo do
+   * escolhido. Null nos outros momentos, no repertório do tempo e sem música cujo versículo vem da missa.
+   */
+  versiculo: VersiculoDaMontagem | null;
 };
 
 export type AcoesDoMomento = {
@@ -75,7 +94,7 @@ export function CabecalhoDoMomento({
   coluna?: boolean;
   aoClicar: () => void;
 }) {
-  const { item, escolhidas, cantos } = dados;
+  const { item, escolhidas, cantos, ano, deOutrosAnos } = dados;
   const feito = escolhidas.length > 0;
   return (
     <button
@@ -102,7 +121,9 @@ export function CabecalhoDoMomento({
           {feito
             ? `${escolhidas.length > 1 ? `${escolhidas.length} escolhidos · ` : ""}${escolhidas.map((m) => m.titulo).join(", ")}`
             : cantos.length === 0
-              ? "Nenhum canto cadastrado"
+              ? deOutrosAnos && ano
+                ? `Nenhum canto no Ano ${ano}`
+                : "Nenhum canto cadastrado"
               : `${cantos.length} ${cantos.length === 1 ? "canto" : "cantos"}`}
         </span>
       </span>
@@ -168,8 +189,15 @@ export function CantosDoMomento({
   acoes: AcoesDoMomento;
   comProximo?: boolean;
 }) {
-  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao, proximo, grupos } = dados;
+  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao, proximo, grupos, ano, deOutrosAnos, versiculo } =
+    dados;
   const [arrumando, setArrumando] = useState(false);
+
+  /* Na Aclamação, a cifra abre com o versículo, e o escolhido diz se faltam os acordes dele no versículo. */
+  const doVersiculo = (m: Musica) => ({
+    versiculo: versiculo?.atual?.id ?? null,
+    children: versiculo && item.musicas.includes(m.id) ? <AvisoDosAcordes v={versiculo} musica={m} /> : null,
+  });
 
   const linha = (m: Sugerida) => (
     <LinhaDoCanto
@@ -179,6 +207,7 @@ export function CantosDoMomento({
       tom={acoes.tomDe(m)}
       aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
       aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+      {...doVersiculo(m)}
     />
   );
 
@@ -212,6 +241,8 @@ export function CantosDoMomento({
 
   return (
     <div className="space-y-2">
+      {/* Na Aclamação, o versículo da missa: um só para o momento (é da missa, não da música). */}
+      {versiculo && <QuadroDoVersiculo v={versiculo} />}
       {/* Solenidade, festa ou memória: as do tempo, só se pedir */}
       {doTempo > 0 && (
         <p className="px-1 text-xs text-muted-foreground">
@@ -232,14 +263,21 @@ export function CantosDoMomento({
           musica={m}
           escolhida={item.musicas.includes(m.id)}
           tom={acoes.tomDe(m)}
-          fora={dados.etiquetaDeFora}
+          fora={
+            dados.foraPeloAno[m.id]
+              ? `Fora das sugestões: é ${dosAnos(dados.foraPeloAno[m.id])}`
+              : dados.etiquetaDeFora
+          }
           aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
           aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+          {...doVersiculo(m)}
         />
       ))}
       {cantos.length === 0 && fora.length === 0 && (
         <p className="rounded-xl border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
-          Nenhuma música cadastrada para este momento.
+          {deOutrosAnos && ano
+            ? `Nenhuma música deste momento no Ano ${ano}.`
+            : "Nenhuma música cadastrada para este momento."}
         </p>
       )}
       {grupos ? (
@@ -249,6 +287,14 @@ export function CantosDoMomento({
         </>
       ) : (
         cantos.map(linha)
+      )}
+
+      {/* Os que só servem em outro ano: some deles sem explicação, e ninguém acharia que o Salmo do Ano A sumiu. */}
+      {deOutrosAnos && (
+        <p className="rounded-xl border border-dashed px-3 py-2.5 text-xs text-muted-foreground">
+          Mais {deOutrosAnos.total} {deOutrosAnos.total === 1 ? "canto" : "cantos"}, {dosAnos(deOutrosAnos.anos)}. Para{" "}
+          {deOutrosAnos.total === 1 ? "vê-lo" : "vê-los"}, troque o ano no cartão da missa.
+        </p>
       )}
 
       {comProximo && proximo && (

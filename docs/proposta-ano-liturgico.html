@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Ano A, B ou C</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Cores do app (as de docs/proposta-leiaute.html) ───────────── */
+:root {
+  color-scheme: light dark;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+
+  --papel: light-dark(#FAF8F3, #0C121C);
+  --superficie: light-dark(#FFFFFF, #141C2A);
+  --superficie-2: light-dark(#F3EFE6, #1A2333);
+  --tinta: light-dark(#1B2230, #E7EBF2);
+  --tinta-2: light-dark(#5E6676, #9AA4B6);
+  --linha: light-dark(#E5DFD2, #26324A);
+  --primaria: light-dark(#002449, #C5D3E8);
+  --primaria-texto: light-dark(#FFFFFF, #0C121C);
+  --primaria-suave: light-dark(#E6ECF4, #1B2740);
+  --dourado: light-dark(#B7791F, #E9B865);
+  --dourado-suave: light-dark(#F7EDDA, #2E2414);
+  --dourado-texto: light-dark(#8A5A0F, #E9B865);
+  --ambar: light-dark(#92400E, #FCD34D);
+  --ambar-suave: light-dark(#FEF3C7, #3A2A0A);
+  --erro: light-dark(#B42318, #F08A7E);
+  --ok: light-dark(#166534, #86EFAC);
+  --ok-suave: light-dark(#ECFDF3, #0F2A1C);
+  --bezel: light-dark(#23262D, #000000);
+  /* As cores litúrgicas do app (globals.css). */
+  --roxo: light-dark(hsl(268 44% 44%), hsl(265 57% 69%));
+  --verde: light-dark(hsl(145 46% 34%), hsl(146 38% 54%));
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ───────────── Documento ───────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.6 var(--sans); }
+a { color: var(--primaria); }
+code { font-family: var(--mono); font-size: .86em; background: var(--superficie-2); padding: .1em .35em; border-radius: 5px; }
+.pagina { max-width: 1240px; margin: 0 auto; padding: 24px 16px 96px; }
+
+.doc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 20px; border-bottom: 1px solid var(--linha); }
+.doc-topo small { display: block; color: var(--tinta-2); font-size: 13px; }
+.doc-topo b { font: 600 15px var(--sans); }
+.seg-doc { display: inline-flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.seg-doc button { border: 0; background: none; color: var(--tinta-2); font: 500 13px var(--sans); padding: 7px 12px; cursor: pointer; }
+.seg-doc button + button { border-left: 1px solid var(--linha); }
+.seg-doc button[aria-pressed="true"] { background: var(--primaria); color: var(--primaria-texto); }
+
+h1 { font: 700 clamp(30px, 5.5vw, 44px)/1.1 var(--serif); margin: 36px 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--tinta-2); max-width: 820px; margin: 0; }
+h2 { font: 600 clamp(23px, 3.5vw, 29px)/1.2 var(--serif); margin: 8px 0 12px; }
+h3 { font: 600 19px/1.3 var(--serif); margin: 36px 0 8px; }
+.secao { padding-top: 56px; }
+.sobretitulo { color: var(--dourado-texto); font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.secao p, .secao > ul, .secao > ol { max-width: 820px; }
+.secao li { margin-bottom: 6px; }
+
+.indice { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.indice a { text-decoration: none; border: 1px solid var(--linha); background: var(--superficie); border-radius: 999px; padding: 6px 14px; font: 500 14px var(--sans); color: var(--tinta); }
+
+.nota { background: var(--dourado-suave); border-radius: 12px; padding: 12px 16px; font-size: 14.5px; margin-top: 16px; max-width: 860px; }
+.nota b { color: var(--dourado-texto); }
+
+/* O processo em passos */
+.passos { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; max-width: none !important; }
+.passos li { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 16px; margin: 0; font-size: 14.5px; line-height: 1.5; }
+.passos li b { display: block; font: 600 15px var(--serif); margin-bottom: 4px; }
+.passos li span.n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primaria); color: var(--primaria-texto); font: 700 12px var(--sans); margin-bottom: 8px; }
+
+table.comp { border-collapse: collapse; width: 100%; margin-top: 18px; font-size: 14px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.comp th, .comp td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+.comp thead th { background: var(--superficie-2); font: 600 13px var(--sans); }
+.comp tbody th { font-weight: 600; color: var(--tinta-2); width: 230px; }
+.comp .bom { color: var(--ok); font-weight: 600; }
+.comp .ruim { color: var(--erro); font-weight: 600; }
+.tabela-rola { overflow-x: auto; max-width: 900px; }
+
+/* ───────────── Galeria ───────────── */
+.galeria { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; margin-top: 28px; }
+.figura { margin: 0; width: 408px; max-width: 100%; }
+.rotulo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; color: var(--primaria); }
+.rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rotulo.cinza { color: var(--tinta-2); }
+.rotulo .recomendada { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--ok-suave); color: var(--ok); font-size: 10.5px; letter-spacing: .04em; }
+figcaption { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+figcaption b { color: var(--tinta); }
+figcaption ul { margin: 6px 0 0; padding-left: 20px; }
+figcaption li { margin-bottom: 4px; }
+
+/* O que é novo, em destaque */
+.novo { outline: 2px dashed var(--dourado); outline-offset: 4px; border-radius: 10px; position: relative; }
+.novo.discreto::after { display: none; }
+.novo::after { content: "novo"; position: absolute; top: -12px; right: 6px; background: var(--dourado); color: #fff; font: 700 9.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; }
+
+/* ───────────── O celular, no tamanho real (390 px de tela) ───────────── */
+.fone {
+  width: 408px; max-width: 100%; height: 820px;
+  border: 9px solid var(--bezel); border-radius: 50px;
+  background: var(--papel); color: var(--tinta);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  font: 14px/1.45 var(--sans);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 14px 36px -12px rgb(0 0 0 / .28);
+}
+.fone.baixo { height: 700px; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.f-status { display: flex; justify-content: space-between; align-items: center; height: 34px; padding: 0 28px; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.f-topo { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--linha); background: var(--superficie); flex-shrink: 0; }
+.f-topo h4 { flex: 1; font: 600 18px/1.2 var(--serif); margin: 0; }
+.f-topo h4 small { display: block; font: 400 12px var(--sans); color: var(--tinta-2); }
+.f-voltar { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 10px; }
+.f-voltar .i { width: 22px; height: 22px; }
+.f-tela { flex: 1; overflow: hidden; padding: 12px 16px; position: relative; }
+.f-barra { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; padding: 10px 16px 14px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.f-barra.dois { grid-template-columns: 1fr 1fr; }
+.f-barra.um { grid-template-columns: 1fr; }
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); height: 58px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; font: 500 11px var(--sans); color: var(--tinta-2); }
+.abas span { display: grid; place-items: center; }
+.abas span.on { color: var(--primaria); font-weight: 700; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 10px; font: 600 14px var(--sans); border: 1px solid transparent; white-space: nowrap; }
+.btn-pri { background: var(--primaria); color: var(--primaria-texto); }
+.btn-sec { background: var(--superficie); border-color: var(--linha); color: var(--tinta); }
+.btn.largo { width: 100%; }
+.btn.fantasma { background: none; color: var(--tinta); }
+
+/* Modal da indicação (a folha que sobe) */
+.veu { position: absolute; inset: 0; background: rgb(0 0 0 / .45); }
+.folha-m { position: absolute; left: 0; right: 0; bottom: 0; top: 64px; background: var(--superficie); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; box-shadow: 0 -8px 24px rgb(0 0 0 / .18); }
+.folha-m.curta { top: auto; }
+.alca { width: 40px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--tinta-2) 35%, transparent); margin: 8px auto 2px; flex-shrink: 0; }
+.folha-m .cab { display: flex; align-items: center; gap: 8px; padding: 4px 16px 10px; border-bottom: 1px solid var(--linha); }
+.folha-m .cab div { flex: 1; min-width: 0; }
+.folha-m .cab h6 { font: 600 18px/1.3 var(--serif); margin: 0; }
+.folha-m .cab small { display: block; font-size: 12px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folha-m .corpo { flex: 1; overflow: hidden; padding: 14px 16px; display: flex; flex-direction: column; gap: 16px; }
+.folha-m .pe { display: flex; gap: 8px; padding: 10px 12px 14px; border-top: 1px solid var(--linha); }
+.folha-m .pe .btn-pri { flex: 1; }
+.rot { font: 500 13.5px var(--sans); margin: 0 0 6px; display: block; }
+.dica { font-size: 12px; color: var(--tinta-2); margin: 6px 0 0; line-height: 1.4; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 11px; border-radius: 999px; background: var(--primaria-suave); color: var(--primaria); font: 600 13px var(--sans); }
+.chip.mais { padding: 0 12px; background: none; border: 1px dashed var(--linha); }
+.segm { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--superficie-2); }
+.segm span { flex: 1; height: 36px; display: grid; place-items: center; font: 500 13.5px var(--sans); color: var(--tinta-2); border-radius: 8px; }
+.segm span.on { background: var(--superficie); color: var(--tinta); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.missas { border-top: 1px solid var(--linha); }
+.missa-l { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: 13.5px; }
+.missa-l span:nth-child(2) { flex: 1; }
+.ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--roxo); margin-top: 5px; flex-shrink: 0; }
+.ponto.verde { background: var(--verde); }
+.mais-missa { display: inline-flex; align-items: center; gap: 6px; height: 36px; font: 600 13.5px var(--sans); color: var(--primaria); margin-top: 4px; }
+
+/* Os anos: três caixas de 44 px */
+.anos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ano { height: 44px; border: 1px solid var(--linha); border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 14px var(--sans); background: var(--superficie); color: var(--tinta-2); }
+.ano .cx { width: 18px; height: 18px; border-radius: 5px; border: 2px solid color-mix(in srgb, var(--tinta-2) 55%, transparent); display: grid; place-items: center; }
+.ano.on { border-color: var(--primaria); background: var(--primaria-suave); color: var(--primaria); }
+.ano.on .cx { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.ano .cx .i { width: 12px; height: 12px; stroke-width: 3.5; }
+.ano:not(.on) .cx .i { display: none; }
+.linha-anos { display: flex; align-items: center; gap: 10px; border: 1px solid var(--linha); border-radius: 12px; padding: 8px 8px 8px 12px; }
+.linha-anos div { flex: 1; }
+.linha-anos b { display: block; font: 500 13.5px var(--sans); }
+.linha-anos span { font-size: 13px; color: var(--tinta-2); }
+.linha-anos .btn { height: 44px; }
+
+/* Formulário: o bloco "Quando cantar" */
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.bloco h5 { font: 600 15px var(--serif); margin: 0 0 8px; }
+.ind { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 0 -14px; border-top: 1px solid var(--linha); }
+.ind div { flex: 1; min-width: 0; font-size: 13.5px; }
+.ind small { display: block; font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.ind b { display: block; }
+.ind span { display: block; color: var(--tinta-2); }
+
+/* Página da música */
+.titulo-m { font: 600 22px/1.25 var(--serif); margin: 4px 0 2px; }
+.sub-m { font-size: 13px; color: var(--tinta-2); }
+.cartao-info { background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; padding: 12px 14px; margin-top: 14px; }
+.cartao-info .r { font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 10px 0 4px; }
+.cartao-info .r:first-child { margin-top: 0; }
+.etq-m { display: inline-flex; height: 26px; align-items: center; padding: 0 10px; border-radius: 999px; background: var(--primaria-suave); color: var(--primaria); font: 600 12.5px var(--sans); }
+.lugar { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; padding: 2px 0; }
+.leit { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font: 600 12.5px var(--sans); color: var(--primaria); }
+.leit .i { width: 14px; height: 14px; }
+.sep { border-top: 1px dashed var(--linha); margin: 12px 0 0; padding-top: 2px; }
+
+/* Montar: o cartão da celebração e as faixas */
+.cartao { position: relative; background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; padding: 12px 10px 14px 20px; overflow: hidden; }
+.cartao::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--roxo); }
+.cartao .sobre { display: flex; align-items: center; gap: 6px; font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.cartao .sobre .p { width: 8px; height: 8px; border-radius: 50%; background: var(--roxo); }
+.cartao .sobre .trocar { margin-left: auto; font: 600 13px var(--sans); letter-spacing: 0; text-transform: none; color: var(--primaria); padding: 0 6px; }
+.cartao .sobre .tres { font-size: 16px; color: var(--tinta-2); padding: 0 4px; letter-spacing: 0; }
+.cartao h5 { font: 600 19px/1.25 var(--serif); margin: 2px 0 0; }
+.cartao .grau { font-size: 13px; color: var(--tinta-2); margin: 2px 0 0; }
+.pilulas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pilula { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 14px; border: 1px solid var(--linha); border-radius: 999px; font: 500 13.5px var(--sans); background: var(--superficie); }
+.pilula.hoje { height: 36px; }
+.pilula .i { width: 14px; height: 14px; color: var(--tinta-2); }
+.pilula b { font-weight: 600; }
+.faixa { display: flex; gap: 10px; align-items: flex-start; border: 1px solid color-mix(in srgb, var(--primaria) 22%, transparent); background: var(--primaria-suave); border-radius: 16px; padding: 12px 14px; margin-top: 10px; }
+.faixa > .i { color: var(--primaria); width: 20px; height: 20px; margin-top: 1px; }
+.faixa div.t { flex: 1; min-width: 0; }
+.faixa b { font-size: 14px; display: block; }
+.faixa p { font-size: 12.5px; color: var(--tinta-2); margin: 2px 0 0; }
+.faixa .dois { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
+.faixa .dois .btn { padding: 0 8px; font-size: 13.5px; }
+.faixa .anos { margin-top: 10px; }
+.faixa.salvo { border-color: color-mix(in srgb, var(--primaria) 22%, transparent); }
+.comecar { margin-top: 10px; }
+
+/* A lista dos momentos (celular) */
+.lista-m { background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; overflow: hidden; margin-top: 10px; }
+.lm { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 12px; border-top: 1px solid var(--linha); }
+.lm:first-child { border-top: 0; }
+.lm .marca { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--linha); flex-shrink: 0; display: grid; place-items: center; color: #fff; }
+.lm .marca.ok { background: var(--roxo); border-color: var(--roxo); }
+.lm .marca .i { width: 12px; height: 12px; stroke-width: 3.5; }
+.lm div { flex: 1; min-width: 0; }
+.lm b { display: block; font: 600 14px var(--sans); }
+.lm span.e { display: block; font-size: 12.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm > .i { color: var(--tinta-2); }
+.aviso-m { margin: -2px 12px 10px 44px; background: var(--ambar-suave); color: var(--ambar); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; }
+.aviso-m b { font-weight: 600; }
+.barra-rev { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--superficie); border-top: 1px solid var(--linha); flex-shrink: 0; }
+.barra-rev span { flex: 1; font-size: 13px; color: var(--tinta-2); }
+
+/* O passo de um momento */
+.passo-topo { background: var(--superficie); border-bottom: 1px solid var(--linha); padding: 4px 12px 12px; flex-shrink: 0; }
+.passo-topo .lin { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--tinta-2); }
+.passo-topo h4 { font: 600 21px var(--serif); margin: 0 0 10px 4px; }
+.progresso { display: flex; gap: 3px; margin: 0 4px; }
+.progresso i { flex: 1; height: 6px; border-radius: 3px; background: var(--linha); }
+.progresso i.ok { background: var(--roxo); }
+.progresso i.aqui { background: var(--superficie); outline: 2px solid var(--roxo); outline-offset: 0; }
+.canto { border: 1px solid var(--linha); border-radius: 12px; background: var(--papel); padding: 12px; display: flex; gap: 12px; margin-bottom: 8px; }
+.canto.esc { border-color: color-mix(in srgb, var(--roxo) 70%, transparent); background: color-mix(in srgb, var(--roxo) 7%, var(--papel)); }
+.canto .ck { width: 20px; height: 20px; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--tinta-2) 50%, transparent); flex-shrink: 0; margin-top: 1px; display: grid; place-items: center; color: #fff; }
+.canto .ck .i { width: 12px; height: 12px; stroke-width: 3.5; display: none; }
+.canto.esc .ck { background: var(--roxo); border-color: var(--roxo); }
+.canto.esc .ck .i { display: block; }
+.canto div { flex: 1; min-width: 0; }
+.canto b { display: block; font: 500 14px/1.35 var(--sans); }
+.canto small { display: block; font-size: 12px; color: var(--tinta-2); }
+.etq { display: inline-flex; margin-top: 5px; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--sans); background: var(--dourado-suave); color: var(--dourado-texto); white-space: nowrap; }
+.etq.cinza { background: var(--superficie-2); color: var(--tinta-2); border: 1px solid var(--linha); }
+.grupo-r { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); margin: 4px 2px 8px; }
+.fora-anos { font-size: 12.5px; color: var(--tinta-2); padding: 6px 2px; border-top: 1px dashed var(--linha); margin-top: 4px; }
+.navbtn { height: 52px; border: 1px solid var(--linha); border-radius: 10px; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; background: var(--superficie); }
+.navbtn.pri { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); align-items: flex-end; }
+.navbtn small { font-size: 11px; opacity: .75; }
+.navbtn b { font-size: 14px; }
+
+/* Revisar, salvo */
+.cart-rev { background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; padding: 12px 14px; margin-top: 10px; }
+.cart-rev h6 { font: 600 15px var(--serif); margin: 0 0 8px; }
+.rev-l { display: grid; grid-template-columns: 84px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--linha); font-size: 13px; }
+.rev-l small { color: var(--tinta-2); font-size: 11.5px; }
+.etq-f { padding: 2px 8px; border-radius: 999px; background: var(--superficie-2); font: 600 11px var(--sans); color: var(--tinta-2); border: 1px solid var(--linha); white-space: nowrap; }
+.meta { font-size: 13px; color: var(--tinta-2); }
+.meta div { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.meta .i { width: 14px; height: 14px; }
+
+/* O PDF e o WhatsApp */
+.pdf { width: 408px; max-width: 100%; background: #fff; color: #1B2230; border: 1px solid var(--linha); border-radius: 6px; padding: 26px 30px 30px; box-shadow: 0 10px 30px -14px rgb(0 0 0 / .3); font-family: Helvetica, Arial, sans-serif; }
+.pdf .t { font: 700 22px/1.2 Georgia, serif; }
+.pdf .s { font-size: 12.5px; color: #5E6676; margin-top: 3px; }
+.pdf .faixa-pdf { height: 4px; background: hsl(268 44% 44%); margin: 12px 0 14px; border-radius: 2px; }
+.pdf .mom { font: 700 10.5px Helvetica, sans-serif; letter-spacing: .1em; color: hsl(268 44% 44%); margin-top: 10px; }
+.pdf .ct { font-weight: 700; font-size: 13px; margin-top: 2px; }
+.pdf .lt { font-size: 12px; color: #3a4150; line-height: 1.5; }
+.zap { width: 360px; max-width: 100%; background: light-dark(#E7FFDB, #134D37); color: var(--tinta); border-radius: 12px 12px 12px 4px; padding: 10px 12px 8px; font: 14px/1.45 var(--sans); white-space: pre-wrap; box-shadow: 0 1px 1px rgb(0 0 0 / .12); }
+.zap-fundo { background: light-dark(#EFE7DD, #0B141A); padding: 18px; border-radius: 14px; display: inline-block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="seta" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="dir" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="esq" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="livro" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="pasta" viewBox="0 0 24 24"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="compartilhar" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+</svg>
+
+<div class="pagina">
+  <header class="doc-topo">
+    <div><small>Proposta · Repertório para Missa · 22/12/2026</small><b>Ano A, B ou C</b></div>
+    <div class="seg-doc" role="group" aria-label="Tema">
+      <button type="button" data-tema="light">Claro</button><button type="button" data-tema="dark">Escuro</button><button type="button" data-tema="" aria-pressed="true">Sistema</button>
+    </div>
+  </header>
+
+  <h1>O Ano A, B ou C, do cadastro ao PDF</h1>
+  <p class="lede">Toda indicação de uma música passa a dizer em quais anos ela vale: A, B e C, com os três marcados de saída. No Montar, a missa em que o ano faz diferença já vem com o ano sugerido, e você confirma. Abaixo está o processo inteiro, com duas escolhas que dependem de você: como o campo aparece no cadastro e como o Montar pede a confirmação. Nada foi mudado no app. O contorno tracejado dourado marca o que é novo em cada tela.</p>
+  <nav class="indice" aria-label="Seções">
+    <a href="#processo">O processo</a><a href="#cadastro">Cadastro</a><a href="#depois">Página e lista</a><a href="#quando">Quando o ano aparece</a><a href="#confirmar">Confirmar o ano</a><a href="#salvo">Salvo de outro ano</a><a href="#saida">Revisar, PDF e WhatsApp</a><a href="#por-baixo">Por baixo</a><a href="#decidir">Para decidir</a>
+  </nav>
+
+  <!-- ═════════════ O PROCESSO ═════════════ -->
+  <section class="secao" id="processo">
+    <div class="sobretitulo">O processo</div>
+    <h2>Seis passos, um ano só</h2>
+    <ol class="passos">
+      <li><span class="n">1</span><b>Cadastrar</b>Cada indicação do “Quando cantar” ganha os <b style="display:inline;font:inherit;font-weight:600">anos</b>: A, B e C, todos marcados. Vale para todos os momentos e todas as missas. Desmarcar um ano tira a indicação daquele ano.</li>
+      <li><span class="n">2</span><b>Ver a música</b>Na página da música, no formulário e na lista, o ano só aparece quando não são os três: “Só no Ano C”.</li>
+      <li><span class="n">3</span><b>Montar</b>Na missa em que o ano faz diferença, ele vem sugerido: o da próxima vez em que a missa acontece. Você confirma ou troca. As músicas dos outros anos saem das sugestões.</li>
+      <li><span class="n">4</span><b>Revisar e salvar</b>O ano aparece embaixo do nome da missa e é gravado com o repertório.</li>
+      <li><span class="n">5</span><b>PDF e WhatsApp</b>No PDF, “Ano C” na linha do subtítulo. No texto do WhatsApp, “· Ano C” ao lado da missa.</li>
+      <li><span class="n">6</span><b>Reabrir um salvo</b>Se o salvo é de outro ano, o app mostra os dois anos e pergunta qual vale. O canto do outro ano fica “Fora das sugestões”, com o aviso.</li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ CADASTRO ═════════════ -->
+  <section class="secao" id="cadastro">
+    <div class="sobretitulo">1 · Cadastro</div>
+    <h2>Os anos ficam em cada indicação</h2>
+    <p>O campo entra no modal da indicação, embaixo de “Em quais missas”. Começa com os três anos marcados, e pelo menos um fica sempre marcado: ao tocar no último, ele não desmarca e a dica avisa. A música que vale em anos diferentes para missas diferentes usa duas indicações. É o caso do Salmo 125, “Maravilhas fez conosco o Senhor”: é do Ano C no 2º Domingo do Advento e no 5º da Quaresma, e do Ano B no 30º Domingo do Tempo Comum.</p>
+    <p>A dúvida é <b>como o campo aparece</b>. Seguem as duas formas, lado a lado, no modal da 1ª indicação desse Salmo.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo cinza">A · Sempre à mostra</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="veu"></div>
+          <div class="folha-m">
+            <div class="alca"></div>
+            <div class="cab"><div><h6>Quando cantar</h6><small>Maravilhas fez conosco o Senhor · 1ª indicação</small></div><svg class="i" style="width:20px;height:20px;color:var(--tinta-2)"><use href="#x"/></svg></div>
+            <div class="corpo">
+              <div><span class="rot">Momentos</span><div class="chips"><span class="chip">Salmo <svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span><span class="chip mais"><svg class="i" style="width:14px;height:14px"><use href="#mais"/></svg> Momento</span></div></div>
+              <div><span class="rot">Em quais missas</span><div class="segm"><span>Todas</span><span>Um tempo</span><span class="on">Missas</span></div></div>
+              <div>
+                <div class="missas">
+                  <div class="missa-l"><span class="ponto"></span><span>2º Domingo do Advento</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                  <div class="missa-l"><span class="ponto"></span><span>5º Domingo da Quaresma</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                </div>
+                <span class="mais-missa"><svg class="i"><use href="#mais"/></svg> Missa</span>
+              </div>
+              <div class="novo">
+                <span class="rot">Anos</span>
+                <div class="anos"><span class="ano on"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano A</span><span class="ano on"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano B</span><span class="ano on"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano C</span></div>
+                <p class="dica">Desmarque os anos em que a música não serve.</p>
+              </div>
+            </div>
+            <div class="pe"><span class="btn fantasma">Cancelar</span><span class="btn btn-pri">Concluir</span></div>
+          </div>
+        </div>
+        <figcaption><b>As três caixas ficam sempre no modal.</b> Para deixar só o Ano C, são dois toques: desmarcar o A e o B.
+          <ul><li>Toda indicação de toda música mostra uma escolha que quase nunca muda.</li><li>Um toque sem querer tira a música de um ano inteiro, e nada no modal chama a atenção para isso.</li></ul>
+        </figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">B · Opção secundária <span class="recomendada">recomendada</span></div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="veu"></div>
+          <div class="folha-m">
+            <div class="alca"></div>
+            <div class="cab"><div><h6>Quando cantar</h6><small>Maravilhas fez conosco o Senhor · 1ª indicação</small></div><svg class="i" style="width:20px;height:20px;color:var(--tinta-2)"><use href="#x"/></svg></div>
+            <div class="corpo">
+              <div><span class="rot">Momentos</span><div class="chips"><span class="chip">Salmo <svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span><span class="chip mais"><svg class="i" style="width:14px;height:14px"><use href="#mais"/></svg> Momento</span></div></div>
+              <div><span class="rot">Em quais missas</span><div class="segm"><span>Todas</span><span>Um tempo</span><span class="on">Missas</span></div></div>
+              <div>
+                <div class="missas">
+                  <div class="missa-l"><span class="ponto"></span><span>2º Domingo do Advento</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                  <div class="missa-l"><span class="ponto"></span><span>5º Domingo da Quaresma</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                </div>
+                <span class="mais-missa"><svg class="i"><use href="#mais"/></svg> Missa</span>
+              </div>
+              <div class="linha-anos novo">
+                <div><b>Anos</b><span>Todos: A, B e C</span></div>
+                <span class="btn btn-sec">Mudar</span>
+              </div>
+            </div>
+            <div class="pe"><span class="btn fantasma">Cancelar</span><span class="btn btn-pri">Concluir</span></div>
+          </div>
+        </div>
+        <figcaption><b>Uma linha diz o valor, e “Mudar” abre as caixas.</b> O valor continua à vista, mas só quem quer mudar precisa fazer alguma coisa. Para deixar só o Ano C, são três toques: “Mudar”, depois desmarcar o A e o B.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">B · Depois de “Mudar”</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="veu"></div>
+          <div class="folha-m">
+            <div class="alca"></div>
+            <div class="cab"><div><h6>Quando cantar</h6><small>Maravilhas fez conosco o Senhor · 1ª indicação</small></div><svg class="i" style="width:20px;height:20px;color:var(--tinta-2)"><use href="#x"/></svg></div>
+            <div class="corpo">
+              <div><span class="rot">Momentos</span><div class="chips"><span class="chip">Salmo <svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span><span class="chip mais"><svg class="i" style="width:14px;height:14px"><use href="#mais"/></svg> Momento</span></div></div>
+              <div><span class="rot">Em quais missas</span><div class="segm"><span>Todas</span><span>Um tempo</span><span class="on">Missas</span></div></div>
+              <div>
+                <div class="missas">
+                  <div class="missa-l"><span class="ponto"></span><span>2º Domingo do Advento</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                  <div class="missa-l"><span class="ponto"></span><span>5º Domingo da Quaresma</span><svg class="i" style="color:var(--tinta-2)"><use href="#x"/></svg></div>
+                </div>
+                <span class="mais-missa"><svg class="i"><use href="#mais"/></svg> Missa</span>
+              </div>
+              <div class="novo">
+                <span class="rot">Anos</span>
+                <div class="anos"><span class="ano"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano A</span><span class="ano"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano B</span><span class="ano on"><span class="cx"><svg class="i"><use href="#check"/></svg></span>Ano C</span></div>
+                <p class="dica">No Montar, esta indicação só vale no Ano C.</p>
+              </div>
+            </div>
+            <div class="pe"><span class="btn fantasma">Cancelar</span><span class="btn btn-pri">Concluir</span></div>
+          </div>
+        </div>
+        <figcaption><b>Com um ano a menos, as caixas ficam abertas</b> sempre que o modal abre de novo, para o que mudou ficar à vista. A dica diz o efeito no Montar.</figcaption>
+      </figure>
+    </div>
+
+    <div class="tabela-rola">
+      <table class="comp">
+        <thead><tr><th></th><th>A · Sempre à mostra</th><th>B · Opção secundária</th></tr></thead>
+        <tbody>
+          <tr><th>Espaço no modal</th><td>+96 px em toda indicação</td><td class="bom">+60 px; +96 px só quando aberta</td></tr>
+          <tr><th>O caso comum (os três anos)</th><td>Três caixas marcadas, que parecem pedir uma decisão</td><td class="bom">“Todos: A, B e C”, sem nada a fazer</td></tr>
+          <tr><th>Tirar um ano sem querer</th><td class="ruim">Um toque basta</td><td class="bom">Só depois de “Mudar”</td></tr>
+          <tr><th>Toques para deixar só um ano</th><td class="bom">2</td><td>3</td></tr>
+          <tr><th>Indicação com ano a menos</th><td>Caixas à mostra</td><td>Caixas à mostra (abertas)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Recomendação: B.</b> Em quase toda música o campo fica como está. Só os Salmos de domingo (e talvez as aclamações e as comunhões que seguem o Evangelho) mudam. Com B o valor continua à vista e mudar custa um toque a mais. É o mesmo jeito do “+ Observação”: o campo opcional não disputa atenção com os que todo mundo preenche.</p>
+  </section>
+
+  <!-- ═════════════ DEPOIS DO CADASTRO ═════════════ -->
+  <section class="secao" id="depois">
+    <div class="sobretitulo">2 · Onde o ano aparece depois</div>
+    <h2>Só quando não são os três</h2>
+    <p>Nada muda nas músicas com os três anos, ou seja, em todas as de hoje. Quando a indicação perde um ano, o ano aparece em três lugares: no formulário, na página da música e na lista de músicas.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">No formulário</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><span class="f-voltar"><svg class="i"><use href="#seta"/></svg></span><h4>Editar música</h4></div>
+          <div class="f-tela">
+            <div class="bloco">
+              <h5>Quando cantar</h5>
+              <div class="ind"><div><small>1ª indicação</small><b>Salmo</b><span>2º Domingo do Advento, 5º Domingo da Quaresma</span><span class="leit novo"><svg class="i"><use href="#livro"/></svg> Só no Ano C</span></div><svg class="i" style="color:var(--tinta-2)"><use href="#dir"/></svg></div>
+              <div class="ind"><div><small>2ª indicação</small><b>Salmo</b><span>30º Domingo do Tempo Comum</span><span class="leit novo"><svg class="i"><use href="#livro"/></svg> Só no Ano B</span></div><svg class="i" style="color:var(--tinta-2)"><use href="#dir"/></svg></div>
+              <span class="btn btn-sec largo" style="margin-top:10px"><svg class="i"><use href="#mais"/></svg> Também em outro momento</span>
+            </div>
+            <div class="bloco"><h5>Observação</h5><span class="btn btn-sec largo"><svg class="i"><use href="#mais"/></svg> Observação</span></div>
+          </div>
+          <div class="f-barra"><span class="btn fantasma">Cancelar</span><span class="btn btn-pri">Salvar</span></div>
+        </div>
+        <figcaption><b>A linha de cada indicação ganha “Só no Ano C”</b>, ou “Anos A e B”. Com os três anos, a linha fica como hoje.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Na página da música</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><span class="f-voltar"><svg class="i"><use href="#seta"/></svg></span><h4>Música</h4></div>
+          <div class="f-tela">
+            <p class="titulo-m">Maravilhas fez conosco o Senhor</p>
+            <p class="sub-m" style="margin:0">Salmo 125(126)</p>
+            <div class="cartao-info">
+              <div class="r">Quando cantar</div>
+              <span class="etq-m">Salmo</span>
+              <div class="r">Em quais missas</div>
+              <div class="lugar"><span class="ponto"></span>2º Domingo do Advento</div>
+              <div class="lugar"><span class="ponto"></span>5º Domingo da Quaresma</div>
+              <span class="leit novo"><svg class="i"><use href="#livro"/></svg> Só no Ano C</span>
+              <div class="sep"></div>
+              <div class="r">2ª indicação</div>
+              <span class="etq-m">Salmo</span>
+              <div class="lugar" style="margin-top:8px"><span class="ponto verde"></span>30º Domingo do Tempo Comum</div>
+              <span class="leit novo"><svg class="i"><use href="#livro"/></svg> Só no Ano B</span>
+            </div>
+          </div>
+          <div class="abas"><span>Montar</span><span>Salvos</span><span class="on">Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>Embaixo das missas de cada indicação, “Só no Ano C”.</b> Nas indicações com os três anos, nada aparece.</figcaption>
+      </figure>
+    </div>
+
+    <h3>Na lista de músicas</h3>
+    <div class="cartao-info" style="max-width:420px">
+      <b style="display:block;font-size:14px">Maravilhas fez conosco o Senhor</b>
+      <span class="sub-m">Salmo · 2º Dom. do Advento e mais 2 · <span class="novo discreto" style="outline-offset:2px;padding:0 3px">Anos B e C</span></span>
+    </div>
+    <p>A linha ganha os anos no fim, só quando a música não vale nos três. A lista <b>não ganha um filtro por ano</b> agora. Dá para pôr depois, se fizer falta.</p>
+  </section>
+
+  <!-- ═════════════ QUANDO O ANO APARECE ═════════════ -->
+  <section class="secao" id="quando">
+    <div class="sobretitulo">3 · Montar</div>
+    <h2>Quando o ano aparece</h2>
+    <p>O ano aparece quando ele muda alguma coisa:</p>
+    <ul>
+      <li><b>Nas missas cujas leituras mudam com o ano.</b> São 55 no catálogo, que já tem essa marca: os domingos do Advento, da Quaresma, da Páscoa e do Tempo Comum, e mais Sagrada Família, Batismo do Senhor, Ramos, Ascensão, Pentecostes, Trindade, Corpus Christi, Sagrado Coração e Cristo Rei. Em Ramos, na Ascensão e em Pentecostes o Salmo é o mesmo nos três anos, mas o Evangelho muda, e com ele a comunhão que o segue.</li>
+      <li><b>Em qualquer outra missa, ou no repertório do tempo, que tenha alguma música marcada só para alguns anos.</b></li>
+    </ul>
+    <p>Nas outras missas nada muda: no Natal, em Santo Antônio ou num casamento sem música marcada, o cartão fica como hoje.</p>
+    <p><b>O ano sugerido é o da próxima vez em que a missa acontece, contando hoje.</b> As missas sem data no calendário, os Comuns e os sacramentos, usam o ano de agora. O repertório do tempo usa o ano da próxima vez em que o tempo começa. A data só explica a sugestão: ela não vai para a montagem nem para o salvo. Conferido com o motor do app, para hoje, 22/12/2026, que é Ano B:</p>
+    <div class="tabela-rola">
+      <table class="comp">
+        <thead><tr><th>Missa</th><th>Próxima vez</th><th>Ano sugerido</th></tr></thead>
+        <tbody>
+          <tr><th>Sagrada Família</th><td>27/12/2026</td><td>Ano B</td></tr>
+          <tr><th>15º Domingo do Tempo Comum</th><td>11/7/2027</td><td>Ano B</td></tr>
+          <tr><th>Cristo Rei</th><td>21/11/2027</td><td>Ano B</td></tr>
+          <tr><th>2º Domingo do Advento</th><td>5/12/2027 (o deste ano foi em 6/12)</td><td><b>Ano C</b></td></tr>
+          <tr><th>4º Domingo do Advento</th><td>19/12/2027 (o deste ano foi em 20/12)</td><td><b>Ano C</b></td></tr>
+          <tr><th>Repertório do Advento inteiro</th><td>28/11/2027</td><td><b>Ano C</b></td></tr>
+          <tr><th>Natal do Senhor (as 4 missas)</th><td>—</td><td>Não aparece: as leituras são as mesmas todo ano</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═════════════ CONFIRMAR ═════════════ -->
+  <section class="secao" id="confirmar">
+    <div class="sobretitulo">3 · Montar</div>
+    <h2>Como confirmar o ano</h2>
+    <p>Hoje, 22/12, você escolhe o 2º Domingo do Advento. O app sugere o Ano C e pede a confirmação. Duas formas de pedir:</p>
+
+    <h3>Opção 1 · Uma faixa embaixo do cartão <span class="rotulo" style="margin:0 0 0 6px;vertical-align:middle"><span class="recomendada" style="margin:0">recomendada</span></span></h3>
+    <p>A mesma faixa do “Já há um repertório salvo”. A montagem já começa no Ano C, e a faixa fica no alto até ser respondida. Responder fecha a faixa, e o ano passa para o cartão, ao lado do tipo de missa, onde dá para trocar depois.</p>
+
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">Ao escolher a missa</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><h4>Montar</h4></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento · Domingo<span class="trocar">Trocar</span><span class="tres">⋮</span></div>
+              <h5>2º Domingo do Advento</h5>
+              <div class="pilulas"><span class="pilula hoje">Domingo, solenidade ou festa <svg class="i"><use href="#baixo"/></svg></span></div>
+            </div>
+            <div class="faixa novo">
+              <svg class="i"><use href="#livro"/></svg>
+              <div class="t">
+                <b>É o Ano C?</b>
+                <p>O próximo 2º Domingo do Advento é em 5/12/2027, no Ano C.</p>
+                <div class="dois"><span class="btn btn-pri">Confirmar Ano C</span><span class="btn btn-sec">Outro ano</span></div>
+              </div>
+            </div>
+            <span class="btn btn-pri largo comecar">Começar: Entrada</span>
+            <div class="lista-m">
+              <div class="lm"><span class="marca"></span><div><b>Entrada</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca"></span><div><b>Ato Penitencial</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca"></span><div><b>Kyrie</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca"></span><div><b>Salmo</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+            </div>
+          </div>
+          <div class="barra-rev"><span>Nenhum canto escolhido</span><span class="btn btn-sec" style="opacity:.5">Revisar e gerar</span></div>
+          <div class="abas"><span class="on">Montar</span><span>Salvos</span><span>Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>A faixa explica por que é o Ano C</b>, com a data da próxima vez, e tem dois botões de 44 px. Os Salmos já aparecem filtrados pelo Ano C enquanto ninguém responde.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Depois de “Outro ano”</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><h4>Montar</h4></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento · Domingo<span class="trocar">Trocar</span><span class="tres">⋮</span></div>
+              <h5>2º Domingo do Advento</h5>
+              <div class="pilulas"><span class="pilula hoje">Domingo, solenidade ou festa <svg class="i"><use href="#baixo"/></svg></span></div>
+            </div>
+            <div class="faixa novo">
+              <svg class="i"><use href="#livro"/></svg>
+              <div class="t">
+                <b>Qual ano: A, B ou C?</b>
+                <p>O próximo 2º Domingo do Advento é em 5/12/2027, no Ano C.</p>
+                <div class="anos" style="grid-template-columns:repeat(3,1fr)"><span class="ano" style="justify-content:center">Ano A</span><span class="ano" style="justify-content:center">Ano B</span><span class="ano on" style="justify-content:center">Ano C</span></div>
+              </div>
+            </div>
+            <span class="btn btn-pri largo comecar">Começar: Entrada</span>
+          </div>
+          <div class="abas"><span class="on">Montar</span><span>Salvos</span><span>Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>“Outro ano” troca os botões pelos três anos</b>, com o sugerido em destaque. Tocar num ano confirma e fecha a faixa. Serve quando a sugestão não vale. Por exemplo, para registrar depois o que foi cantado em 6/12/2026, que foi Ano B.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">Depois de confirmar</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><h4>Montar</h4></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento · Domingo<span class="trocar">Trocar</span><span class="tres">⋮</span></div>
+              <h5>2º Domingo do Advento</h5>
+              <div class="pilulas"><span class="pilula">Domingo, solenidade ou festa <svg class="i"><use href="#baixo"/></svg></span><span class="pilula novo"><svg class="i" style="color:var(--primaria)"><use href="#livro"/></svg><b>Ano C</b> <svg class="i"><use href="#baixo"/></svg></span></div>
+            </div>
+            <span class="btn btn-sec largo comecar">Continuar: Ato Penitencial</span>
+            <div class="lista-m">
+              <div class="lm"><span class="marca ok"><svg class="i"><use href="#check"/></svg></span><div><b>Entrada</b><span class="e">Vem, Senhor, não tardes</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca"></span><div><b>Ato Penitencial</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca"></span><div><b>Kyrie</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca ok"><svg class="i"><use href="#check"/></svg></span><div><b>Salmo</b><span class="e">Maravilhas fez conosco o Senhor</span></div><svg class="i"><use href="#dir"/></svg></div>
+            </div>
+          </div>
+          <div class="abas"><span class="on">Montar</span><span>Salvos</span><span>Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>O ano vai para o cartão</b>, num seletor ao lado do tipo de missa, para trocar depois. Os dois seletores ficam com 44 px; o do tipo de missa tem 36 px hoje. Trocar o ano mantém os cantos já escolhidos, como trocar o tipo de missa.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">O passo do Salmo, no Ano C</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="passo-topo">
+            <div class="lin"><span class="f-voltar" style="margin-left:-6px"><svg class="i"><use href="#seta"/></svg></span>2º Domingo do Advento · <span class="novo discreto" style="outline-offset:1px;padding:0 3px">Ano C</span> · 4 de 10</div>
+            <h4>Salmo</h4>
+            <div class="progresso"><i class="ok"></i><i></i><i></i><i class="aqui"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="f-tela">
+            <div class="canto esc"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div><b>Maravilhas fez conosco o Senhor</b><small>Salmo 125(126)</small><span class="etq novo discreto" style="outline-offset:2px">Própria · Ano C</span></div></div>
+            <div class="canto"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div><b>Vem, Senhor, salvar teu povo</b><small>Refrão para o Salmo</small><span class="etq">Advento</span></div></div>
+            <div class="canto"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div><b>O Senhor é minha luz</b><small>Salmo 26(27)</small><span class="etq cinza">Todas as missas</span></div></div>
+            <p class="fora-anos novo" style="outline-offset:2px">Mais 2 Salmos deste domingo, dos Anos A e B. Para vê-los, troque o ano no cartão.</p>
+          </div>
+          <div class="f-barra dois"><span class="navbtn"><small>Anterior</small><b>Kyrie</b></span><span class="navbtn pri"><small>Próximo</small><b>Aclamação</b></span></div>
+        </div>
+        <figcaption><b>Os Salmos dos outros anos saem das sugestões.</b> Os de todos os anos continuam.
+          <ul><li>No alto, o ano ao lado da missa.</li><li>A música de um ano só traz o ano na etiqueta: “Própria · Ano C”.</li><li>No fim, uma linha diz quantas ficaram de fora e por quê, para ninguém achar que o Salmo do Ano A sumiu.</li></ul>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3>Opção 2 · Uma pergunta ao escolher a missa</h3>
+    <p>Logo depois de escolher a missa, a folha sobe com a pergunta. Ela só fecha respondendo. O “voltar” fecha com o ano sugerido.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo cinza">Ao escolher a missa</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><h4>Montar</h4></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento · Domingo<span class="trocar">Trocar</span><span class="tres">⋮</span></div>
+              <h5>2º Domingo do Advento</h5>
+            </div>
+          </div>
+          <div class="veu"></div>
+          <div class="folha-m curta">
+            <div class="alca"></div>
+            <div style="padding:8px 18px 18px">
+              <div class="sobretitulo" style="font-size:11px">Ano A, B ou C</div>
+              <p style="font:600 18px/1.3 var(--serif);margin:4px 0 4px">2º Domingo do Advento</p>
+              <p style="font-size:13.5px;color:var(--tinta-2);margin:0 0 14px">O próximo é em 5/12/2027, no Ano C. Confirme ou escolha outro ano.</p>
+              <div class="anos"><span class="ano" style="justify-content:center">Ano A</span><span class="ano" style="justify-content:center">Ano B</span><span class="ano on" style="justify-content:center">Ano C</span></div>
+              <span class="btn btn-pri largo" style="margin-top:14px">Confirmar Ano C</span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>Garante a resposta, mas interrompe todo domingo</b>, mesmo quando nenhuma música da missa é de um ano só, o que hoje é sempre o caso.</figcaption>
+      </figure>
+    </div>
+
+    <div class="tabela-rola">
+      <table class="comp">
+        <thead><tr><th></th><th>1 · Faixa</th><th>2 · Pergunta</th></tr></thead>
+        <tbody>
+          <tr><th>Interrompe a montagem</th><td class="bom">Não</td><td class="ruim">Sim, em todo domingo</td></tr>
+          <tr><th>Garante a confirmação</th><td>Fica pedida no alto, e o Revisar lembra</td><td class="bom">Sim</td></tr>
+          <tr><th>Padrão do app</th><td class="bom">A faixa do salvo</td><td>A confirmação do app</td></tr>
+          <tr><th>Toques no caso comum</th><td class="bom">1</td><td class="bom">1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Recomendação: 1.</b> A sugestão quase sempre está certa, e a faixa a mostra sem parar quem está montando. Quem não responder vê o lembrete de novo no Revisar, antes de gerar o PDF (seção 4).</p>
+  </section>
+
+  <!-- ═════════════ SALVO DE OUTRO ANO ═════════════ -->
+  <section class="secao" id="salvo">
+    <div class="sobretitulo">6 · Reabrir um salvo</div>
+    <h2>O salvo de outro ano</h2>
+    <p>O ano é gravado com o repertório. Ao abrir um salvo pelo “Começar por ele” ou pelo “Editar”, ele traz o ano dele. Se for diferente do ano sugerido, a faixa mostra os dois anos e pergunta qual vale. É o aviso do Salmo que saiu em 3/12, agora com fatos dos dois lados: o ano do salvo foi confirmado por quem o montou, e o próximo vem do calendário.</p>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">“Começar por ele”, com o salvo do Ano B</div>
+        <div class="fone">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><h4>Montar</h4></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento · Domingo<span class="trocar">Trocar</span><span class="tres">⋮</span></div>
+              <h5>2º Domingo do Advento</h5>
+              <p class="grau" style="display:flex;align-items:center;gap:6px;font-size:12px"><svg class="i" style="width:14px;height:14px"><use href="#pasta"/></svg>Do salvo <b style="color:var(--tinta)">Advento II — Matriz</b></p>
+              <div class="pilulas"><span class="pilula">Domingo, solenidade ou festa <svg class="i"><use href="#baixo"/></svg></span></div>
+            </div>
+            <div class="faixa novo">
+              <svg class="i"><use href="#livro"/></svg>
+              <div class="t">
+                <b>Este salvo é do Ano B</b>
+                <p>O próximo 2º Domingo do Advento é em 5/12/2027, no Ano C. Qual ano vale desta vez?</p>
+                <div class="dois"><span class="btn btn-pri">Ano C, o próximo</span><span class="btn btn-sec">Ano B, o do salvo</span></div>
+              </div>
+            </div>
+            <div class="lista-m">
+              <div class="lm"><span class="marca ok"><svg class="i"><use href="#check"/></svg></span><div><b>Entrada</b><span class="e">Vem, Senhor, não tardes</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca ok"><svg class="i"><use href="#check"/></svg></span><div><b>Ato Penitencial</b><span class="e">Senhor, que viestes salvar</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="lm"><span class="marca ok"><svg class="i"><use href="#check"/></svg></span><div><b>Salmo</b><span class="e">Mostrai-nos, ó Senhor, vossa bondade</span></div><svg class="i"><use href="#dir"/></svg></div>
+              <div class="aviso-m novo" style="outline-offset:2px"><b>Mostrai-nos, ó Senhor, vossa bondade</b> é do Ano B, e a montagem está no Ano C. Troque o Salmo.</div>
+              <div class="lm"><span class="marca"></span><div><b>Aclamação</b><span class="e">Nenhum canto</span></div><svg class="i"><use href="#dir"/></svg></div>
+            </div>
+          </div>
+          <div class="abas"><span class="on">Montar</span><span>Salvos</span><span>Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>Escolhido o Ano C, o Salmo do Ano B fica marcado, mas “Fora das sugestões”.</b> Embaixo da linha do Salmo vem o aviso em âmbar, como o do Glória no Advento. No passo, o canto aparece no alto com a etiqueta “Fora das sugestões: é do Ano B”, para desmarcar e escolher o do Ano C.</figcaption>
+      </figure>
+    </div>
+    <p>“Usar em outra missa” não leva o ano: a outra missa ganha o ano sugerido dela, com a faixa. Se o ano do salvo for igual ao sugerido, a faixa não aparece: o ano já foi confirmado quando o salvo foi montado.</p>
+  </section>
+
+  <!-- ═════════════ SAÍDA ═════════════ -->
+  <section class="secao" id="saida">
+    <div class="sobretitulo">4 e 5 · Revisar, salvo, PDF e WhatsApp</div>
+    <h2>O ano vai junto até o fim</h2>
+    <div class="galeria">
+      <figure class="figura">
+        <div class="rotulo">O Revisar, sem a confirmação</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><span class="f-voltar"><svg class="i"><use href="#seta"/></svg></span><h4>Revisar e gerar<small class="novo discreto" style="outline-offset:1px;display:inline-block;padding:0 3px">2º Domingo do Advento · Ano C</small></h4><svg class="i" style="width:20px;height:20px"><use href="#compartilhar"/></svg></div>
+          <div class="f-tela">
+            <div class="faixa novo" style="margin-top:0">
+              <svg class="i"><use href="#livro"/></svg>
+              <div class="t">
+                <b>É o Ano C?</b>
+                <p>Ainda não foi confirmado. O próximo 2º Domingo do Advento é em 5/12/2027, no Ano C.</p>
+                <div class="dois"><span class="btn btn-pri">Confirmar Ano C</span><span class="btn btn-sec">Outro ano</span></div>
+              </div>
+            </div>
+            <div class="cart-rev">
+              <h6>Como os cantos saem</h6>
+              <div class="segm" style="margin-bottom:8px"><span class="on">Letras</span><span>Cifras</span><span>Partituras</span></div>
+              <div class="rev-l"><small>Entrada</small><span>Vem, Senhor, não tardes</span><span class="etq-f">Letra</span></div>
+              <div class="rev-l"><small>Salmo</small><span>Maravilhas fez conosco o Senhor</span><span class="etq-f">Letra</span></div>
+            </div>
+          </div>
+          <div class="f-barra um" style="gap:6px"><span style="font-size:12.5px;color:var(--tinta-2)">Atualiza <b style="color:var(--tinta)">Advento II — Matriz</b></span><span class="btn btn-pri largo">Gerar PDF · 10 cantos</span></div>
+        </div>
+        <figcaption><b>O ano fica embaixo do título.</b> Sem a confirmação, a faixa se repete no alto do Revisar. Ela não impede de gerar: o PDF e o salvo levam o ano sugerido.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">A página do salvo</div>
+        <div class="fone baixo">
+          <div class="f-status"><span>9:41</span><span>●●●</span></div>
+          <div class="f-topo"><span class="f-voltar"><svg class="i"><use href="#seta"/></svg></span><h4>Repertório</h4><span style="font-size:18px;color:var(--tinta-2)">⋮</span></div>
+          <div class="f-tela">
+            <div class="cartao">
+              <div class="sobre"><span class="p"></span>Advento</div>
+              <h5>Advento II — Matriz</h5>
+              <div class="meta" style="margin-top:6px">
+                <div>2º Domingo do Advento · Domingo, solenidade ou festa</div>
+                <div class="novo discreto" style="outline-offset:2px;width:max-content;padding:0 4px"><svg class="i" style="color:var(--primaria)"><use href="#livro"/></svg>Ano C</div>
+                <div>9 em letra · 1 em partitura</div>
+                <div>Salvo em 22/12/2026</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><span class="btn btn-sec">Editar</span><span class="btn btn-pri">PDF</span></div>
+            <span class="btn btn-sec largo" style="margin-top:8px"><svg class="i"><use href="#compartilhar"/></svg> Compartilhar</span>
+            <div class="cart-rev">
+              <h6>Na ordem da missa</h6>
+              <div class="rev-l"><small>Entrada</small><span>Vem, Senhor, não tardes</span><span class="etq-f">Letra</span></div>
+              <div class="rev-l"><small>Salmo</small><span>Maravilhas fez conosco o Senhor</span><span class="etq-f">Letra</span></div>
+            </div>
+          </div>
+          <div class="abas"><span>Montar</span><span class="on">Salvos</span><span>Músicas</span><span>Conta</span></div>
+        </div>
+        <figcaption><b>“Ano C” entre o tipo e os formatos.</b> No cartão da lista dos Salvos, o detalhe ganha “· Ano C”.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">O PDF</div>
+        <div class="pdf">
+          <div class="t">2º Domingo do Advento</div>
+          <div class="s"><span class="novo discreto" style="outline-offset:2px;padding:0 3px">Ano C</span> · Nome da paróquia</div>
+          <div class="faixa-pdf"></div>
+          <div class="mom">ENTRADA</div>
+          <div class="ct">1. Vem, Senhor, não tardes</div>
+          <div class="lt">Vigilantes nós esperamos<br>tua luz a despontar…</div>
+          <div class="mom">SALMO</div>
+          <div class="ct">2. Maravilhas fez conosco o Senhor</div>
+          <div class="lt">Maravilhas fez conosco o Senhor,<br>exultemos de alegria!</div>
+        </div>
+        <figcaption><b>“Ano C” na linha do subtítulo</b>, antes do nome da paróquia, só quando o ano aparece na montagem. O título continua o da missa e pode ser editado na folha, como hoje.</figcaption>
+      </figure>
+
+      <figure class="figura">
+        <div class="rotulo">O texto para o WhatsApp</div>
+        <div class="zap-fundo"><div class="zap"><b>2º Domingo do Advento</b> · <span class="novo discreto" style="outline-offset:2px;padding:0 3px">Ano C</span>
+
+<b>Entrada</b>
+Vem, Senhor, não tardes
+▶ https://youtu.be/…
+
+<b>Salmo</b>
+Maravilhas fez conosco o Senhor
+▶ https://youtu.be/…</div></div>
+        <figcaption><b>“· Ano C” ao lado da missa</b>, na primeira linha.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ═════════════ POR BAIXO ═════════════ -->
+  <section class="secao" id="por-baixo">
+    <div class="sobretitulo">Por baixo</div>
+    <h2>O que muda no banco e no código</h2>
+    <ul>
+      <li><b>As indicações das músicas</b> ganham <code>anos</code>, os anos marcados, de <code>["A","B","C"]</code> para baixo. Sem o campo valem os três, então as músicas de hoje continuam como estão. A migração 019 ensina a regra do banco (<code>indicacoes_validas</code>) a aceitar o campo: só A, B e C, sem repetir, ao menos um.</li>
+      <li><b>O app antigo</b> ainda grava as colunas de antes, e o banco refaz a indicação a partir delas. Ao refazer a mesma missa, o banco mantém os anos que já estavam.</li>
+      <li><b>O histórico</b> mostra a mudança com os nomes da tela: “Anos: A, B e C → C”.</li>
+      <li><b>O repertório salvo</b> ganha o ano (<code>repertorios.ano_liturgico</code>: A, B, C ou vazio), gravado na mesma transação de hoje. O app de antes, que ainda não manda o ano, não apaga o que estava gravado.</li>
+      <li><b>A regra de sugestão</b> ganha uma condição: com o ano na montagem, uma indicação só vale se esse ano estiver entre os dela. Onde o ano não aparece, nenhuma música tem ano marcado, e nada muda.</li>
+      <li><b>O motor litúrgico</b> ganha “a próxima vez desta missa”. As missas do Natal e as vigílias vão pela celebração. O catálogo já marca as 55 missas cujas leituras mudam com o ano.</li>
+      <li><b>O Cantate</b> guarda o ano de outro jeito, um por celebração, e lá a escala tem data. Ele não muda.</li>
+      <li><b>Tamanho: médio para grande.</b> Mexe na migração, no cadastro, na página da música, na lista, no Montar, no Revisar, no salvo, no PDF, no Compartilhar e no seed.</li>
+    </ul>
+  </section>
+
+  <!-- ═════════════ DECIDIR ═════════════ -->
+  <section class="secao" id="decidir">
+    <div class="sobretitulo">Para decidir</div>
+    <h2>O que fica com você</h2>
+    <ol>
+      <li><b>No cadastro, o campo sempre à mostra (A) ou como opção secundária (B)?</b> Sugestão: B.</li>
+      <li><b>No Montar, a confirmação numa faixa (1) ou numa pergunta ao escolher a missa (2)?</b> Sugestão: 1.</li>
+      <li><b>O ano aparece só onde muda alguma coisa, ou em toda montagem?</b> Sugestão: só onde muda, nas 55 missas cujas leituras mudam e onde houver música de um ano só. Em toda montagem, o casamento e o Santo Antônio também pediriam um ano que não muda nada.</li>
+      <li><b>A linha “Mais 2 Salmos deste domingo, dos Anos A e B” no fim do momento fica?</b> Sugestão: fica. Ela explica por que eles sumiram.</li>
+      <li><b>No PDF, “Ano C” na linha do subtítulo, e no WhatsApp “· Ano C” ao lado da missa?</b></li>
+      <li><b>O seletor do tipo de missa passa de 36 para 44 px</b>, para ficar igual ao novo seletor do ano?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+// O tema do documento.
+document.querySelectorAll("[data-tema]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const t = b.dataset.tema;
+    if (t) document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+    document.querySelectorAll("[data-tema]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }),
+);
+</script>
+</body>
+</html>

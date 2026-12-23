@@ -23,6 +23,11 @@ type Repertorio = {
   tipo_missa: string | null;
   /** O repertório de um tempo inteiro (016); nulo no de uma missa. */
   tempo: string | null;
+  /** O ano litúrgico (019); nulo quando o ano não apareceu na montagem. */
+  ano_liturgico: string | null;
+  missa_id: string | null;
+  /** O versículo da Aclamação desta celebração (020), nas missas em que ele muda. */
+  versiculo_id: string | null;
   created_at: string;
   updated_at: string;
   missas: MissaDoCadastro | null;
@@ -73,7 +78,7 @@ export default function RepertoriosSalvosPage() {
     const { data, error } = await supabase
       .from("repertorios")
       .select(
-        "id, nome, tipo_exportacao, tipo_missa, tempo, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
+        "id, nome, missa_id, tipo_exportacao, tipo_missa, tempo, ano_liturgico, versiculo_id, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
       )
       .order("updated_at", { ascending: false });
 
@@ -107,7 +112,7 @@ export default function RepertoriosSalvosPage() {
     setFolha(rep);
     setCantos(null);
     setErroDosCantos(null);
-    cantosDoSalvo(supabase, rep.repertorio_musicas)
+    cantosDoSalvo(supabase, rep)
       .then(setCantos)
       .catch((err: unknown) =>
         setErroDosCantos(err instanceof Error ? err.message : "Erro ao abrir o repertório.")
@@ -250,6 +255,7 @@ export default function RepertoriosSalvosPage() {
                         <p className="text-xs text-muted-foreground">
                           {[
                             !rep.tempo && rotuloDoTipo(rep.tipo_missa),
+                            rep.ano_liturgico && `Ano ${rep.ano_liturgico}`,
                             `${n} ${n === 1 ? "canto" : "cantos"}`,
                             rotuloDosFormatos(rep),
                             new Date(rep.updated_at).toLocaleDateString("pt-BR"),
@@ -287,6 +293,7 @@ export default function RepertoriosSalvosPage() {
             titulo: folha.tempo ? nomeDoTempoInteiro(folha.tempo) : (folha.missas?.nome ?? folha.nome),
             chamada: folha.tempo ? "Repertório do tempo" : "Repertório da missa",
             cor: corDoPdf(corDaFolha),
+            ano: folha.ano_liturgico,
           }}
           cantos={cantos}
           erroAoCarregar={erroDosCantos}

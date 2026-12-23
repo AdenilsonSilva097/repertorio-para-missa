@@ -329,7 +329,7 @@ export function FolhaDoPdf({
               id={`${base}-subtitulo-pdf`}
               value={escolhas.subtitulo}
               maxLength={160}
-              placeholder="Ex.: o nome da paróquia"
+              placeholder="Ex.: o nome da paróquia ou da comunidade"
               onChange={(e) => mudar({ subtitulo: e.target.value })}
             />
             <p className="mt-1.5 text-xs text-muted-foreground">Guardado neste aparelho, com as outras escolhas.</p>

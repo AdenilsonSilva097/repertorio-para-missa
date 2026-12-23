@@ -4,6 +4,7 @@
  * de `musicas` para o que a tela mostra ("missa_id" → o nome da missa, "p:<id>" → o momento da paróquia).
  */
 import { lerFontes, rotuloDaFonte, textoDasSemanas, textoIndicada } from "@/lib/fontes";
+import { anosRestritos, soNosAnos } from "@/lib/ano-liturgico";
 import { ABRANGENCIAS, lerIndicacoes, type Indicacao } from "@/lib/indicacoes";
 import { rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
 import { ordenarMomentos, rotuloDoMomento, type MomentoDaParoquia } from "@/lib/momentos";
@@ -68,6 +69,7 @@ const ORDEM = [
   "youtube_url",
   "tom_original",
   "cifra_chordpro",
+  "versiculo_da_missa",
 ];
 
 const posicao = (coluna: string) => {
@@ -108,7 +110,7 @@ function nomeDaMissa(id: unknown, missas: MissaDoCadastro[]): string | null {
 
 const rotuloDaAbrangencia = (v: unknown) => ABRANGENCIAS.find((a) => a.valor === v)?.rotulo ?? texto(v);
 
-/** Uma indicação numa linha: "Entrada · São José, Comum dos Santos e Santas". */
+/** Uma indicação numa linha: "Entrada · São José, Comum dos Santos e Santas"; de alguns anos, "... · Só no Ano C". */
 function textoDaIndicacao(ind: Indicacao, ctx: ContextoDoHistorico): string {
   const momentos =
     ordenarMomentos(ind.momentos, ctx.daParoquia)
@@ -122,7 +124,8 @@ function textoDaIndicacao(ind: Indicacao, ctx: ContextoDoHistorico): string {
             .filter(Boolean)
             .join(", ")
         : ind.missas.map((id) => nomeDaMissa(id, ctx.missas)).join(", ") || "—";
-  return `${momentos} · ${onde}`;
+  const anos = anosRestritos(ind.anos);
+  return anos ? `${momentos} · ${onde} · ${soNosAnos(anos)}` : `${momentos} · ${onde}`;
 }
 
 /** As mudanças de uma edição, na ordem do formulário, com os nomes que a tela mostra. */
@@ -189,6 +192,11 @@ export function mudancasDoRegistro(r: RegistroDoHistorico, ctx: ContextoDoHistor
           return [valor("Tom original", texto(de), texto(para))];
         case "cifra_chordpro":
           return [{ tipo: "cifra", rotulo: "Cifra digitada", de: texto(de), para: texto(para) }];
+        case "versiculo_da_missa": {
+          // 020: na Aclamação, a letra só com o refrão (o versículo vem de cada missa).
+          const simNao = (v: unknown) => (v === true ? "Sim" : v === false ? "Não" : null);
+          return [valor("O versículo muda com a missa", simNao(de), simNao(para))];
+        }
         default:
           // Coluna nova que a tela ainda não conhece: ao menos diz que mudou.
           return [{ tipo: "nota", rotulo: coluna, texto: "Alterado" }];

@@ -152,7 +152,7 @@ export default function MomentosPage() {
       titulo: "Apagar momento?",
       texto: (
         <>
-          <strong className="font-semibold text-foreground">{m.nome}</strong> será apagado dos momentos da paróquia.
+          <strong className="font-semibold text-foreground">{m.nome}</strong> será apagado.
         </>
       ),
       acao: "Apagar",
@@ -178,13 +178,13 @@ export default function MomentosPage() {
   return (
     <div>
       <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
-        <Cabecalho titulo="Músicas" descricao="Os momentos próprios da paróquia, além dos da missa" />
+        <Cabecalho titulo="Músicas" descricao="Os momentos criados, além dos da missa" />
         <AbasDeMusicas atual="momentos" />
 
         <Aviso mensagem={mensagem} aoFechar={() => setMensagem(null)} className="mb-4" />
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium">Da paróquia</h2>
+          <h2 className="text-sm font-medium">Criados</h2>
 
           <div className="flex gap-2">
             <Input
@@ -295,7 +295,7 @@ export default function MomentosPage() {
                           <SelectContent>
                             {daParoquia.length > 1 && (
                               <SelectGroup>
-                                <SelectLabel>Da paróquia</SelectLabel>
+                                <SelectLabel>Criados</SelectLabel>
                                 {daParoquia
                                   .filter((x) => x.id !== m.id)
                                   .map((x) => (

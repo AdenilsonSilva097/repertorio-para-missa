@@ -123,6 +123,8 @@ export type CantoDaFolha = {
   formato: Formato;
   /** O tom da cifra digitada (null: o original). */
   tom: string | null;
+  /** O versículo da Aclamação (020), em ChordPro, para depois do refrão (`blocoDoVersiculo`); sem ele, só o refrão. */
+  versiculo?: string | null;
 };
 
 /** Os cantos que entram no PDF: sem o Ordinário e sem a Aclamação, quando a folha os tira. */
@@ -161,8 +163,11 @@ export function avisoDosFormatos(cantos: CantoDaFolha[]): string {
     .join(" ");
 }
 
-/** O que a folha mostra do repertório no PDF: o título (pode mudar na folha), a chamada e a cor. */
-export type CapaDoPdf = { titulo: string; chamada: string; cor: CorDoPdf };
+/**
+ * O que a folha mostra do repertório no PDF: o título (pode mudar na folha), a chamada, a cor e o ano litúrgico
+ * (quando a montagem tem: "Ano C" vai na linha do subtítulo, antes do nome da paróquia).
+ */
+export type CapaDoPdf = { titulo: string; chamada: string; cor: CorDoPdf; ano?: string | null };
 
 /**
  * O PDF com as escolhas da folha: os cantos que entram, na ordem, cada um no formato em que sai (`formatoQueSai`,
@@ -183,7 +188,7 @@ export async function gerarPdfDaFolha(
     supabase,
     precisamDoTexto(comFormato.map((c) => ({ musica: c.musica, formato: c.sai })))
   );
-  const itens = comFormato.map((c) => itemDoPdf(c.musica, c.sai, c.tom, textos, c.momento));
+  const itens = comFormato.map((c) => itemDoPdf(c.musica, c.sai, c.tom, textos, c.momento, c.versiculo ?? null));
   const opcoes: OpcoesDoPdf = {
     papel: escolhas.papel,
     jeito: escolhas.jeito,
@@ -191,7 +196,7 @@ export async function gerarPdfDaFolha(
     ouvir: escolhas.papel === "celular" && escolhas.ouvir,
     tamanhoLetra: escolhas.tamanhoLetra,
     titulo: capa.titulo.trim(),
-    subtitulo: escolhas.subtitulo.trim(),
+    subtitulo: [capa.ano && `Ano ${capa.ano}`, escolhas.subtitulo.trim()].filter(Boolean).join(" · "),
     chamada: capa.chamada,
     cor: capa.cor,
   };

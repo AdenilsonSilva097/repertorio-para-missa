@@ -14,7 +14,7 @@ import {
   type PointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, CircleCheck, ClipboardPaste, Info, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, CircleCheck, ClipboardPaste, Info, Pencil } from "lucide-react";
 import { Cifra } from "@/components/cifra";
 import { useConfirmar } from "@/components/confirmacao";
 import { TELA, useMidia } from "@/components/use-midia";
@@ -40,12 +40,14 @@ import {
   TONS_MAIORES,
   TONS_MENORES,
 } from "@/lib/cifras";
+import { linhasDaCifra } from "@/lib/cifra-linhas";
 import {
   letraEmMaiusculas,
   letraEmMinusculas,
   nomeEmMinusculas,
   tituloEmMinusculas,
 } from "@/lib/minusculas";
+import { acordesDoTexto, frasesDoVersiculo, textoSemAcordes } from "@/lib/versiculos";
 
 const EXEMPLO = `A                      E
 Esperamos o Senhor que vem,
@@ -371,6 +373,32 @@ export function EditorDeCifra({
 /** O que a tela cheia edita numa cópia e entrega no "Concluir". */
 type ValoresDaCifra = { cifra: string; tom: string; textos?: TextosDaMusica };
 
+/**
+ * A tela cheia no modo dos acordes do versículo da Aclamação (lib/versiculos.ts; migração 020): o texto já vem
+ * quebrado nas frases, em cima do teclado ficam os acordes da música (tocar num o põe em cima da sílaba do cursor) e
+ * a prévia mostra o canto inteiro, com o refrão. Só os acordes mudam: o texto do versículo fica como está.
+ */
+type ModoDoVersiculo = {
+  /** "Aleluia Festival · Mc 1,15". */
+  subtitulo: string;
+  /** Os acordes da música: a fileira em cima do teclado. */
+  acordes: string[];
+  /** A cifra da música (o refrão), para a prévia. */
+  refrao: string;
+  /** O rótulo do versículo ("Versículo · Mc 1,15"). */
+  rotulo: string;
+  /** O texto do versículo, que não muda aqui. */
+  texto: string;
+  /** Os acordes desta música em outro versículo (ou neste, antes da correção do texto), para lembrar o molde. */
+  molde?: Molde | null;
+};
+
+/**
+ * O molde da tela dos acordes: "Como ficou em 3º Domingo do Advento" (os acordes desta música em outro versículo)
+ * ou "Como estava antes da correção" (neste, com as palavras de antes).
+ */
+export type Molde = { titulo: string; cifra: string };
+
 /** Marca, no `history.state`, a entrada que a tela cheia da cifra pôs na história. */
 const NA_HISTORIA = "cifraAberta";
 
@@ -416,6 +444,40 @@ function linhaDoTexto(texto: string, k: number): number {
   }
   return Math.max(0, linhas.length - 1);
 }
+
+/**
+ * Põe o acorde na linha de acordes, na coluna `col` (o formato dos sites: a linha de acordes em cima da letra). Em
+ * cima de outro acorde, troca-o; sem espaço até o acorde de antes, fica um espaço depois dele. Os acordes que vêm
+ * depois ficam onde estavam, se couber.
+ */
+function porNaColuna(linha: string, col: number, acorde: string): string {
+  const l = linha.padEnd(col, " ");
+  for (const m of l.matchAll(/\S+/g)) {
+    const ini = m.index ?? 0;
+    const fim = ini + m[0].length;
+    if (ini <= col && col < fim) {
+      // Troca o acorde: os espaços depois dele dão lugar ao novo, se for mais comprido.
+      let depois = l.slice(fim);
+      const sobra = acorde.length - m[0].length;
+      if (sobra > 0) {
+        const espacos = depois.length - depois.trimStart().length;
+        depois = depois.slice(Math.min(sobra, Math.max(0, espacos - 1)));
+      }
+      return (l.slice(0, ini) + acorde + (sobra < 0 && depois.trim() ? " ".repeat(-sobra) : "") + depois).trimEnd();
+    }
+  }
+  const c = col > 0 && l[col - 1] !== " " ? col + 1 : col;
+  const antes = l.padEnd(c, " ").slice(0, c);
+  const resto = l.slice(c);
+  // Por cima dos espaços; sem espaço bastante até o próximo acorde, ele vai para a frente.
+  const livres = resto.length - resto.trimStart().length;
+  const depois = resto.trim() ? (livres > acorde.length ? resto.slice(acorde.length) : ` ${resto.trimStart()}`) : "";
+  return (antes + acorde + depois).trimEnd();
+}
+
+/** Quantas linhas (de letra ou de acordes) a prévia desenha de uma cifra: o refrão antes do versículo. */
+const linhasDesenhadas = (chordpro: string) =>
+  linhasDaCifra(lerChordPro(chordpro), "cifra").filter((l) => l.tipo === "letra" || l.tipo === "acordes").length;
 
 /** O refrão (`{soc}` ... `{eoc}`) em que está a linha `i`: as linhas das marcas (`fim` pode faltar, no fim do texto). */
 function refraoEm(linhas: string[], i: number): { inicio: number; fim: number } | null {
@@ -468,11 +530,14 @@ function useAreaVisivel(): { topo: number; altura: number } | null {
 function TelaDaCifra({
   id,
   inicial,
+  versiculo,
   aoConcluir,
   aoFechar,
 }: {
   id: string;
   inicial: ValoresDaCifra;
+  /** Os acordes do versículo da Aclamação, no lugar da letra ou cifra da música. */
+  versiculo?: ModoDoVersiculo;
   aoConcluir: (valores: ValoresDaCifra) => void;
   /** Deve ser estável. */
   aoFechar: () => void;
@@ -499,9 +564,14 @@ function TelaDaCifra({
 
   const adiada = useDeferredValue(cifra);
   const analise = useMemo(() => analisar(adiada), [adiada]);
-  const comAcordes = Boolean(analise && analise.linhasComAcordes > 0);
+  // O versículo tem sempre a prévia: ela mostra o canto inteiro, com o refrão.
+  const comAcordes = Boolean(versiculo) || Boolean(analise && analise.linhasComAcordes > 0);
   // Só a letra não tem prévia (seria o mesmo texto).
   const abaVisivel = comAcordes ? aba : "texto";
+  // No versículo, a prévia começa pelo refrão: as linhas dele vêm antes das do texto.
+  const refraoDaPrevia = versiculo?.refrao;
+  const deslocamento = useMemo(() => (refraoDaPrevia ? linhasDesenhadas(refraoDaPrevia) : 0), [refraoDaPrevia]);
+  const [moldeAberto, setMoldeAberto] = useState(false);
   const noRefrao = useMemo(() => refraoEm(cifra.split("\n"), linhaDoCursor) !== null, [cifra, linhaDoCursor]);
 
   // Para o "voltar", que é tratado fora do React (popstate): mudou algo? já está saindo?
@@ -535,7 +605,9 @@ function TelaDaCifra({
       perguntando = true;
       const descartar = await confirmar({
         titulo: "Descartar as mudanças?",
-        texto: "O que você mudou na letra ou cifra será perdido.",
+        texto: versiculo
+          ? "Os acordes que você pôs no versículo serão perdidos."
+          : "O que você mudou na letra ou cifra será perdido.",
         acao: "Descartar",
         perigo: true,
         cancelar: "Continuar editando",
@@ -552,6 +624,7 @@ function TelaDaCifra({
       document.body.style.overflow = overflow;
       if (antesDoFoco?.isConnected) antesDoFoco.focus({ preventScroll: true });
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aoFechar, confirmar, inicio]);
 
   // A linha do cursor, para o "Refrão" saber se ela já está num refrão. Só com a caixa em foco: a
@@ -595,7 +668,7 @@ function TelaDaCifra({
   function verAPrevia() {
     const t = campo.current;
     if (t) {
-      irParaAPrevia.current = linhaDaPrevia(t.value, t.selectionStart);
+      irParaAPrevia.current = linhaDaPrevia(t.value, t.selectionStart) + deslocamento;
       t.blur();
     }
     setAba("previa");
@@ -603,8 +676,9 @@ function TelaDaCifra({
 
   function tocarNaPrevia(e: MouseEvent<HTMLDivElement>) {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-linha]");
-    const k = Number(el?.dataset.linha);
-    if (!k) return;
+    const k = Number(el?.dataset.linha) - deslocamento;
+    // No versículo, a linha do refrão não é do texto.
+    if (!(k > 0)) return;
     irParaOTexto.current = linhaDoTexto(cifra, k);
     setAba("texto");
   }
@@ -682,6 +756,41 @@ function TelaDaCifra({
     setAntes(null);
   }
 
+  /**
+   * O acorde tocado na fileira (o versículo): em cima da sílaba onde está o cursor. Com o cursor na linha de acordes,
+   * vai nela; na da letra, na linha de acordes de cima (sem ela, uma nova). Pelo `trocarTexto`, o "desfazer" do
+   * teclado desfaz.
+   */
+  function porAcorde(acorde: string) {
+    const t = campo.current;
+    if (!t) return;
+    if (linhaDoCursor < 0 || document.activeElement !== t) {
+      setDica("Toque na sílaba em que o acorde entra e depois no acorde.");
+      return;
+    }
+    const texto = t.value;
+    const pos = t.selectionStart;
+    const linhas = texto.split("\n");
+    const n = linhaNaPosicao(texto, pos);
+    const col = pos - inicioDaLinha(texto, n);
+    const deAcordes = (l: string | undefined) => l !== undefined && l.trim() !== "" && tipoDaLinha(l).tipo === "acordes";
+    let cursor = pos;
+    if (deAcordes(linhas[n])) {
+      const antes = linhas[n];
+      linhas[n] = porNaColuna(antes, col, acorde);
+      cursor = inicioDaLinha(texto, n) + Math.min(linhas[n].length, col + acorde.length);
+    } else if (n > 0 && deAcordes(linhas[n - 1])) {
+      const antes = linhas[n - 1];
+      linhas[n - 1] = porNaColuna(antes, col, acorde);
+      cursor = pos + linhas[n - 1].length - antes.length;
+    } else {
+      linhas.splice(n, 0, porNaColuna("", col, acorde));
+      cursor = pos + linhas[n].length + 1;
+    }
+    setDica(null);
+    trocarTexto(linhas.join("\n"), cursor);
+  }
+
   /** Fecha pelo "voltar" (que pergunta, se algo mudou). */
   function voltar() {
     if (history.state?.[NA_HISTORIA]) history.back();
@@ -689,6 +798,12 @@ function TelaDaCifra({
   }
 
   function concluir() {
+    // No versículo, só os acordes mudam: o texto fica como está na base (corrigi-lo é outra tela).
+    if (versiculo && textoSemAcordes(paraChordPro(cifra)) !== textoSemAcordes(versiculo.texto)) {
+      setAba("texto");
+      setDica("O texto do versículo mudou. Aqui só se põem os acordes: confira as palavras antes de concluir.");
+      return;
+    }
     aoConcluir({ cifra, tom, textos });
     saindo.current = true;
     voltar();
@@ -733,9 +848,12 @@ function TelaDaCifra({
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h2 id={`${id}-tela-titulo`} className="min-w-0 flex-1 truncate font-serif text-lg font-semibold">
-          Letra ou cifra
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h2 id={`${id}-tela-titulo`} className="truncate font-serif text-lg font-semibold leading-tight">
+            {versiculo ? "Acordes do versículo" : "Letra ou cifra"}
+          </h2>
+          {versiculo && <p className="truncate text-xs text-muted-foreground">{versiculo.subtitulo}</p>}
+        </div>
         <Button type="button" onClick={concluir} className="mr-2 h-11 px-5">
           Concluir
         </Button>
@@ -781,7 +899,9 @@ function TelaDaCifra({
             "flex items-start gap-1.5 text-xs",
             dica
               ? "font-medium text-amber-700 dark:text-amber-400"
-              : antes || comAcordes
+              : versiculo
+                ? "text-muted-foreground"
+                : antes || comAcordes
                 ? "text-green-700 dark:text-green-400"
                 : "text-muted-foreground",
           )}
@@ -790,6 +910,11 @@ function TelaDaCifra({
             <>
               <Info className="mt-px h-3.5 w-3.5 shrink-0" />
               {dica}
+            </>
+          ) : versiculo ? (
+            <>
+              <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+              Toque na sílaba e depois no acorde. Dá para juntar ou quebrar as linhas; as palavras ficam como estão.
             </>
           ) : antes ? (
             <>
@@ -848,12 +973,65 @@ function TelaDaCifra({
           onClick={tocarNaPrevia}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 [&_[data-linha]]:cursor-pointer [&_[data-linha]]:rounded"
         >
-          <p className="mb-3 text-xs text-muted-foreground">Toque numa linha para mexer nela no texto.</p>
-          <Cifra musica={lerChordPro(analise.chordpro)} />
+          <p className="mb-3 text-xs text-muted-foreground">
+            {versiculo ? "O canto inteiro, como vai sair. " : ""}Toque numa linha para mexer nela no texto.
+          </p>
+          <Cifra
+            musica={lerChordPro(
+              versiculo
+                ? `${versiculo.refrao.trimEnd()}\n\n{comment: ${versiculo.rotulo}}\n${analise.chordpro}`
+                : analise.chordpro,
+            )}
+          />
         </div>
       )}
 
-      {abaVisivel === "texto" && analise && (
+      {abaVisivel === "texto" && versiculo && (
+        <div
+          className={cn(
+            "shrink-0 space-y-2 border-t bg-card px-3 pt-2",
+            tecladoAberto ? "pb-2" : "pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+          )}
+        >
+          {versiculo.molde && (
+            <>
+              <button
+                type="button"
+                aria-expanded={moldeAberto}
+                onPointerDown={manterOTeclado}
+                onClick={() => setMoldeAberto((v) => !v)}
+                className="flex min-h-11 w-full items-center gap-1.5 text-left text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                {moldeAberto ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                <span className="truncate">{versiculo.molde.titulo}</span>
+              </button>
+              {moldeAberto && (
+                <div className="max-h-32 overflow-y-auto rounded-lg border bg-background px-3 py-2">
+                  <Cifra musica={lerChordPro(versiculo.molde.cifra)} className="text-sm" />
+                </div>
+              )}
+            </>
+          )}
+          <div role="group" aria-label="Os acordes da música" className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {versiculo.acordes.map((a) => (
+              <Button
+                key={a}
+                type="button"
+                variant="outline"
+                size="lg"
+                aria-label={`Pôr ${a} no cursor`}
+                onPointerDown={manterOTeclado}
+                onClick={() => porAcorde(a)}
+                className="min-w-11 shrink-0 px-3 font-mono font-bold text-dourado-texto"
+              >
+                {a}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {abaVisivel === "texto" && analise && !versiculo && (
         <div
           className={cn(
             "flex shrink-0 items-center gap-2 border-t bg-card px-3 pt-2",
@@ -894,6 +1072,66 @@ function TelaDaCifra({
       )}
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Os acordes de uma música num versículo da Aclamação (migração 020; docs/proposta-versiculo-da-aclamacao.html): a
+ * tela cheia da cifra, com o texto do versículo já quebrado nas frases (ou os acordes já postos) e a fileira dos
+ * acordes da música (os do refrão e os do molde, o versículo de outra missa). "Concluir" entrega o versículo em
+ * ChordPro, ou null quando ficou sem nenhum acorde; o "voltar" descarta (com algo mudado, pergunta antes).
+ */
+export function TelaDosAcordes({
+  musica,
+  referencia,
+  rotulo,
+  texto,
+  refrao,
+  cifra,
+  molde,
+  aoConcluir,
+  aoFechar,
+}: {
+  musica: string;
+  referencia: string | null;
+  rotulo: string;
+  texto: string;
+  /** A cifra da música (o refrão), em ChordPro. */
+  refrao: string;
+  /** Os acordes já postos (ChordPro); null, sem eles. */
+  cifra: string | null;
+  molde?: Molde | null;
+  aoConcluir: (cifra: string | null) => void;
+  /** Deve ser estável. */
+  aoFechar: () => void;
+}) {
+  const [inicial] = useState<ValoresDaCifra>(() => ({
+    cifra: cifra ? cifraParaEditar(cifra) : frasesDoVersiculo(texto).join("\n"),
+    tom: "",
+  }));
+  const acordes = useMemo(() => {
+    const todos = acordesDoTexto(refrao);
+    for (const a of molde ? acordesDoTexto(molde.cifra) : []) if (!todos.includes(a)) todos.push(a);
+    return todos;
+  }, [refrao, molde]);
+  return (
+    <TelaDaCifra
+      id="acordes-do-versiculo"
+      inicial={inicial}
+      versiculo={{
+        subtitulo: [musica, referencia].filter(Boolean).join(" · "),
+        acordes,
+        refrao,
+        rotulo,
+        texto,
+        molde,
+      }}
+      aoConcluir={(v) => {
+        const chordpro = paraChordPro(v.cifra);
+        aoConcluir(chordpro && /\[[^\]]+\]/.test(chordpro) ? chordpro : null);
+      }}
+      aoFechar={aoFechar}
+    />
   );
 }
 

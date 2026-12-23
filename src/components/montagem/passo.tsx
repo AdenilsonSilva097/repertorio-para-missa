@@ -48,7 +48,7 @@ export function PassoDoMomento({
 
   return (
     <>
-      <header className="sticky top-0 z-30 -mx-4 mb-3 border-b bg-background/95 px-4 pb-3 pt-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 print:hidden sm:static sm:mx-0 sm:mb-5 sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:backdrop-blur-none">
+      <header className="sticky top-[var(--altura-aviso)] z-30 -mx-4 mb-3 border-b bg-background/95 px-4 pb-3 pt-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 print:hidden sm:static sm:mx-0 sm:mb-5 sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:backdrop-blur-none">
         <div className="flex items-center gap-1">
           <button
             type="button"

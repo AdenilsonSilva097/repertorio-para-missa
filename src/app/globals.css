@@ -38,6 +38,10 @@
 
   /* Altura das abas de baixo (celular); 0 no computador e nas telas sem abas. */
   --altura-abas: calc(3.75rem + env(safe-area-inset-bottom));
+
+  /* Altura da faixa "Há uma versão nova do app" (sw-registrar.tsx, que a mede); 0 sem ela. O que fica
+     preso no alto (o cabeçalho das telas, a barra do computador) desce essa altura. */
+  --altura-aviso: 0px;
 }
 
 .dark {

@@ -979,7 +979,9 @@ export default function Home() {
     if (passo || !aberto) return;
     const el = document.getElementById(`momento-${aberto}`);
     const r = el?.getBoundingClientRect();
-    if (el && r && (r.top < 72 || r.bottom > window.innerHeight - 160)) el.scrollIntoView({ block: "center" });
+    // Embaixo do cabeçalho (e da faixa da versão nova, quando ela está à mostra).
+    const topo = 72 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--altura-aviso")) || 0);
+    if (el && r && (r.top < topo || r.bottom > window.innerHeight - 160)) el.scrollIntoView({ block: "center" });
   }, [passo, aberto]);
 
   /* No computador, a coluna da direita começa no alto do momento novo. */
@@ -1259,7 +1261,7 @@ export default function Home() {
           </aside>
           <section
             ref={colunaDoMomento}
-            className="sticky top-20 max-h-[calc(100dvh-11rem)] overflow-y-auto rounded-2xl border bg-card p-5"
+            className="sticky top-[calc(5rem+var(--altura-aviso))] max-h-[calc(100dvh-11rem-var(--altura-aviso))] overflow-y-auto rounded-2xl border bg-card p-5"
           >
             {dadosAtual ? (
               <>
@@ -1301,7 +1303,7 @@ export default function Home() {
               {itens.map((item, idx) => {
                 const dados = dadosDe(item, idx);
                 return (
-                  <li key={item.id} id={`momento-${item.id}`} className="scroll-mt-20">
+                  <li key={item.id} id={`momento-${item.id}`} className="scroll-mt-[calc(5rem+var(--altura-aviso))]">
                     <CabecalhoDoMomento dados={dados} aoClicar={() => abrirPasso(item.id)} />
                     <AvisosDoMomento dados={dados} acoes={acoes} className="mx-3 mb-3" />
                   </li>

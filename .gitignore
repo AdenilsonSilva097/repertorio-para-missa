@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# versículos da Aclamação: o que a API devolve e o SQL gerado (textos do Lecionário, fora do repositório público)
+/supabase/versiculos/cache/
+/supabase/versiculos/saida/

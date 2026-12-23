@@ -17,6 +17,7 @@ import {
   type ItemDoRepertorio,
   type TipoDeMissa,
 } from "./tipos-de-missa";
+import { blocoDoCanto, versiculoDoSalvo, type VersiculoDoSalvo } from "./versiculos";
 
 /** Uma linha de `repertorio_musicas`. Nas do app antigo (antes da 011), sem momento nem posição. */
 export type MusicaDoSalvo = {
@@ -38,12 +39,17 @@ export type RepertorioSalvo = {
   tipo_missa: string | null;
   /** O ano litúrgico da montagem (019: A, B ou C); nulo quando o ano não apareceu. */
   ano_liturgico: string | null;
+  /**
+   * O versículo da Aclamação escolhido para esta celebração (020), nas missas em que ele muda; nulo nas outras (o
+   * versículo vem da missa, no ano salvo) e sem ele.
+   */
+  versiculo_id?: string | null;
   updated_at: string;
   repertorio_musicas: MusicaDoSalvo[];
 };
 
 export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
+  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
 
 /** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
 export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>
@@ -182,31 +188,50 @@ export function pegarAbertura(): PedidoDeAbertura | null {
 
 /**
  * Os cantos do salvo, na ordem das posições: cada um com o momento salvo, o formato e o tom salvos. As linhas do
- * app antigo, sem momento, vão para "Outros cantos"; as músicas que já não existem ficam de fora.
+ * app antigo, sem momento, vão para "Outros cantos"; as músicas que já não existem ficam de fora. Na Aclamação, a
+ * música cujo versículo vem da missa leva o versículo do salvo (`doSalvo`, `versiculoDoSalvo`), com os acordes dela.
  */
 export function cantosDasLinhas(
   salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[],
   musicaDe: (id: string) => MusicaDoPdf | undefined,
+  doSalvo: VersiculoDoSalvo = null,
 ): CantoDaFolha[] {
   return emOrdem(salvas).flatMap((l) => {
     const musica = musicaDe(l.musica_id);
     return musica
-      ? [{ momento: l.momento ?? "Outros cantos", musica, formato: formatoDe(l.tipo_exportacao), tom: l.tom }]
+      ? [
+          {
+            momento: l.momento ?? "Outros cantos",
+            musica,
+            formato: formatoDe(l.tipo_exportacao),
+            tom: l.tom,
+            versiculo: blocoDoCanto(musica, l.momento, doSalvo),
+          },
+        ]
       : [];
   });
 }
 
-/** Os cantos do salvo (`cantosDasLinhas`), com as músicas buscadas agora. Erro com o texto para a tela. */
+/**
+ * Os cantos do salvo (`cantosDasLinhas`), com as músicas e o versículo buscados agora. Erro com o texto para a
+ * tela (sem o versículo, o canto sai só com o refrão).
+ */
 export async function cantosDoSalvo(
   supabase: SupabaseClient,
-  salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[],
+  rep: Pick<RepertorioSalvo, "missa_id" | "ano_liturgico" | "versiculo_id"> & {
+    repertorio_musicas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[];
+  },
 ): Promise<CantoDaFolha[]> {
+  const salvas = rep.repertorio_musicas;
   const ids = [...new Set(salvas.map((l) => l.musica_id))];
   if (ids.length === 0) throw new Error("Este repertório não tem músicas.");
-  const { data, error } = await supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids);
+  const [{ data, error }, doSalvo] = await Promise.all([
+    supabase.from("musicas").select(COLUNAS_DA_MUSICA_DO_PDF).in("id", ids),
+    versiculoDoSalvo(supabase, rep, ids),
+  ]);
   if (error) throw new Error(`Erro ao carregar as músicas: ${error.message}`);
   const porId = new Map(((data ?? []) as MusicaDoPdf[]).map((m) => [m.id, m]));
-  const cantos = cantosDasLinhas(salvas, (id) => porId.get(id));
+  const cantos = cantosDasLinhas(salvas, (id) => porId.get(id), doSalvo);
   if (cantos.length === 0) throw new Error("As músicas deste repertório não existem mais.");
   return cantos;
 }

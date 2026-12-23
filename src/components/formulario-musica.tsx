@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { LIMITE_DA_OBSERVACAO } from "@/components/observacao";
+import { VersiculoDaMusica, type AcoesDoVersiculoDaMusica } from "@/components/versiculo-da-musica";
 import { nomeCurto } from "@/lib/catalogo";
 import { evitarEnterQueSalva } from "@/lib/formulario";
 import { lerFontes, type Fonte } from "@/lib/fontes";
@@ -30,6 +31,7 @@ import {
 import type { MissaDoCadastro } from "@/lib/missas";
 import { removeStorageFileByUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { MOMENTO_DA_ACLAMACAO } from "@/lib/versiculos";
 
 /** A música como o formulário de edição a recebe (com o texto da cifra digitada). */
 export type MusicaDoFormulario = {
@@ -47,10 +49,12 @@ export type MusicaDoFormulario = {
   tom_original: string | null;
   /** A orientação de uso (migração 015). */
   observacao: string | null;
+  /** Na Aclamação, a letra é só o refrão e o versículo vem de cada missa (migração 020). */
+  versiculo_da_missa?: boolean;
 };
 
 export const COLUNAS_DO_FORMULARIO =
-  "id, titulo, autor_letra, autor_melodia, indicacoes, youtube_url, cifra_pdf_url, partitura_pdf_url, fontes, cifra_chordpro, tom_original, observacao";
+  "id, titulo, autor_letra, autor_melodia, indicacoes, youtube_url, cifra_pdf_url, partitura_pdf_url, fontes, cifra_chordpro, tom_original, observacao, versiculo_da_missa";
 
 /** As indicações da música (ao menos uma, para o formulário ter onde marcar). */
 function indicacoesDe(musica: MusicaDoFormulario | null): Indicacao[] {
@@ -104,11 +108,18 @@ export function FormularioMusica({
   );
   const [cifraTexto, setCifraTexto] = useState(cifraGuardada?.aberta ?? "");
   const [tomOriginal, setTomOriginal] = useState(musica?.tom_original ?? "");
+  // "O versículo muda com a missa" (020): na música nova, já marcado (quase todo Aleluia serve a todas as missas).
+  const [versiculoDaMissa, setVersiculoDaMissa] = useState(musica ? Boolean(musica.versiculo_da_missa) : true);
+  const versiculoDaMusica = useRef<AcoesDoVersiculoDaMusica>(null);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   // Muda a cada "Nova" salva: os campos de arquivo voltam vazios.
   const [rodada, setRodada] = useState(0);
   const quandoCantar = useRef<AcoesDoQuandoCantar>(null);
+
+  // A opção do versículo só aparece (e só vale) quando alguma indicação tem a Aclamação.
+  const temAclamacao = indicacoes.some((i) => i.momentos.includes(MOMENTO_DA_ACLAMACAO));
+  const comVersiculoDaMissa = temAclamacao && versiculoDaMissa;
 
   const chaveDaMissa = (id: string) => missas.find((m) => m.id === id)?.chave ?? null;
   const missaDaChave = (chave: string) => missas.find((m) => m.chave === chave) ?? null;
@@ -160,6 +171,7 @@ export function FormularioMusica({
     setPartituraPdf({ arquivo: null, remover: false });
     setCifraTexto("");
     setTomOriginal("");
+    setVersiculoDaMissa(true);
     setRodada((r) => r + 1);
   }
 
@@ -193,6 +205,13 @@ export function FormularioMusica({
     setSalvando(true);
     const enviados: { url: string; bucket: string }[] = [];
     try {
+      // O versículo separado da letra vai antes da música: se falhar, a letra ainda o tem (nada se perde).
+      const doVersiculo = comVersiculoDaMissa ? await versiculoDaMusica.current?.antesDeSalvar() : null;
+      if (doVersiculo) {
+        setMensagem({ tipo: "erro", texto: doVersiculo });
+        return;
+      }
+
       // Os PDFs novos vão antes; o que for trocado ou removido sai do Storage depois de salvar.
       const pdfs: Record<string, string | null> = {};
       for (const [coluna, bucket, estado, atual] of [
@@ -225,15 +244,17 @@ export function FormularioMusica({
         autor_melodia: autorMelodia.trim() || null,
         indicacoes: indicacoes.map(paraGravar),
         observacao: observacao.trim() || null,
+        versiculo_da_missa: comVersiculoDaMissa,
         youtube_url: youtubeUrl.trim() || null,
         fontes,
         ...pdfs,
         ...prepararCifraParaSalvar(cifraTexto, tomOriginal, cifraGuardada ?? undefined),
       };
 
-      const { error } = editando
-        ? await supabase.from("musicas").update(dados).eq("id", musica.id)
-        : await supabase.from("musicas").insert(dados);
+      // A nova volta com o id (para os acordes do versículo, depois).
+      const { data: gravada, error } = editando
+        ? { data: null, error: (await supabase.from("musicas").update(dados).eq("id", musica.id)).error }
+        : await supabase.from("musicas").insert(dados).select("id").single();
 
       if (error) {
         // Não gravou: os PDFs recém-enviados não ficam órfãos.
@@ -251,8 +272,17 @@ export function FormularioMusica({
         aoSalvar?.(dados.titulo);
         return;
       }
+      // A música nova já tem o id: os acordes do versículo separado da letra.
+      const depois =
+        comVersiculoDaMissa && gravada
+          ? await versiculoDaMusica.current?.depoisDeSalvar((gravada as { id: string }).id)
+          : null;
       limpar();
-      setMensagem({ tipo: "sucesso", texto: `"${dados.titulo}" cadastrada. Dá para cadastrar a próxima.` });
+      setMensagem(
+        depois
+          ? { tipo: "alerta", texto: depois }
+          : { tipo: "sucesso", texto: `"${dados.titulo}" cadastrada. Dá para cadastrar a próxima.` }
+      );
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setMensagem({ tipo: "erro", texto: "Erro inesperado. Tente novamente." });
@@ -396,6 +426,20 @@ export function FormularioMusica({
             setAutorMelodia(t.autorMelodia);
           }}
         />
+        {/* Na Aclamação: o versículo de cada missa, que não fica na letra (020). */}
+        {temAclamacao && (
+          <VersiculoDaMusica
+            key={`versiculo-${rodada}`}
+            ref={versiculoDaMusica}
+            musicaId={musica?.id ?? null}
+            titulo={titulo}
+            missas={missas}
+            ligado={versiculoDaMissa}
+            aoLigar={setVersiculoDaMissa}
+            textoDaLetra={cifraTexto}
+            aoMudarTextoDaLetra={setCifraTexto}
+          />
+        )}
       </Bloco>
 
       <div className="fixed inset-x-0 bottom-[var(--altura-abas)] z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85">

@@ -31,6 +31,7 @@ import {
 import { PassoDoMomento } from "@/components/montagem/passo";
 import { esquecerAVoltaDoRevisar, NA_CONCLUSAO, Revisar } from "@/components/montagem/revisar";
 import { COLUNAS_MUSICA, type Musica, type Sugerida } from "@/components/montagem/tipos";
+import { useVersiculoDaMontagem } from "@/components/montagem/versiculo";
 import {
   anosEmOrdem,
   dosAnos,
@@ -71,6 +72,7 @@ import {
 import { transporTom } from "@/lib/tons";
 import type { Formato } from "@/lib/itens-pdf";
 import { cn } from "@/lib/utils";
+import { ehAclamacao } from "@/lib/versiculos";
 
 type Missa = MissaDoCadastro;
 
@@ -114,6 +116,10 @@ type MontagemGuardada = {
   ano?: AnoLiturgico | null;
   /** O ano do repertório salvo aberto (nesta missa). */
   anoDoSalvo?: AnoLiturgico | null;
+  /** O versículo da Aclamação escolhido para esta celebração (nas missas em que ele muda, migração 020). */
+  versiculo?: string | null;
+  /** O versículo do salvo aberto (nesta missa): marcado em "Já usados nesta missa". */
+  versiculoDoSalvo?: string | null;
 };
 
 function lerMontagem(): MontagemGuardada | null {
@@ -213,6 +219,10 @@ export default function Home() {
   // sugerido, e a faixa pergunta). E o ano do salvo aberto, quando é desta missa (no "Usar em outra missa", não vai).
   const [anoEscolhido, setAnoEscolhido] = useState<AnoLiturgico | null>(null);
   const [anoDoSalvo, setAnoDoSalvo] = useState<AnoLiturgico | null>(null);
+  // O versículo da Aclamação (migração 020) escolhido para esta celebração, nas missas em que ele muda (o Casamento),
+  // e o do salvo aberto, que fica à mão em "Já usados" (no "Começar por ele", não entra sozinho).
+  const [versiculoEscolhido, setVersiculoEscolhido] = useState<string | null>(null);
+  const [versiculoDoSalvo, setVersiculoDoSalvo] = useState<string | null>(null);
   // Os repertórios salvos (com algum canto), para a faixa "Começar por ele" e as etiquetas "Salvo".
   const [salvos, setSalvos] = useState<ResumoDoSalvo[]>([]);
   const [abrindoSalvo, setAbrindoSalvo] = useState<string | null>(null);
@@ -239,19 +249,26 @@ export default function Home() {
     ]);
 
   /* A montagem passa a ser a do salvo, na `missa` (a dele ou outra): os momentos fechados (a lista mostra o que
-     cada um tem), o formato e os tons salvos. */
+     cada um tem), o formato e os tons salvos. O versículo da celebração (nas missas em que ele muda) vem junto só no
+     "Editar" (`comVersiculo`): no "Começar por ele", é outra celebração (outro casamento, outro Evangelho), e ele só
+     fica à mão, marcado em "Já usados". */
   function carregarSalvo(
     rep: RepertorioSalvo,
     missa: Missa,
     tempo: string | null,
     porId: Map<string, Musica>,
-    momentosDaParoquia: MomentoDaParoquia[]
+    momentosDaParoquia: MomentoDaParoquia[],
+    comVersiculo: boolean
   ) {
     const m = montagemDoSalvo(rep, missa, (id) => porId.get(id), momentosDaParoquia);
+    const mesmaMissa = idNaMontagem(rep) === missa.id;
     // O ano do salvo vale só na missa dele; se é o sugerido, já vem confirmado (foi confirmado ao salvar).
-    const doSalvo = idNaMontagem(rep) === missa.id && ehAnoLiturgico(rep.ano_liturgico) ? rep.ano_liturgico : null;
+    const doSalvo = mesmaMissa && ehAnoLiturgico(rep.ano_liturgico) ? rep.ano_liturgico : null;
     setAnoDoSalvo(doSalvo);
     setAnoEscolhido(doSalvo && doSalvo === anoSugerido(missa, new Date()).ano ? doSalvo : null);
+    const versiculoDele = mesmaMissa ? (rep.versiculo_id ?? null) : null;
+    setVersiculoDoSalvo(versiculoDele);
+    setVersiculoEscolhido(comVersiculo ? versiculoDele : null);
     setMissaId(missa.id);
     setTempoSelecionado(tempo ?? "");
     setTipoMissa(m.tipo);
@@ -321,7 +338,7 @@ export default function Home() {
       });
       if (!ok) return;
     }
-    carregarSalvo(rep, missa, pedido.tempo ?? rep.tempo ?? null, porId, momentosDaParoquia);
+    carregarSalvo(rep, missa, pedido.tempo ?? rep.tempo ?? null, porId, momentosDaParoquia, true);
   }
 
   /* os repertórios salvos de novo (depois de salvar em "Revisar e gerar") */
@@ -380,6 +397,8 @@ export default function Home() {
         setFaixaFechada(guardada.faixaFechada ?? false);
         setAnoEscolhido(ehAnoLiturgico(guardada.ano) ? guardada.ano : null);
         setAnoDoSalvo(ehAnoLiturgico(guardada.anoDoSalvo) ? guardada.anoDoSalvo : null);
+        setVersiculoEscolhido(guardada.versiculo ?? null);
+        setVersiculoDoSalvo(guardada.versiculoDoSalvo ?? null);
         rolagem.current = guardada.rolagem ?? 0;
         rolagemARestaurar.current = rolagem.current;
         // De volta ao passo de um momento (a cifra aberta dali, ou recarregou nele): a entrada da história é a dele.
@@ -431,6 +450,8 @@ export default function Home() {
       faixaFechada,
       ano: anoEscolhido,
       anoDoSalvo,
+      versiculo: versiculoEscolhido,
+      versiculoDoSalvo,
     });
   }, [
     missaId,
@@ -448,6 +469,8 @@ export default function Home() {
     faixaFechada,
     anoEscolhido,
     anoDoSalvo,
+    versiculoEscolhido,
+    versiculoDoSalvo,
   ]);
 
   useEffect(() => {
@@ -504,6 +527,8 @@ export default function Home() {
     setFaixaFechada(false);
     setAnoEscolhido(null);
     setAnoDoSalvo(null);
+    setVersiculoEscolhido(null);
+    setVersiculoDoSalvo(null);
     setMissaId(id);
     const missa = missaDoId(id, missas);
     if (!missa) {
@@ -544,6 +569,8 @@ export default function Home() {
     setFaixaFechada(false);
     setAnoEscolhido(null);
     setAnoDoSalvo(null);
+    setVersiculoEscolhido(null);
+    setVersiculoDoSalvo(null);
     rolagem.current = 0;
     window.scrollTo(0, 0);
   }
@@ -577,15 +604,25 @@ export default function Home() {
     () => (missaSelecionada ? anoSugerido(missaSelecionada, new Date()) : null),
     [missaSelecionada]
   );
+  /* O versículo da Aclamação (migração 020): o da missa no ano (o confirmado ou o sugerido) ou, nas missas em que
+     ele muda, o escolhido para esta celebração. A missa que tem o versículo de um ano só também mostra o ano. */
+  const versiculo = useVersiculoDaMontagem({
+    missa: missaSelecionada,
+    ano: anoEscolhido ?? sugestaoDoAno?.ano ?? null,
+    escolhido: versiculoEscolhido,
+    aoEscolher: setVersiculoEscolhido,
+    doSalvo: versiculoDoSalvo,
+  });
   const anoAparece = useMemo(
     () =>
       Boolean(
         missaSelecionada &&
           contextoSemAno &&
           (leiturasMudamComOAno(missaSelecionada.chave) ||
+            versiculo.temAnos ||
             todasMusicas.some((m) => temIndicacaoDeAlgunsAnos(m, contextoSemAno, chaveDaMissa)))
       ),
-    [missaSelecionada, contextoSemAno, todasMusicas, chaveDaMissa]
+    [missaSelecionada, contextoSemAno, todasMusicas, chaveDaMissa, versiculo.temAnos]
   );
   const ano = anoAparece ? (anoEscolhido ?? sugestaoDoAno?.ano ?? null) : null;
   const contexto = useMemo(() => (contextoSemAno ? { ...contextoSemAno, ano } : null), [contextoSemAno, ano]);
@@ -647,7 +684,8 @@ export default function Home() {
       missaSelecionada,
       tempoSelecionado || null,
       musicaPorId,
-      momentosDaParoquia
+      momentosDaParoquia,
+      false
     );
   }
 
@@ -740,6 +778,13 @@ export default function Home() {
             deTodas: cantos.filter((m) => m.encaixe.nivel === 6),
           }
         : null,
+      // O versículo, só na Aclamação com alguma música cujo versículo vem da missa (sem ela, nada muda).
+      versiculo:
+        ehAclamacao(item.momento) &&
+        (versiculo.tipo || versiculo.carregando) &&
+        [...doMomento, ...fora].some((m) => m.versiculo_da_missa)
+          ? versiculo
+          : null,
     };
   }
 
@@ -1061,7 +1106,9 @@ export default function Home() {
           }
           aoVoltar={voltarDaRevisao}
           aoConcluir={concluir}
+          versiculo={versiculo}
         />
+        {versiculo.janelas}
       </div>
     );
 
@@ -1149,6 +1196,7 @@ export default function Home() {
           }}
           aoRevisar={irParaRevisao}
         />
+        {versiculo.janelas}
       </div>
     );
 
@@ -1284,6 +1332,7 @@ export default function Home() {
           aoFechar={fecharEscolha}
         />
       )}
+      {versiculo.janelas}
     </div>
   );
 }

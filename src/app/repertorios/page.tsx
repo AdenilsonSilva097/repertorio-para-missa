@@ -25,6 +25,9 @@ type Repertorio = {
   tempo: string | null;
   /** O ano litúrgico (019); nulo quando o ano não apareceu na montagem. */
   ano_liturgico: string | null;
+  missa_id: string | null;
+  /** O versículo da Aclamação desta celebração (020), nas missas em que ele muda. */
+  versiculo_id: string | null;
   created_at: string;
   updated_at: string;
   missas: MissaDoCadastro | null;
@@ -75,7 +78,7 @@ export default function RepertoriosSalvosPage() {
     const { data, error } = await supabase
       .from("repertorios")
       .select(
-        "id, nome, tipo_exportacao, tipo_missa, tempo, ano_liturgico, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
+        "id, nome, missa_id, tipo_exportacao, tipo_missa, tempo, ano_liturgico, versiculo_id, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
       )
       .order("updated_at", { ascending: false });
 
@@ -109,7 +112,7 @@ export default function RepertoriosSalvosPage() {
     setFolha(rep);
     setCantos(null);
     setErroDosCantos(null);
-    cantosDoSalvo(supabase, rep.repertorio_musicas)
+    cantosDoSalvo(supabase, rep)
       .then(setCantos)
       .catch((err: unknown) =>
         setErroDosCantos(err instanceof Error ? err.message : "Erro ao abrir o repertório.")

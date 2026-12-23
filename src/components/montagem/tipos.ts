@@ -20,10 +20,12 @@ export type Musica = {
   tom_original: string | null;
   /** A orientação de uso (migração 015): no Montar, aparece antes de escolher a música. */
   observacao: string | null;
+  /** Aclamação (020): a letra é só o refrão, e o versículo vem da missa (lib/versiculos.ts). */
+  versiculo_da_missa: boolean;
 };
 
 /** Música que serve num momento da missa escolhida, com o porquê (própria, do Comum, da semana...). */
 export type Sugerida = Musica & { encaixe: Encaixe };
 
 export const COLUNAS_MUSICA =
-  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tem_letra, tom_original, observacao";
+  "id, titulo, autor_letra, autor_melodia, momentos, youtube_url, cifra_pdf_url, partitura_pdf_url, indicacoes, fontes, tem_cifra, tem_letra, tom_original, observacao, versiculo_da_missa";

@@ -7,9 +7,18 @@ import { Button } from "@/components/ui/button";
 import { FORMATOS, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
 import { cn } from "@/lib/utils";
 import type { Musica } from "./tipos";
+import type { VersiculoDaMontagem } from "./versiculo";
 
 /** Marca, no `history.state`, a entrada que a folha aberta pôs na história. */
 const NA_HISTORIA = "folhaDoCanto";
+
+/** Depois de fechar: uma página do app (o endereço) ou algo que abre por cima da tela (o editor dos acordes). */
+type Destino = string | (() => void) | null;
+
+function seguir(destino: Destino, ir: (href: string) => void) {
+  if (typeof destino === "function") destino();
+  else if (destino) ir(destino);
+}
 
 const ICONE: Record<Formato, typeof Music2> = { letra: FileText, cifra: Music2, partitura: FileMusic };
 
@@ -24,6 +33,10 @@ const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")}
  * No celular, uma folha que sobe de baixo; no computador, uma janela no meio (como a do "Gerar PDF"). O
  * "voltar", o Esc, o X, o toque fora e o "Pronto" fecham. A letra, a cifra e a música abrem no app: a folha
  * fecha antes (tira a entrada dela da história) e só então vai (`aoIr`), para o "voltar" de lá cair no Revisar.
+ *
+ * Na Aclamação, a música cujo versículo vem da missa (migração 020) mostra o versículo, com "Pôr os acordes" (ou
+ * "Mudar os acordes") ou, sem ele, "Escrever o versículo" / "Escolher o versículo". A folha fecha antes de abrir o
+ * editor dos acordes ou a folha do versículo, que vêm por cima da tela (`versiculo`).
  */
 export function FolhaDoCanto({
   momento,
@@ -32,6 +45,7 @@ export function FolhaDoCanto({
   padrao,
   tom,
   tomMudado,
+  versiculo,
   aoMudarFormato,
   aoMudarTom,
   aoVoltarAoTomOriginal,
@@ -48,6 +62,8 @@ export function FolhaDoCanto({
   tom: string | null;
   /** O tom não é o original. */
   tomMudado: boolean;
+  /** O versículo da Aclamação, nas músicas em que ele vem da missa; null nas outras. */
+  versiculo?: VersiculoDaMontagem | null;
   aoMudarFormato: (f: Formato) => void;
   aoMudarTom: (delta: number) => void;
   aoVoltarAoTomOriginal: () => void;
@@ -60,8 +76,8 @@ export function FolhaDoCanto({
   const fecharBotao = useRef<HTMLButtonElement>(null);
   const fechar = useRef(aoFechar);
   const ir = useRef(aoIr);
-  // Para onde ir depois de a folha sair da história.
-  const irDepois = useRef<string | null>(null);
+  // Para onde ir (ou o que abrir) depois de a folha sair da história.
+  const irDepois = useRef<Destino>(null);
   useEffect(() => {
     fechar.current = aoFechar;
     ir.current = aoIr;
@@ -79,7 +95,7 @@ export function FolhaDoCanto({
       const destino = irDepois.current;
       irDepois.current = null;
       fechar.current();
-      if (destino) ir.current(destino);
+      seguir(destino, ir.current);
     };
     window.addEventListener("popstate", aoVoltar);
     return () => {
@@ -89,14 +105,14 @@ export function FolhaDoCanto({
     };
   }, []);
 
-  function sair(destino: string | null = null) {
+  function sair(destino: Destino = null) {
     irDepois.current = destino;
     if (history.state?.[NA_HISTORIA]) {
       history.back();
       return;
     }
     fechar.current();
-    if (destino) ir.current(destino);
+    seguir(destino, ir.current);
   }
 
   function teclas(e: KeyboardEvent<HTMLDivElement>) {
@@ -129,6 +145,9 @@ export function FolhaDoCanto({
         : "O PDF da partitura";
   // Conferir o que sai: a letra e a cifra digitada no app; o PDF, fora (como em todo o app).
   const pdf = formato === "partitura" ? m.partitura_pdf_url : formato === "cifra" && !digitada ? m.cifra_pdf_url : null;
+  // O versículo, só na música em que ele vem da missa (e fora do repertório do tempo).
+  const v = versiculo && m.versiculo_da_missa && versiculo.tipo ? versiculo : null;
+  const cifraDoVersiculo = v ? v.cifraDe(m.id) : null;
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
@@ -270,6 +289,68 @@ export function FolhaDoCanto({
                 </>
               )}
 
+              {/* O versículo sai com a letra e a cifra digitadas (no PDF da cifra ou da partitura, não). */}
+              {v && (formato === "letra" || digitada) && (
+                <section aria-label="Versículo" className="mt-5">
+                  <p className="mb-2 px-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {v.atual ? (
+                      <>
+                        Versículo
+                        {v.atual.referencia && (
+                          <span className="normal-case tracking-normal"> · {v.atual.referencia}</span>
+                        )}
+                      </>
+                    ) : (
+                      "Versículo"
+                    )}
+                  </p>
+                  {v.atual ? (
+                    <>
+                      <p className="px-0.5 font-serif text-[15px] italic leading-snug">{v.atual.texto}</p>
+                      {digitada && (
+                        <p
+                          className={cn(
+                            "mt-1.5 px-0.5 text-xs",
+                            cifraDoVersiculo ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"
+                          )}
+                        >
+                          {cifraDoVersiculo
+                            ? "Os acordes acompanham o tom da cifra."
+                            : "Ainda sem os acordes desta música: sai só o texto."}
+                        </p>
+                      )}
+                      {m.tem_cifra && v.podeMudarAcordes(m.id) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="mt-3 h-12 w-full"
+                          onClick={() => sair(() => v.porAcordes(m))}
+                        >
+                          <Music2 />
+                          {cifraDoVersiculo ? "Mudar os acordes" : "Pôr os acordes"}
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="px-0.5 text-sm text-amber-700 dark:text-amber-400">
+                        {v.tipo === "muda"
+                          ? "O versículo desta celebração ainda não foi escolhido: sai só o refrão."
+                          : "Esta missa ainda não tem o versículo: sai só o refrão."}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 h-12 w-full"
+                        onClick={() => sair(v.tipo === "muda" ? v.escolher : v.escrever)}
+                      >
+                        {v.tipo === "muda" ? "Escolher o versículo" : "Escrever o versículo"}
+                      </Button>
+                    </>
+                  )}
+                </section>
+              )}
+
               {pdf ? (
                 <Button asChild variant="outline" className="mt-4 h-12 w-full">
                   <a href={pdf} target="_blank" rel="noopener noreferrer">
@@ -282,13 +363,14 @@ export function FolhaDoCanto({
                   type="button"
                   variant="outline"
                   className="mt-4 h-12 w-full"
-                  onClick={() =>
-                    sair(
-                      formato === "letra"
-                        ? `/cifra/${m.id}?modo=letra`
-                        : `/cifra/${m.id}${tom ? `?tom=${encodeURIComponent(tom)}` : ""}`
-                    )
-                  }
+                  onClick={() => {
+                    const busca = new URLSearchParams();
+                    if (formato === "letra") busca.set("modo", "letra");
+                    else if (tom) busca.set("tom", tom);
+                    if (v?.atual) busca.set("versiculo", v.atual.id);
+                    const texto = busca.toString();
+                    sair(`/cifra/${m.id}${texto ? `?${texto}` : ""}`);
+                  }}
                 >
                   <Eye />
                   {formato === "letra" ? "Ver a letra" : `Ver a cifra${tom ? ` em ${tom}` : ""}`}

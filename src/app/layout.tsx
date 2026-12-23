@@ -68,6 +68,8 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <NextTopLoader color="#C78824" showSpinner={false} height={2} />
+          {/* Antes de tudo: o aviso de versão nova é uma faixa presa no alto, acima do cabeçalho. */}
+          <ServiceWorkerRegistrar />
           <AuthProvider>
             <ConfirmacaoProvider>
               <Navegacao />
@@ -75,7 +77,6 @@ export default function RootLayout({
               <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
             </ConfirmacaoProvider>
           </AuthProvider>
-          <ServiceWorkerRegistrar />
         </ThemeProvider>
       </body>
     </html>

@@ -38,7 +38,7 @@ export function Cabecalho({
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 -mx-4 mb-4 flex min-h-14 items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 print:hidden",
+        "sticky top-[var(--altura-aviso)] z-30 -mx-4 mb-4 flex min-h-14 items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 print:hidden",
         "sm:static sm:mx-0 sm:mb-6 sm:min-h-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none",
         className
       )}

@@ -106,7 +106,7 @@ export function Navegacao() {
   return (
     <>
       {/* Computador: a barra do alto */}
-      <header className="sticky top-0 z-30 hidden border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:block print:hidden">
+      <header className="sticky top-[var(--altura-aviso)] z-30 hidden border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:block print:hidden">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
             <Logo className="h-7 w-auto" />

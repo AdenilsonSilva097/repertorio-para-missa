@@ -152,8 +152,10 @@ src/
 │   ├── aviso-de-permissao.tsx    # "Carregando..." enquanto o perfil carrega; depois, o aviso de sem permissão
 │   ├── fontes-musica.tsx         # "De onde vem": Gradual Simples, Gradual Romano, Hinário, Álbuns da CNBB, outro
 │   ├── semanas-indicadas.tsx     # Semanas do tempo em que a música é mais indicada
-│   ├── seletor-de-missa.tsx      # Seletor de missa com busca (sem acento; nome, data "08/12", grupo);
-│                                 #   tela cheia no celular, janela no computador; "voltar" fecha; com o
+│   ├── seletor-de-missa.tsx      # Seletor de missa com busca (sem acento; nome, data "08/12", grupo e os
+│                                 #   apelidos do catálogo: "nossa senhora" acha o Comum da Bem-aventurada
+│                                 #   Virgem Maria, "reis" a Epifania, "padres" o Comum dos Pastores; a missa
+│                                 #   de uma celebração, a vigília, herda os dela); tela cheia no celular, janela no computador; "voltar" fecha; com o
 │                                 #   `tempo`, só as dele (e `verTodas`: "Ver todas as missas", na lista das músicas);
 │                                 #   JanelaDeMissas: com as fichas dos tempos e a cor de cada missa;
 │                                 #   JanelaDeVariasMissas: as missas de uma indicação, várias de uma vez (caixas; "Pronto")

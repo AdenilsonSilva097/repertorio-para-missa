@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { celebracaoDoCatalogo } from "@/lib/catalogo";
 import { noTempo, rotuloCurtoDoTempo, TEMPOS_DAS_MISSAS } from "@/lib/constants";
 import { nomeDoTempoInteiro, TEMPOS_DO_REPERTORIO } from "@/lib/repertorio-do-tempo";
 import {
@@ -27,9 +28,10 @@ import {
  * Seletor de missa com busca. No celular abre em tela cheia; no computador, numa janela. As missas vêm
  * agrupadas como no `gruposDasMissas` (Domingos e solenidades, Nossa Senhora, Santos · Março...).
  *
- * A busca ignora acentos e maiúsculas e procura no começo das palavras do nome, da data e do grupo:
- * "andre" acha Santo André, "15 comum" o 15º Domingo do Tempo Comum, "8/12" ou "08/12" a Imaculada
- * Conceição, "novembro" os santos de novembro.
+ * A busca ignora acentos e maiúsculas e procura no começo das palavras do nome, da data, do grupo e dos
+ * apelidos do catálogo: "andre" acha Santo André, "15 comum" o 15º Domingo do Tempo Comum, "8/12" ou "08/12"
+ * a Imaculada Conceição, "novembro" os santos de novembro, "nossa senhora" também o Comum da Bem-aventurada
+ * Virgem Maria, "corpus christi" o Santíssimo Corpo e Sangue de Cristo, "reis" a Epifania.
  *
  * Com `tempo`, só as missas desse tempo (com `verTodas`, um botão embaixo mostra todas); sem `tempo`,
  * todas. Com `campo="chave"`, o valor é a chave da celebração (só as missas com chave aparecem).
@@ -188,6 +190,18 @@ export function JanelaDeVariasMissas({
 /** Marca, no `history.state`, a entrada que a janela aberta pôs na história. */
 const NA_HISTORIA = "seletorDeMissaAberto";
 
+/**
+ * Os outros nomes da missa no catálogo, que a busca também acha ("Comum de Nossa Senhora", "Corpus Christi",
+ * "Reis"; pedido do usuário, 2026-12-11). A missa de uma celebração (a Vigília de Pentecostes) tem também os
+ * da celebração ("Espírito Santo").
+ */
+function apelidosDa(chave: string | null): string {
+  const celebracao = chave ? celebracaoDoCatalogo(chave) : undefined;
+  if (!celebracao) return "";
+  const daMae = celebracao.mae ? (celebracaoDoCatalogo(celebracao.mae)?.apelidos ?? []) : [];
+  return [...celebracao.apelidos, ...daMae].join(" ");
+}
+
 /** Sem acento, minúsculas, sem "º", e os números sem zero à esquerda ("08" = "8"). */
 function palavras(texto: string): string[] {
   return texto
@@ -246,7 +260,10 @@ function JanelaDeBusca({
   const indice = useMemo(
     () =>
       grupos.flatMap((g) =>
-        g.missas.map((m) => ({ m, palavras: palavras(`${rotuloNoSeletor(m)} ${g.grupo}`) })),
+        g.missas.map((m) => ({
+          m,
+          palavras: palavras(`${rotuloNoSeletor(m)} ${g.grupo} ${apelidosDa(m.chave)}`),
+        })),
       ),
     [grupos],
   );

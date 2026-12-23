@@ -7,7 +7,7 @@
  * coluna, passa para duas.
  */
 import { PageSizes, PDFDocument, PDFFont, PDFPage, rgb, StandardFonts, type RGB } from "pdf-lib";
-import { cifraNoTom, linhasDaCifra, type LinhaDaCifra } from "./cifra-linhas";
+import { cifraNoTom, linhasDaCifra, rotuloEmMaiusculas, type LinhaDaCifra } from "./cifra-linhas";
 import { MARCA_NO_COMECO, MARCA_NO_FIM } from "./cifras";
 
 export type CifraParaPdf = {
@@ -141,7 +141,7 @@ export function diagramar(
     if (linha.tipo === "rotulo") {
       fileiras.push({
         tipo: "rotulo",
-        texto: limpar(linha.texto.toUpperCase(), f.negrito),
+        texto: limpar(rotuloEmMaiusculas(linha.texto), f.negrito),
         altura: m.tamanho * 1.2,
         antes: fileiras.length ? m.tamanho * 0.45 : 0,
       });

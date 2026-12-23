@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Check, CirclePlay, FileMusic, FileText, Music2 } from "lucide-react";
 import { IconeDaObservacao } from "@/components/observacao";
@@ -26,14 +27,19 @@ const botaoPequeno =
  * tempo): a etiqueta cinza. Vem no alto do momento, para dar para ver e desmarcar.
  *
  * A música só com a letra (sem acordes, migração 016) tem o botão "Letra", que abre a letra no app.
+ *
+ * Na Aclamação, a música cujo versículo vem da missa (migração 020) abre a cifra e a letra com o versículo da
+ * montagem (`versiculo`, o id, no endereço); `children` vem embaixo dos botões (o aviso dos acordes que faltam).
  */
 export function LinhaDoCanto({
   musica,
   escolhida,
   tom,
   fora,
+  versiculo,
   aoAlternar,
   aoVerObservacao,
+  children,
 }: {
   /** A sugerida (com o porquê) ou, fora das sugestões, só a música. */
   musica: Musica & { encaixe?: Encaixe };
@@ -42,8 +48,11 @@ export function LinhaDoCanto({
   tom: string | null;
   /** A etiqueta de quando ela não é sugerida aqui ("Fora das sugestões desta missa"). */
   fora?: string;
+  /** O versículo da Aclamação que a cifra e a letra abrem depois do refrão. */
+  versiculo?: string | null;
   aoAlternar: () => void;
   aoVerObservacao: () => void;
+  children?: ReactNode;
 }) {
   const fontes = lerFontes(musica.fontes).map(rotuloDaFonte);
   const autores = autoresCurtos(musica);
@@ -52,6 +61,11 @@ export function LinhaDoCanto({
   );
   // Só a letra (sem acordes): o botão "Letra", que abre a letra no app.
   const soLetra = musica.tem_letra && !musica.tem_cifra;
+  const comVersiculo = versiculo && musica.versiculo_da_missa ? `versiculo=${encodeURIComponent(versiculo)}` : "";
+  const endereco = (...partes: string[]) => {
+    const busca = [...partes, comVersiculo].filter(Boolean).join("&");
+    return `/cifra/${musica.id}${busca ? `?${busca}` : ""}`;
+  };
 
   return (
     <div
@@ -136,14 +150,14 @@ export function LinhaDoCanto({
             </a>
           )}
           {soLetra && (
-            <Link href={`/cifra/${musica.id}?modo=letra`} className={botaoPequeno} title="A letra, no app">
+            <Link href={endereco("modo=letra")} className={botaoPequeno} title="A letra, no app">
               <FileText />
               Letra
             </Link>
           )}
           {musica.tem_cifra ? (
             <Link
-              href={`/cifra/${musica.id}${tom ? `?tom=${encodeURIComponent(tom)}` : ""}`}
+              href={endereco(tom ? `tom=${encodeURIComponent(tom)}` : "")}
               className={botaoPequeno}
               title={tom ? `Cifra em texto, no tom ${tom}` : "Cifra em texto"}
             >
@@ -178,6 +192,7 @@ export function LinhaDoCanto({
           )}
         </div>
       )}
+      {children}
     </div>
   );
 }

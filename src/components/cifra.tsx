@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Song } from "chordsheetjs";
-import { linhasDaCifra } from "@/lib/cifra-linhas";
+import { linhasDaCifra, partesDoRotulo } from "@/lib/cifra-linhas";
 import { MARCA_NO_COMECO, MARCA_NO_FIM } from "@/lib/cifras";
 import { cn } from "@/lib/utils";
 
@@ -77,15 +77,19 @@ export function Cifra({
   return (
     <div className={cn("text-base leading-snug", className)}>
       {linhas.map((linha, i) => {
-        if (linha.tipo === "rotulo")
+        if (linha.tipo === "rotulo") {
+          // "Versículo · Mc 1,15": a referência fica como está ("MC 1,15" não se lê como referência).
+          const [principal, referencia] = partesDoRotulo(linha.texto);
           return (
             <p
               key={i}
               className="mb-1 mt-3 break-after-avoid text-xs font-bold uppercase tracking-wide text-muted-foreground first:mt-0"
             >
-              {linha.texto}
+              {principal}
+              {referencia && <span className="normal-case tracking-normal">{referencia}</span>}
             </p>
           );
+        }
         if (linha.tipo === "espaco") return <div key={i} className="h-3" aria-hidden />;
         // A marca do começo no primeiro trecho com letra; a do fim no último (a linha pode acabar num
         // acorde sem letra).

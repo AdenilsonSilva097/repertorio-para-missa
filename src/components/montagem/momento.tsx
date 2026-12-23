@@ -10,6 +10,7 @@ import type { Aviso as AvisoDaMissa, ItemDoRepertorio } from "@/lib/tipos-de-mis
 import { cn } from "@/lib/utils";
 import { LinhaDoCanto } from "./canto";
 import type { Musica, Sugerida } from "./tipos";
+import { AvisoDosAcordes, QuadroDoVersiculo, type VersiculoDaMontagem } from "./versiculo";
 
 /** O que a tela sabe de um momento do repertório (calculado na montagem). */
 export type DadosDoMomento = {
@@ -51,6 +52,11 @@ export type DadosDoMomento = {
    * as missas (um a um). Null no da missa.
    */
   grupos: { doTempo: Sugerida[]; deTodas: Sugerida[] } | null;
+  /**
+   * Na Aclamação, o versículo da missa (migração 020): o quadro em cima dos cantos e o aviso dos acordes embaixo do
+   * escolhido. Null nos outros momentos, no repertório do tempo e sem música cujo versículo vem da missa.
+   */
+  versiculo: VersiculoDaMontagem | null;
 };
 
 export type AcoesDoMomento = {
@@ -183,8 +189,15 @@ export function CantosDoMomento({
   acoes: AcoesDoMomento;
   comProximo?: boolean;
 }) {
-  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao, proximo, grupos, ano, deOutrosAnos } = dados;
+  const { item, cantos, fora, doTempo, mostrandoTempo, outros, posicao, proximo, grupos, ano, deOutrosAnos, versiculo } =
+    dados;
   const [arrumando, setArrumando] = useState(false);
+
+  /* Na Aclamação, a cifra abre com o versículo, e o escolhido diz se faltam os acordes dele no versículo. */
+  const doVersiculo = (m: Musica) => ({
+    versiculo: versiculo?.atual?.id ?? null,
+    children: versiculo && item.musicas.includes(m.id) ? <AvisoDosAcordes v={versiculo} musica={m} /> : null,
+  });
 
   const linha = (m: Sugerida) => (
     <LinhaDoCanto
@@ -194,6 +207,7 @@ export function CantosDoMomento({
       tom={acoes.tomDe(m)}
       aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
       aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+      {...doVersiculo(m)}
     />
   );
 
@@ -227,6 +241,8 @@ export function CantosDoMomento({
 
   return (
     <div className="space-y-2">
+      {/* Na Aclamação, o versículo da missa: um só para o momento (é da missa, não da música). */}
+      {versiculo && <QuadroDoVersiculo v={versiculo} />}
       {/* Solenidade, festa ou memória: as do tempo, só se pedir */}
       {doTempo > 0 && (
         <p className="px-1 text-xs text-muted-foreground">
@@ -254,6 +270,7 @@ export function CantosDoMomento({
           }
           aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
           aoVerObservacao={() => acoes.verObservacao(item.id, m)}
+          {...doVersiculo(m)}
         />
       ))}
       {cantos.length === 0 && fora.length === 0 && (

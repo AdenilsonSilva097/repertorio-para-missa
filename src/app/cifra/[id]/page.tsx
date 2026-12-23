@@ -18,6 +18,7 @@ import { lerFontes, rotuloDaFonte } from "@/lib/fontes";
 import { textoDosAutores } from "@/lib/itens-pdf";
 import { enderecoDoCanto, lerRoteiro, type CantoDoRoteiro, type RoteiroDaCifra } from "@/lib/roteiro-da-cifra";
 import { cn } from "@/lib/utils";
+import { blocoDoVersiculo, comVersiculo } from "@/lib/versiculos";
 
 type MusicaComCifra = {
   id: string;
@@ -29,6 +30,8 @@ type MusicaComCifra = {
   tem_cifra: boolean;
   tom_original: string | null;
   fontes: unknown;
+  /** A letra é só o refrão: o versículo vem da missa (020), pelo `?versiculo=` do Montar ou do salvo. */
+  versiculo_da_missa?: boolean;
 };
 
 /** Meio tons entre −5 e +6 (subir 12 vezes volta ao tom original). */
@@ -111,6 +114,10 @@ function useTelaAcesa() {
  * 12") e, depois da cifra, "Anterior" e "Próximo", para passar de um canto ao outro na missa (pedido do usuário,
  * 2026-12-05). Trocam o endereço sem empilhar: o "voltar" volta ao salvo. O canto que sai em PDF é um passo com
  * "Abrir a partitura" (abre fora); o que não tem nada diz que sai só com o título.
+ *
+ * `?versiculo=<id>` (o Montar e o salvo, na Aclamação; migração 020): a música cujo versículo vem da missa mostra,
+ * depois do refrão, o versículo com os acordes dela (no tom da tela) ou, sem eles, só o texto; no PDF também.
+ * Aberta sem ele (da página da música), diz que o versículo muda com a missa.
  */
 export default function CifraPage() {
   return (
@@ -273,7 +280,10 @@ function Conteudo() {
   const router = useRouter();
   const busca = useSearchParams();
   const tomPedido = busca.get("tom");
+  const versiculoPedido = busca.get("versiculo");
   const [musica, setMusica] = useState<MusicaComCifra | null>(null);
+  // O versículo da Aclamação, como entra depois do refrão (`blocoDoVersiculo`); null sem ele.
+  const [versiculo, setVersiculo] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [delta, setDelta] = useState(0);
   const [modo, setModo] = useState<"cifra" | "letra">(busca.get("modo") === "letra" ? "letra" : "cifra");
@@ -285,34 +295,52 @@ function Conteudo() {
 
   useEffect(() => {
     const supabase = createSupabaseBrowser();
-    supabase
-      .from("musicas")
-      .select("id, titulo, autor_letra, autor_melodia, cifra_chordpro, tem_cifra, tom_original, fontes")
-      .eq("id", id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) {
-          setErro(`Erro ao carregar a música: ${error.message}`);
-          return;
-        }
-        if (!data) {
-          setErro("Música não encontrada.");
-          return;
-        }
-        const m = data as MusicaComCifra;
-        // Só a letra (sem acordes): não há cifra para mostrar.
-        if (!m.tem_cifra) setModo("letra");
-        const base = m.cifra_chordpro ? tomBaseDa(m.cifra_chordpro, m.tom_original) : null;
-        if (base && tomPedido) setDelta(normalizar(distanciaEntreTons(base, tomPedido)));
-        setMusica(m);
-      });
-  }, [id, tomPedido]);
+    // O versículo (e os acordes desta música nele) junto com a música: a cifra aparece já com ele, sem pular.
+    const doVersiculo = versiculoPedido
+      ? Promise.all([
+          supabase.from("versiculos").select("texto, referencia").eq("id", versiculoPedido).maybeSingle(),
+          supabase
+            .from("cifras_do_versiculo")
+            .select("cifra")
+            .eq("versiculo_id", versiculoPedido)
+            .eq("musica_id", id)
+            .maybeSingle(),
+        ])
+      : Promise.resolve(null);
+    Promise.all([
+      supabase
+        .from("musicas")
+        .select("id, titulo, autor_letra, autor_melodia, cifra_chordpro, tem_cifra, tom_original, fontes, versiculo_da_missa")
+        .eq("id", id)
+        .maybeSingle(),
+      doVersiculo,
+    ]).then(([{ data, error }, rVersiculo]) => {
+      if (error) {
+        setErro(`Erro ao carregar a música: ${error.message}`);
+        return;
+      }
+      if (!data) {
+        setErro("Música não encontrada.");
+        return;
+      }
+      const m = data as MusicaComCifra;
+      // Só a letra (sem acordes): não há cifra para mostrar.
+      if (!m.tem_cifra) setModo("letra");
+      const base = m.cifra_chordpro ? tomBaseDa(m.cifra_chordpro, m.tom_original) : null;
+      if (base && tomPedido) setDelta(normalizar(distanciaEntreTons(base, tomPedido)));
+      // Sem o versículo (apagado, ou sem a migração 020), a cifra fica só com o refrão.
+      const v = rVersiculo?.[0].data as { texto: string; referencia: string | null } | null | undefined;
+      const acordes = (rVersiculo?.[1].data as { cifra: string } | null | undefined)?.cifra ?? null;
+      setVersiculo(m.versiculo_da_missa && v ? blocoDoVersiculo(v, acordes) : null);
+      setMusica(m);
+    });
+  }, [id, tomPedido, versiculoPedido]);
 
-  const chordpro = musica?.cifra_chordpro ?? "";
-  const base = useMemo(
-    () => (chordpro ? tomBaseDa(chordpro, musica?.tom_original) : null),
-    [chordpro, musica?.tom_original]
-  );
+  // A cifra da música e, na Aclamação, o versículo depois do refrão (os acordes dele no tom original, como os dela).
+  const daMusica = musica?.cifra_chordpro ?? "";
+  const tomOriginal = musica?.tom_original ?? null;
+  const chordpro = daMusica ? comVersiculo(daMusica, versiculo) : "";
+  const base = useMemo(() => (daMusica ? tomBaseDa(daMusica, tomOriginal) : null), [daMusica, tomOriginal]);
   const tomAtual = base ? transporTom(base, delta) : null;
   const { musica: cifra } = useMemo(
     () => cifraNoTom(chordpro, musica?.tom_original, tomAtual),
@@ -321,7 +349,7 @@ function Conteudo() {
   const capo = tomAtual ? sugerirCapo(tomAtual) : null;
 
   /* "Compartilhar": o PDF do que está na tela, feito só no toque (a pdf-lib carrega aí, não antes) */
-  const pdf = useCompartilharPdf(`${id}|${modo}|${tomAtual ?? ""}`, musica?.titulo ?? "", async () => {
+  const pdf = useCompartilharPdf(`${id}|${modo}|${tomAtual ?? ""}|${versiculoPedido ?? ""}`, musica?.titulo ?? "", async () => {
     if (!musica) throw new Error("Sem a música.");
     const { pdfDaCifra } = await import("@/lib/pdf-da-cifra");
     const letra = modo === "letra";
@@ -495,6 +523,13 @@ function Conteudo() {
           >
             <Cifra musica={cifra} modo={modo} className="text-[1em] print:text-[12pt]" />
           </div>
+
+          {/* Aberta da música (sem o versículo de uma missa): o porquê de sair só o refrão. */}
+          {musica.versiculo_da_missa && !versiculo && (
+            <p className="mt-2 px-1 text-xs text-muted-foreground print:hidden">
+              O versículo muda com a missa. Ele aparece quando a cifra é aberta pelo Montar ou por um repertório salvo.
+            </p>
+          )}
 
           {noRoteiro && <AnteriorEProximo n={noRoteiro.n} anterior={noRoteiro.anterior} proximo={noRoteiro.proximo} />}
 

@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ItemPdf } from "./merge-pdfs-client";
+import { comVersiculo } from "./versiculos";
 
 /** O formato de cada canto no PDF (migração 016: a letra entrou ao lado da cifra e da partitura). */
 export type Formato = "letra" | "cifra" | "partitura";
@@ -33,10 +34,12 @@ export type MusicaDoPdf = {
   tem_letra: boolean;
   tom_original: string | null;
   youtube_url: string | null;
+  /** Aclamação (020): a letra é só o refrão, e o versículo vem da missa (lib/versiculos.ts). */
+  versiculo_da_missa?: boolean;
 };
 
 export const COLUNAS_DA_MUSICA_DO_PDF =
-  "id, titulo, autor_letra, autor_melodia, cifra_pdf_url, partitura_pdf_url, tem_cifra, tem_letra, tom_original, youtube_url";
+  "id, titulo, autor_letra, autor_melodia, cifra_pdf_url, partitura_pdf_url, tem_cifra, tem_letra, tom_original, youtube_url, versiculo_da_missa";
 
 /** "Letra e melodia: Fulano", "Letra: A · Melodia: B" ou só o que houver. */
 export function textoDosAutores(m: {
@@ -126,18 +129,22 @@ export const precisamDoTexto = (cantos: { musica: MusicaDoPdf; formato: Formato 
 
 /**
  * O item do PDF de um canto, no formato em que ele sai (`formatoQueSai`), com o que o PDF mostra dele (o
- * momento, o título, os autores, o vídeo); sem nada (`formato` null), só o título.
+ * momento, o título, os autores, o vídeo); sem nada (`formato` null), só o título. `versiculo`: o versículo da
+ * Aclamação (lib/versiculos.ts, `blocoDoVersiculo`), que vai depois do refrão, no mesmo tom da música; a rota
+ * não precisa saber dele.
  */
 export function itemDoPdf(
   m: MusicaDoPdf,
   formato: Formato | null,
   tom: string | null,
   textos: Map<string, string>,
-  momento: string
+  momento: string,
+  versiculo: string | null = null
 ): ItemPdf {
   const autores = textoDosAutores(m) || null;
   const dados = { momento, titulo: m.titulo, autores, youtube: m.youtube_url };
-  const chordpro = textos.get(m.id);
+  const texto = textos.get(m.id);
+  const chordpro = texto && comVersiculo(texto, versiculo);
   if (chordpro && usaTexto(m, formato))
     return {
       ...dados,

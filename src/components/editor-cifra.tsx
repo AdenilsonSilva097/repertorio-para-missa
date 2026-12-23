@@ -389,9 +389,15 @@ type ModoDoVersiculo = {
   rotulo: string;
   /** O texto do versículo, que não muda aqui. */
   texto: string;
-  /** Os acordes desta música em outro versículo, para lembrar o molde. */
-  molde?: { onde: string; cifra: string } | null;
+  /** Os acordes desta música em outro versículo (ou neste, antes da correção do texto), para lembrar o molde. */
+  molde?: Molde | null;
 };
+
+/**
+ * O molde da tela dos acordes: "Como ficou em 3º Domingo do Advento" (os acordes desta música em outro versículo)
+ * ou "Como estava antes da correção" (neste, com as palavras de antes).
+ */
+export type Molde = { titulo: string; cifra: string };
 
 /** Marca, no `history.state`, a entrada que a tela cheia da cifra pôs na história. */
 const NA_HISTORIA = "cifraAberta";
@@ -997,7 +1003,7 @@ function TelaDaCifra({
                 className="flex min-h-11 w-full items-center gap-1.5 text-left text-xs font-semibold text-muted-foreground hover:text-foreground"
               >
                 {moldeAberto ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-                <span className="truncate">Como ficou em {versiculo.molde.onde}</span>
+                <span className="truncate">{versiculo.molde.titulo}</span>
               </button>
               {moldeAberto && (
                 <div className="max-h-32 overflow-y-auto rounded-lg border bg-background px-3 py-2">
@@ -1094,7 +1100,7 @@ export function TelaDosAcordes({
   refrao: string;
   /** Os acordes já postos (ChordPro); null, sem eles. */
   cifra: string | null;
-  molde?: { onde: string; cifra: string } | null;
+  molde?: Molde | null;
   aoConcluir: (cifra: string | null) => void;
   /** Deve ser estável. */
   aoFechar: () => void;

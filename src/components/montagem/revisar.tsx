@@ -273,7 +273,8 @@ export function Revisar({
         ? "O versículo desta celebração não foi escolhido"
         : "Esta missa ainda não tem o versículo";
     if (sai === "letra" || versiculo.cifraDe(m.id)) return null;
-    return `${versiculo.atual.referencia ? `Versículo ${versiculo.atual.referencia}` : "O versículo"} sem os acordes`;
+    const qual = versiculo.atual.referencia ? `Versículo ${versiculo.atual.referencia}` : "O versículo";
+    return versiculo.acordesAntigos(m.id) ? `${qual} com os acordes do texto antigo` : `${qual} sem os acordes`;
   }
 
   /* o texto para quem canta: todos os cantos, na ordem da missa (salvar não é preciso); a mensagem do resultado */

@@ -148,6 +148,8 @@ export function FolhaDoCanto({
   // O versículo, só na música em que ele vem da missa (e fora do repertório do tempo).
   const v = versiculo && m.versiculo_da_missa && versiculo.tipo ? versiculo : null;
   const cifraDoVersiculo = v ? v.cifraDe(m.id) : null;
+  // Os acordes postos antes de o texto do versículo ser corrigido: não saem, até alguém mudá-los.
+  const acordesAntigos = v ? v.acordesAntigos(m.id) : false;
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
@@ -316,7 +318,9 @@ export function FolhaDoCanto({
                         >
                           {cifraDoVersiculo
                             ? "Os acordes acompanham o tom da cifra."
-                            : "Ainda sem os acordes desta música: sai só o texto."}
+                            : acordesAntigos
+                              ? "Os acordes desta música são do texto antigo, de antes da correção: sai só o texto."
+                              : "Ainda sem os acordes desta música: sai só o texto."}
                         </p>
                       )}
                       {m.tem_cifra && v.podeMudarAcordes(m.id) && (
@@ -327,7 +331,7 @@ export function FolhaDoCanto({
                           onClick={() => sair(() => v.porAcordes(m))}
                         >
                           <Music2 />
-                          {cifraDoVersiculo ? "Mudar os acordes" : "Pôr os acordes"}
+                          {cifraDoVersiculo || acordesAntigos ? "Mudar os acordes" : "Pôr os acordes"}
                         </Button>
                       )}
                     </>

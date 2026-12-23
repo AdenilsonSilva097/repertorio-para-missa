@@ -166,10 +166,11 @@ function quebrarNasPalavras(frase: string): string[] {
 
 /**
  * O versículo como ele entra na cifra da música: o rótulo (`{comment: Versículo · Mc 1,15}`) e as linhas, com
- * os acordes desta música (`cifra`, em ChordPro) ou, sem eles, o texto quebrado nas frases.
+ * os acordes desta música (`cifra`, em ChordPro) ou, sem eles, o texto quebrado nas frases. Os acordes postos
+ * antes de o texto ser corrigido (`acordesValem`) não saem: trariam as palavras de antes.
  */
 export function blocoDoVersiculo(versiculo: Pick<Versiculo, "texto" | "referencia">, cifra?: string | null): string {
-  const linhas = cifra?.trim() ? cifra.trim() : frasesDoVersiculo(versiculo.texto).join("\n");
+  const linhas = cifra && acordesValem(cifra, versiculo.texto) ? cifra.trim() : frasesDoVersiculo(versiculo.texto).join("\n");
   return `{comment: ${rotuloDoVersiculo(versiculo.referencia)}}\n${linhas}`;
 }
 
@@ -201,6 +202,15 @@ export const chaveDoTexto = (texto: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+
+/**
+ * Os acordes de uma música no versículo ainda servem: as palavras deles são as do texto (sem contar acento,
+ * pontuação nem maiúsculas). Quando alguém corrige o texto ("Corrigir"), os acordes já postos ficam com as palavras
+ * de antes: o versículo sai só com o texto, e quem monta vê "Os acordes ... são do texto antigo" (decisão do
+ * usuário, 2026-12-23).
+ */
+export const acordesValem = (cifra: string | null | undefined, texto: string) =>
+  Boolean(cifra?.trim()) && chaveDoTexto(cifra!) === chaveDoTexto(texto);
 
 // O refrão como a prévia o lê (`linhasDoRefrao`, lib/cifras.ts; aqui sem a chordsheetjs): entre {soc} e {eoc};
 // depois do rótulo "Refrão" (o "[REFRÃO]" ou o "Refrão:" colado vira {comment: REFRÃO}) até a linha em branco ou

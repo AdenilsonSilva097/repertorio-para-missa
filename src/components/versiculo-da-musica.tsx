@@ -14,6 +14,7 @@ import { paraChordPro } from "@/lib/cifras";
 import type { MissaDoCadastro } from "@/lib/missas";
 import { cn } from "@/lib/utils";
 import {
+  acordesValem,
   anoDoVersiculo,
   chaveDoTexto,
   rotuloDoVersiculo,
@@ -116,7 +117,12 @@ export function VersiculoDaMusica({
   // Os versículos com os acordes desta música (os gravados) e o que mudou neles (null = tirar os acordes).
   const [comAcordes, setComAcordes] = useState<{ versiculo: VersiculoDaBase; cifra: string }[]>([]);
   const [mudancas, setMudancas] = useState<Map<string, string | null>>(new Map());
-  const [editando, setEditando] = useState<{ versiculo: VersiculoDaBase; cifra: string | null } | null>(null);
+  // Aberto na tela dos acordes: os que valem (`cifra`) ou, postos antes da correção do texto, os de antes (`antigos`).
+  const [editando, setEditando] = useState<{
+    versiculo: VersiculoDaBase;
+    cifra: string | null;
+    antigos: string | null;
+  } | null>(null);
 
   const chordpro = paraChordPro(textoDaLetra);
   const separado = ligado && !separacao ? separarDaLetra(chordpro) : null;
@@ -410,27 +416,37 @@ export function VersiculoDaMusica({
             Versículos com os acordes desta música
           </h3>
           <ul className="divide-y overflow-hidden rounded-xl border">
-            {lista.map(({ versiculo: v, cifra, aSalvar }) => (
-              <li key={v.id || "novo"}>
-                <button
-                  type="button"
-                  // O do versículo novo (ainda sem id) só se corrige depois de salvar.
-                  disabled={!v.id}
-                  onClick={() => setEditando({ versiculo: v, cifra })}
-                  className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left transition-colors hover:bg-accent/50 disabled:cursor-default disabled:hover:bg-transparent"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{ondeE(v)}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {[v.referencia, cifra === null ? "sem os acordes" : null, aSalvar ? "ao salvar" : null]
-                        .filter(Boolean)
-                        .join(" · ") || v.texto}
+            {lista.map(({ versiculo: v, cifra, aSalvar }) => {
+              // Os acordes postos antes da correção do texto do versículo: não saem, até alguém mudá-los.
+              const antigos = cifra !== null && !acordesValem(cifra, v.texto);
+              return (
+                <li key={v.id || "novo"}>
+                  <button
+                    type="button"
+                    // O do versículo novo (ainda sem id) só se corrige depois de salvar.
+                    disabled={!v.id}
+                    onClick={() =>
+                      setEditando({ versiculo: v, cifra: antigos ? null : cifra, antigos: antigos ? cifra : null })
+                    }
+                    className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left transition-colors hover:bg-accent/50 disabled:cursor-default disabled:hover:bg-transparent"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{ondeE(v)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[
+                          v.referencia,
+                          cifra === null ? "sem os acordes" : antigos ? "acordes do texto antigo" : null,
+                          aSalvar ? "ao salvar" : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || v.texto}
+                      </span>
                     </span>
-                  </span>
-                  {v.id && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                </button>
-              </li>
-            ))}
+                    {v.id && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           <p className="text-xs text-muted-foreground">
             Os outros ganham os acordes no Montar, quando alguém usar esta música.
@@ -446,8 +462,10 @@ export function VersiculoDaMusica({
           texto={editando.versiculo.texto}
           refrao={chordpro}
           cifra={editando.cifra}
-          molde={null}
+          molde={editando.antigos ? { titulo: "Como estava antes da correção", cifra: editando.antigos } : null}
           aoConcluir={(cifra) => {
+            // Sem acordes antes e sem acordes agora: nada muda (os de antes da correção ficam como estavam).
+            if (cifra === null && editando.cifra === null) return;
             const id = editando.versiculo.id;
             if (separacao?.destino.tipo === "base" && separacao.destino.versiculos.some((v) => v.id === id) && cifra)
               setSeparacao({ ...separacao, acordes: cifra });

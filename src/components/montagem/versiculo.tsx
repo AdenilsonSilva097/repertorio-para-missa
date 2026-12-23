@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Check, Loader2, Music2, Pencil, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Aviso, type Mensagem } from "@/components/aviso";
+import type { Molde } from "@/components/editor-cifra";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +17,7 @@ import { tempoDoId } from "@/lib/repertorio-do-tempo";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { cn } from "@/lib/utils";
 import {
+  acordesValem,
   anoDoVersiculo,
   blocoDoVersiculo,
   COLUNAS_DO_VERSICULO,
@@ -51,8 +53,13 @@ export type VersiculoDaMontagem = {
   carregando: boolean;
   /** Quem escreveu o versículo, editor ou admin: corrige o texto. */
   podeCorrigir: boolean;
-  /** Os acordes da música no versículo em uso (ChordPro); null, sem eles. */
+  /** Os acordes da música no versículo em uso (ChordPro); null, sem eles ou com os de antes da correção. */
   cifraDe: (musicaId: string) => string | null;
+  /**
+   * Os acordes da música foram postos antes de o texto do versículo ser corrigido (trazem as palavras de antes):
+   * não saem, e o aviso pede para mudá-los (`acordesValem`).
+   */
+  acordesAntigos: (musicaId: string) => boolean;
   /** Pôr os acordes que faltam, qualquer um; mudar os de outra pessoa, só editor e admin. */
   podeMudarAcordes: (musicaId: string) => boolean;
   /** O versículo que vai depois do refrão do canto (no PDF), ou null. */
@@ -75,7 +82,7 @@ type Edicao = {
   versiculo: Versiculo;
   refrao: string;
   cifra: string | null;
-  molde: { onde: string; cifra: string } | null;
+  molde: Molde | null;
 };
 
 /**
@@ -145,7 +152,11 @@ export function useVersiculoDaMontagem({
   const podeCorrigir = Boolean(atual && (isEditor || (user && atual.criado_por === user.id)));
   const linhaDe = (musicaId: string) =>
     atual ? cifras.find((c) => c.musica_id === musicaId && c.versiculo_id === atual.id) : undefined;
-  const cifraDe = (musicaId: string) => linhaDe(musicaId)?.cifra ?? null;
+  const cifraDe = (musicaId: string) => {
+    const linha = linhaDe(musicaId);
+    return linha && atual && acordesValem(linha.cifra, atual.texto) ? linha.cifra : null;
+  };
+  const acordesAntigos = (musicaId: string) => Boolean(linhaDe(musicaId)) && !cifraDe(musicaId);
   const podeMudarAcordes = (musicaId: string) => {
     const linha = linhaDe(musicaId);
     return !linha || isEditor || Boolean(user && linha.criado_por === user.id);
@@ -182,7 +193,8 @@ export function useVersiculoDaMontagem({
     return null;
   }
 
-  /* "Pôr os acordes": a cifra da música (o refrão) e os acordes dela em outro versículo (o molde). */
+  /* "Pôr os acordes": a cifra da música (o refrão) e o molde: os acordes dela neste versículo antes da correção do
+     texto (que não servem mais, mas mostram onde caíam) ou, sem eles, em outro versículo. */
   async function porAcordes(musica: Pick<Musica, "id" | "titulo">) {
     if (!atual) return;
     setMensagem(null);
@@ -205,16 +217,23 @@ export function useVersiculoDaMontagem({
     const molde = ((rMolde.data ?? []) as LinhaDoMolde[])[0];
     const v = molde?.versiculos as { referencia: string | null; missas: unknown } | null | undefined;
     const nome = (v?.missas as { nome: string } | null | undefined)?.nome;
+    const antigos = acordesAntigos(musica.id) ? (linhaDe(musica.id)?.cifra ?? null) : null;
     setEdicao({
       musica,
       versiculo: atual,
       refrao,
       cifra: cifraDe(musica.id),
-      molde: molde && nome ? { onde: nome, cifra: molde.cifra } : null,
+      molde: antigos
+        ? { titulo: "Como estava antes da correção", cifra: antigos }
+        : molde && nome
+          ? { titulo: `Como ficou em ${nome}`, cifra: molde.cifra }
+          : null,
     });
   }
 
   async function concluirAcordes(e: Edicao, cifra: string | null) {
+    // Sem acordes antes e sem acordes agora: nada muda (os de antes da correção, se havia, ficam como molde).
+    if (cifra === null && e.cifra === null) return;
     const chave = { musica_id: e.musica.id, versiculo_id: e.versiculo.id };
     // Tirar os acordes de outra pessoa não dá erro: a RLS só não apaga nada (por isso o `select`).
     const { data, error } =
@@ -261,7 +280,7 @@ export function useVersiculoDaMontagem({
           anoGuardado={anoGuardado}
           atual={atual}
           jaUsados={versiculos.filter((v) => !v.da_missa)}
-          comAcordes={(id) => cifras.filter((c) => c.versiculo_id === id).length}
+          comAcordes={(u) => cifras.filter((c) => c.versiculo_id === u.id && acordesValem(c.cifra, u.texto)).length}
           doSalvo={doSalvo}
           aoEscolher={(id) => aoEscolher(id)}
           aoGuardar={guardar}
@@ -298,6 +317,7 @@ export function useVersiculoDaMontagem({
     carregando,
     podeCorrigir,
     cifraDe,
+    acordesAntigos,
     podeMudarAcordes,
     blocoDo: (m, momento) =>
       atual && m.versiculo_da_missa && ehAclamacao(momento) ? blocoDoVersiculo(atual, cifraDe(m.id)) : null,
@@ -364,26 +384,39 @@ export function QuadroDoVersiculo({ v }: { v: VersiculoDaMontagem }) {
 }
 
 /**
- * Embaixo do canto escolhido da Aclamação: a música cujo versículo vem da missa ainda não tem os acordes nele. Só com
- * a cifra digitada (sem ela, não há acordes a pôr) e com o versículo na montagem.
+ * Embaixo do canto escolhido da Aclamação: a música cujo versículo vem da missa ainda não tem os acordes nele, ou tem
+ * os de antes da correção do texto. Só com a cifra digitada (sem ela, não há acordes a pôr) e com o versículo na
+ * montagem. Mudar os acordes de outra pessoa é só de editor e admin (a RLS); os outros veem o aviso sem o botão.
  */
 export function AvisoDosAcordes({ v, musica }: { v: VersiculoDaMontagem; musica: Musica }) {
   if (!v.atual || !musica.versiculo_da_missa || !musica.tem_cifra || v.cifraDe(musica.id)) return null;
+  const antigos = v.acordesAntigos(musica.id);
   return (
     <div className="mx-3 mb-3 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-      <p>
-        Este versículo ainda não tem os acordes do <strong>{musica.titulo}</strong>. Sem eles, o versículo sai só com o
-        texto.
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-2 h-11 w-full border-amber-300 bg-background dark:border-amber-800"
-        onClick={() => v.porAcordes(musica)}
-      >
-        <Music2 />
-        Pôr os acordes
-      </Button>
+      {antigos ? (
+        <p>
+          Os acordes do <strong>{musica.titulo}</strong> são do texto antigo deste versículo, que foi corrigido. Até
+          mudá-los, o versículo sai só com o texto.
+        </p>
+      ) : (
+        <p>
+          Este versículo ainda não tem os acordes do <strong>{musica.titulo}</strong>. Sem eles, o versículo sai só com
+          o texto.
+        </p>
+      )}
+      {v.podeMudarAcordes(musica.id) ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-2 h-11 w-full border-amber-300 bg-background dark:border-amber-800"
+          onClick={() => v.porAcordes(musica)}
+        >
+          <Music2 />
+          {antigos ? "Mudar os acordes" : "Pôr os acordes"}
+        </Button>
+      ) : (
+        <p className="mt-1.5">Quem pôs os acordes, ou um editor, pode mudá-los.</p>
+      )}
     </div>
   );
 }
@@ -423,8 +456,8 @@ function FolhaDoVersiculo({
   anoGuardado: AnoLiturgico | null;
   atual: Versiculo | null;
   jaUsados: Versiculo[];
-  /** Em quantas músicas o versículo já tem os acordes. */
-  comAcordes: (versiculoId: string) => number;
+  /** Em quantas músicas o versículo já tem os acordes (os que valem no texto de agora). */
+  comAcordes: (versiculo: Versiculo) => number;
   doSalvo: string | null;
   aoEscolher: (id: string) => void;
   /** Guarda o texto; devolve o erro (ou null). */
@@ -554,7 +587,7 @@ function FolhaDoVersiculo({
               <div role="radiogroup" aria-labelledby={`${base}-usados`} className="divide-y overflow-hidden rounded-xl border">
                 {jaUsados.map((u) => {
                   const ativo = marcado === u.id;
-                  const n = comAcordes(u.id);
+                  const n = comAcordes(u);
                   return (
                     <button
                       key={u.id}

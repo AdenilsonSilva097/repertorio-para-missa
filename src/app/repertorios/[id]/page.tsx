@@ -139,7 +139,11 @@ export default function RepertorioPage() {
       return { momento: l.momento ?? "Outros cantos", titulo: m.titulo, youtube: m.youtube_url };
     });
     const titulo = nomeDaCelebracao ?? rep.nome;
-    setMensagem(avisoDoCompartilhar(await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos))));
+    setMensagem(
+      avisoDoCompartilhar(
+        await compartilharTexto(titulo, textoParaCompartilhar(titulo, rep.nome, cantos, rep.ano_liturgico))
+      )
+    );
   }
 
   async function excluir() {
@@ -240,7 +244,11 @@ export default function RepertorioPage() {
             {/* O nome da missa (ou do tempo), quando o do repertório é outro. */}
             {nomeDaCelebracao !== rep.nome && <p className="mt-0.5 text-sm sm:hidden">{nomeDaCelebracao ?? "—"}</p>}
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {[!tempo && rotuloDoTipo(rep.tipo_missa), `salvo em ${new Date(rep.updated_at).toLocaleDateString("pt-BR")}`]
+              {[
+                !tempo && rotuloDoTipo(rep.tipo_missa),
+                rep.ano_liturgico && `Ano ${rep.ano_liturgico}`,
+                `salvo em ${new Date(rep.updated_at).toLocaleDateString("pt-BR")}`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -318,6 +326,7 @@ export default function RepertorioPage() {
             titulo: nomeDaCelebracao ?? rep.nome,
             chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
             cor: corDoPdf(cor),
+            ano: rep.ano_liturgico,
           }}
           cantos={cantosDasLinhas(rep.repertorio_musicas, (id) => musicas.get(id))}
           escolherFormato

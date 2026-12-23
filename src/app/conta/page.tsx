@@ -76,7 +76,7 @@ export default function ContaPage() {
       </Grupo>
 
       {isAdmin && (
-        <Grupo titulo="Paróquia">
+        <Grupo titulo="Administração">
           <Link
             href="/admin/usuarios"
             className="flex min-h-12 items-center gap-3 rounded-lg border bg-card px-4 text-sm font-medium transition-colors hover:bg-accent"

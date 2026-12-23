@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–018 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
+-- Roda depois das migrações 001–019 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -25,11 +25,15 @@
 --    observação (015): curta, com quebra de linha, a de 300 caracteres e a posta numa edição;
 --    só a letra, sem acordes (016): com refrão e com as marcas "1." e "R.".
 --    as missas de uma celebração (018): só na Missa da Noite do Natal, só na Vigília de Pentecostes.
+--    o ano litúrgico (019): os três Salmos do 2º Domingo do Advento, um por ano (A, B e C), um deles com
+--    a 2ª indicação noutro ano (posta numa edição), e um canto do Advento só no Ano C ("Um tempo": o ano
+--    aparece também no dia de semana do Advento).
 --  · repertórios: completo, dois para a mesma missa, ferial, livre com momentos inventados,
 --    exportação em partitura, com avisos (Glória no Advento/Quaresma, Aleluia na Quaresma),
 --    a mesma música em dois momentos, formato antigo (sem tipo, momento e posição) e vazio; o do
 --    2º Domingo do Advento salvo no ano passado ("Começar por ele" e a página do repertório), com um
---    ofertório do Tempo Comum que não serve no Advento ("Fora das sugestões desta missa");
+--    ofertório do Tempo Comum que não serve no Advento ("Fora das sugestões desta missa") e o Salmo do
+--    Ano A, o ano dele (019: "Este salvo é do Ano A", "é do Ano A" e o aviso);
 --    os repertórios do tempo (016): o do Advento, em letra (com o Ordinário, partituras, um só com
 --    YouTube e um só com a letra), e o da Quaresma, em partitura.
 --  · histórico das músicas (012): cadastro, edições de pessoas diferentes (uma hoje inativa), edição
@@ -905,6 +909,66 @@ $c$[D]Quem tem sede [G]venha a mim e [A]beba,
 [D]do seu seio [G]correrão rios de água [A]vi[D]va.$c$,
  'D', '[]');
 
+-- --------------------------------------------------------------------------------------------
+-- O ano litúrgico (019): os Salmos do 2º Domingo do Advento, um por ano.
+--  · 79: Ano B; 81: Ano A; 80: Ano C, também no 5º Domingo da Quaresma, e (2ª indicação, numa edição
+--    abaixo) no 30º Domingo do Tempo Comum, Ano B. No 2º Domingo do Advento, o Montar sugere o ano da
+--    próxima vez e mostra só o Salmo dele ("Própria · Ano C"), com "Mais 2 cantos, dos Anos A e B".
+--  · 82: Comunhão no Advento ("Um tempo"), só no Ano C: o ano aparece também no "Dia de semana do Advento".
+-- --------------------------------------------------------------------------------------------
+INSERT INTO musicas (id, titulo, autor_letra, autor_melodia, indicacoes, cifra_chordpro, tom_original, fontes)
+VALUES
+('a0000000-0000-4000-8000-000000000079', 'Mostrai-nos, ó Senhor, vossa bondade', 'Sl 84', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:advento-2')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["B"]'::jsonb)),
+$c${soc}
+[D]Mostrai-nos, ó Se[G]nhor, vossa bon[A]dade,
+e a [G]vossa salva[A]ção nos conce[D]dei!
+{eoc}$c$,
+ 'D', '[]'),
+
+('a0000000-0000-4000-8000-000000000080', 'Maravilhas fez conosco o Senhor', 'Sl 125', 'Frei Bento Lima',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array(
+     (SELECT id FROM missas WHERE chave = 'tempo:advento-2'),
+     (SELECT id FROM missas WHERE chave = 'tempo:quaresma-5')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["C"]'::jsonb)),
+$c${soc}
+[G]Maravilhas fez co[C]nosco o Se[D]nhor,
+[Em]exultemos de ale[C]gri[D]a[G]!
+{eoc}$c$,
+ 'G', '[]'),
+
+('a0000000-0000-4000-8000-000000000081', 'Nos seus dias a justiça florirá', 'Sl 71', 'Pe. Tiago Rocha',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+   'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:advento-2')),
+   'semana_de', NULL, 'semana_ate', NULL, 'anos', '["A"]'::jsonb)),
+$c${soc}
+[A]Nos seus dias a jus[D]tiça flori[E]rá
+e grande [D]paz, até que a [E]lua perca o bri[A]lho!
+{eoc}$c$,
+ 'A', '[]'),
+
+('a0000000-0000-4000-8000-000000000082', 'Erguei a cabeça, a libertação se aproxima', 'Lc 21,28', 'Ir. Clara Mendes',
+ jsonb_build_array(jsonb_build_object(
+   'momentos', '["Comunhão"]'::jsonb, 'abrangencia', 'tempo_liturgico', 'tempo_liturgico', 'Advento',
+   'missas', '[]'::jsonb, 'semana_de', NULL, 'semana_ate', NULL, 'anos', '["C"]'::jsonb)),
+$c$[Em]Erguei a ca[C]beça, a liberta[D]ção se apro[Em]xima,
+[C]vigiai e o[D]rai em todo [Em]tempo.$c$,
+ 'Em', '[]');
+
+-- A 2ª indicação da 80, numa edição (o histórico: "Salmo · 30º Domingo do Tempo Comum · Só no Ano B").
+UPDATE musicas
+   SET indicacoes = indicacoes || jsonb_build_array(jsonb_build_object(
+         'momentos', '["Salmo"]'::jsonb, 'abrangencia', 'data_especifica', 'tempo_liturgico', NULL,
+         'missas', jsonb_build_array((SELECT id FROM missas WHERE chave = 'tempo:comum-30')),
+         'semana_de', NULL, 'semana_ate', NULL, 'anos', '["B"]'::jsonb))
+ WHERE id = 'a0000000-0000-4000-8000-000000000080';
+
 -- O app antigo grava só as colunas de antes; o trigger monta a indicação (com a ficha da fonte).
 INSERT INTO musicas (id, titulo, autor_letra, momentos, abrangencia, missa_id, cifra_chordpro, tom_original, fontes)
 VALUES ('a0000000-0000-4000-8000-000000000074', 'Bem-aventurados os mansos (app antigo, com fonte)',
@@ -1029,10 +1093,10 @@ INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, create
   ('c0000000-0000-4000-8000-000000000011', 'Festa da Padroeira',
    'e0000000-0000-4000-8000-000000000001', 'cifra', 'livre', now() - interval '60 days');
 
--- O do ano passado: salvo no sábado antes do 2º Domingo do Advento de 2025.
-INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, created_at, updated_at) VALUES
+-- O do ano passado: salvo no sábado antes do 2º Domingo do Advento de 2025, que foi no Ano A (019).
+INSERT INTO repertorios (id, nome, missa_id, tipo_exportacao, tipo_missa, ano_liturgico, created_at, updated_at) VALUES
   ('c0000000-0000-4000-8000-000000000012', 'Advento II — Matriz',
-   (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'cifra', 'dominical',
+   (SELECT id FROM missas WHERE chave = 'tempo:advento-2'), 'cifra', 'dominical', 'A',
    '2025-12-06 15:00-03', '2025-12-06 15:00-03');
 
 -- Repertórios do tempo (016): de um tempo inteiro, sem missa nem tipo de missa.
@@ -1100,12 +1164,12 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000057', 2, 'Comunhão', 'cifra', 'D'),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000050', 3, 'Homenagem às mães', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000065', 4, 'Final', 'cifra', NULL),
-  -- Advento II de 2025: o "Semeador da Palavra" (Tempo Comum) não serve no Advento; tons trocados, o Kyrie
-  -- em partitura e a mesma música na entrada e no final.
+  -- Advento II de 2025: o "Semeador da Palavra" (Tempo Comum) não serve no Advento; o Salmo do Ano A (019);
+  -- tons trocados, o Kyrie em partitura e a mesma música na entrada e no final.
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000002',  1, 'Entrada', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000007',  2, 'Ato Penitencial', 'cifra', 'Em'),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000044',  3, 'Kyrie', 'partitura', NULL),
-  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000053',  4, 'Salmo', 'cifra', NULL),
+  ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000081',  4, 'Salmo', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000021',  5, 'Aclamação', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000036',  6, 'Ofertório', 'cifra', NULL),
   ('c0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000041',  7, 'Santo', 'cifra', NULL),

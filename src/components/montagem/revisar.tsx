@@ -11,6 +11,7 @@ import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { AnoLiturgico } from "@/lib/ano-liturgico";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
 import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
@@ -90,6 +91,9 @@ export function esquecerAVoltaDoRevisar() {
  * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
  * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
  *
+ * O ano litúrgico (`ano`, quando aparece na montagem) vai embaixo do nome da missa, no salvo, no PDF e no texto do
+ * WhatsApp. Ainda sem confirmar, a faixa (`lembreteDoAno`) lembra, sem impedir o PDF.
+ *
  * Gerado o PDF, a tela de conclusão (`Conclusao`) fica no lugar do Revisar, na entrada da história que era a da
  * folha (`NA_CONCLUSAO`): mandar ou abrir o PDF, gerar outro, compartilhar a lista, ver o salvo, concluir.
  * O "voltar" volta ao Revisar, onde ele estava.
@@ -98,6 +102,8 @@ export function Revisar({
   missa,
   cor,
   tipoMissa,
+  ano,
+  lembreteDoAno,
   salvoId,
   aoSalvar,
   escolhidas,
@@ -116,6 +122,10 @@ export function Revisar({
   /** A cor litúrgica da tela (a do PDF). */
   cor: CorLiturgica | null;
   tipoMissa: TipoDeMissa;
+  /** O ano litúrgico da montagem; null quando o ano não aparece (as leituras da missa não mudam). */
+  ano: AnoLiturgico | null;
+  /** A faixa do ano, quando ele ainda não foi confirmado (components/montagem/ano.tsx). */
+  lembreteDoAno: ReactNode;
   /** O repertório salvo de onde a montagem veio (quando é desta missa, vem marcado). */
   salvoId: string | null;
   /** Salvou (atualizou ou criou): o id e o nome. */
@@ -251,7 +261,9 @@ export function Revisar({
       titulo: m.titulo,
       youtube: m.youtube_url,
     }));
-    return avisoDoCompartilhar(await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos)));
+    return avisoDoCompartilhar(
+      await compartilharTexto(missa.nome, textoParaCompartilhar(missa.nome, null, cantos, ano))
+    );
   }
 
   async function compartilhar() {
@@ -331,6 +343,8 @@ export function Revisar({
       })),
       p_tipo_missa: tempo ? null : tipoMissa,
       p_tempo: tempo,
+      // Sem o ano na montagem, "" (o banco grava nulo); o app antigo, que não manda nada, não o apaga.
+      p_ano_liturgico: ano ?? "",
     });
     if (error) throw new Error(`Erro ao salvar o repertório: ${error.message}`);
     // O novo passa a ser o que se está editando: gerar de novo o atualiza, em vez de criar outro.
@@ -354,6 +368,7 @@ export function Revisar({
         titulo: missa.nome,
         chamada: tempo ? "Repertório do tempo" : "Repertório da missa",
         cor: corDoPdf(cor),
+        ano,
       }}
       cantos={cantosDaFolha}
       nomeDoArquivo={
@@ -412,8 +427,12 @@ export function Revisar({
         <div className="relative overflow-hidden rounded-xl border bg-card py-3 pl-5 pr-4">
           <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-liturgica" />
           <p className="font-serif font-semibold leading-snug">{missa.nome}</p>
-          <p className="text-xs text-muted-foreground">{tempo ? "Repertório do tempo" : rotuloDoTipo(tipoMissa)}</p>
+          <p className="text-xs text-muted-foreground">
+            {tempo ? "Repertório do tempo" : rotuloDoTipo(tipoMissa)}
+            {ano && ` · Ano ${ano}`}
+          </p>
         </div>
+        {lembreteDoAno}
 
         <Grupo titulo="Como os cantos saem">
           <div className="overflow-hidden rounded-xl border bg-card">

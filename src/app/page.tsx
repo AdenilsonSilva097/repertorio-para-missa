@@ -11,6 +11,7 @@ import { useSemAbas } from "@/components/navegacao";
 import { JanelaDeMissas } from "@/components/seletor-de-missa";
 import { useMomentosDaParoquia } from "@/components/use-momentos-paroquia";
 import { TELA, useMidia } from "@/components/use-midia";
+import { FaixaDoAno, SeletorDoAno } from "@/components/montagem/ano";
 import { BarraDaMontagem } from "@/components/montagem/barra";
 import {
   CartaoDaCelebracao,
@@ -31,15 +32,24 @@ import { PassoDoMomento } from "@/components/montagem/passo";
 import { esquecerAVoltaDoRevisar, NA_CONCLUSAO, Revisar } from "@/components/montagem/revisar";
 import { COLUNAS_MUSICA, type Musica, type Sugerida } from "@/components/montagem/tipos";
 import {
+  anosEmOrdem,
+  dosAnos,
+  ehAnoLiturgico,
+  leiturasMudamComOAno,
+  type AnoLiturgico,
+} from "@/lib/ano-liturgico";
+import {
+  anosEmQueServe,
   COLUNAS_MISSA,
   contextoDaMissa,
   corDaMissa,
   encaixeNaMissa,
   tempoForaDasSugestoes,
+  temIndicacaoDeAlgunsAnos,
   type MissaDoCadastro,
 } from "@/lib/missas";
 import type { MomentoDaParoquia } from "@/lib/momentos";
-import { proximasMissas } from "@/lib/proximas-missas";
+import { anoSugerido, proximasMissas } from "@/lib/proximas-missas";
 import { idDoTempo, missaDoTempo, tempoDoId } from "@/lib/repertorio-do-tempo";
 import {
   COLUNAS_DO_SALVO,
@@ -100,6 +110,10 @@ type MontagemGuardada = {
   desmarcadas?: Record<string, string[]>;
   /** A faixa "Já há um repertório salvo" fechada (o X), nesta missa. */
   faixaFechada?: boolean;
+  /** O ano litúrgico confirmado ou escolhido; null = ainda não (vale o sugerido). */
+  ano?: AnoLiturgico | null;
+  /** O ano do repertório salvo aberto (nesta missa). */
+  anoDoSalvo?: AnoLiturgico | null;
 };
 
 function lerMontagem(): MontagemGuardada | null {
@@ -121,7 +135,7 @@ function guardarMontagem(m: MontagemGuardada) {
 }
 
 /** Os repertórios salvos, em resumo: para a faixa "Começar por ele" e as etiquetas "Salvo". */
-const COLUNAS_DO_RESUMO = "id, nome, missa_id, tempo, updated_at, repertorio_musicas(count)";
+const COLUNAS_DO_RESUMO = "id, nome, missa_id, tempo, ano_liturgico, updated_at, repertorio_musicas(count)";
 
 /** A missa do id da montagem: a do banco ou, no repertório do tempo, o tempo (`missaDoTempo`). */
 function missaDoId(id: string, missas: Missa[]): Missa | null {
@@ -195,6 +209,10 @@ export default function Home() {
   const [desmarcadas, setDesmarcadas] = useState<Record<string, string[]>>({});
   // A faixa do salvo fechada (o X): some nesta missa enquanto se monta; volta em outra missa e no "Começar de novo".
   const [faixaFechada, setFaixaFechada] = useState(false);
+  // O ano litúrgico (lib/ano-liturgico.ts): o confirmado ou escolhido; null = ainda não (a montagem fica no
+  // sugerido, e a faixa pergunta). E o ano do salvo aberto, quando é desta missa (no "Usar em outra missa", não vai).
+  const [anoEscolhido, setAnoEscolhido] = useState<AnoLiturgico | null>(null);
+  const [anoDoSalvo, setAnoDoSalvo] = useState<AnoLiturgico | null>(null);
   // Os repertórios salvos (com algum canto), para a faixa "Começar por ele" e as etiquetas "Salvo".
   const [salvos, setSalvos] = useState<ResumoDoSalvo[]>([]);
   const [abrindoSalvo, setAbrindoSalvo] = useState<string | null>(null);
@@ -210,6 +228,8 @@ export default function Home() {
   const rolagemARestaurar = useRef<number | null>(null);
   // Para onde a janela vai depois de entrar no passo, trocar de momento nele ou voltar à lista.
   const rolagemAoTrocar = useRef<number | null>(null);
+  // O salvo pedido pela página dele, entre as duas vezes que o efeito do começo roda no modo estrito (dev).
+  const aberturaPedida = useRef<PedidoDeAbertura | null>(null);
 
   /* ---------- o repertório salvo de volta à montagem ---------- */
   const buscarSalvo = (id: string) =>
@@ -228,6 +248,10 @@ export default function Home() {
     momentosDaParoquia: MomentoDaParoquia[]
   ) {
     const m = montagemDoSalvo(rep, missa, (id) => porId.get(id), momentosDaParoquia);
+    // O ano do salvo vale só na missa dele; se é o sugerido, já vem confirmado (foi confirmado ao salvar).
+    const doSalvo = idNaMontagem(rep) === missa.id && ehAnoLiturgico(rep.ano_liturgico) ? rep.ano_liturgico : null;
+    setAnoDoSalvo(doSalvo);
+    setAnoEscolhido(doSalvo && doSalvo === anoSugerido(missa, new Date()).ano ? doSalvo : null);
     setMissaId(missa.id);
     setTempoSelecionado(tempo ?? "");
     setTipoMissa(m.tipo);
@@ -310,13 +334,17 @@ export default function Home() {
 
   /* carrega missas e músicas; depois, traz de volta a montagem guardada e abre o salvo pedido */
   useEffect(() => {
-    // Pego já, antes de esperar: o efeito roda duas vezes no modo estrito, e o salvo abre uma vez só.
-    const abertura = pegarAbertura();
+    // No modo estrito o efeito roda duas vezes, e só a última conta: a primeira, chegando depois do salvo aberto,
+    // punha a montagem guardada por cima dele. O pedido fica na ref (pegarAbertura o apaga da sessão).
+    const abertura = aberturaPedida.current ?? pegarAbertura();
+    aberturaPedida.current = abertura;
+    let valendo = true;
     Promise.all([
       supabase.from("missas").select(COLUNAS_MISSA).order("ordem", { ascending: true }),
       supabase.from("musicas").select(COLUNAS_MUSICA).order("titulo", { ascending: true }),
       supabase.from("repertorios").select(COLUNAS_DO_RESUMO).order("updated_at", { ascending: false }),
     ]).then(async ([rMissas, rMusicas, rSalvos]) => {
+      if (!valendo) return;
       setCarregando(false);
       // Sem os salvos, só não aparecem a faixa e as etiquetas.
       if (!rSalvos.error) setSalvos(resumosDosSalvos(rSalvos.data));
@@ -350,6 +378,8 @@ export default function Home() {
         setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
         setDesmarcadas(guardada.desmarcadas ?? {});
         setFaixaFechada(guardada.faixaFechada ?? false);
+        setAnoEscolhido(ehAnoLiturgico(guardada.ano) ? guardada.ano : null);
+        setAnoDoSalvo(ehAnoLiturgico(guardada.anoDoSalvo) ? guardada.anoDoSalvo : null);
         rolagem.current = guardada.rolagem ?? 0;
         rolagemARestaurar.current = rolagem.current;
         // De volta ao passo de um momento (a cifra aberta dali, ou recarregou nele): a entrada da história é a dele.
@@ -370,6 +400,9 @@ export default function Home() {
       if (abertura) await abrirSalvo(abertura, guardada, listaDeMissas, new Map(musicas.map((m) => [m.id, m])));
       setRestaurada(true);
     });
+    return () => {
+      valendo = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -396,6 +429,8 @@ export default function Home() {
       salvo,
       desmarcadas,
       faixaFechada,
+      ano: anoEscolhido,
+      anoDoSalvo,
     });
   }, [
     missaId,
@@ -411,6 +446,8 @@ export default function Home() {
     salvo,
     desmarcadas,
     faixaFechada,
+    anoEscolhido,
+    anoDoSalvo,
   ]);
 
   useEffect(() => {
@@ -465,6 +502,8 @@ export default function Home() {
     setSalvo(null);
     setDesmarcadas({});
     setFaixaFechada(false);
+    setAnoEscolhido(null);
+    setAnoDoSalvo(null);
     setMissaId(id);
     const missa = missaDoId(id, missas);
     if (!missa) {
@@ -503,6 +542,8 @@ export default function Home() {
     setSalvo(null);
     setDesmarcadas({});
     setFaixaFechada(false);
+    setAnoEscolhido(null);
+    setAnoDoSalvo(null);
     rolagem.current = 0;
     window.scrollTo(0, 0);
   }
@@ -520,15 +561,34 @@ export default function Home() {
     setItemAberto(undefined);
   }
 
-  // O tempo escolhido vale para as músicas do tempo (Santo André no Advento traz as do Advento).
-  const contexto = useMemo(
-    () => (missaSelecionada ? contextoDaMissa(missaSelecionada, tempoSelecionado || null) : null),
-    [missaSelecionada, tempoSelecionado]
-  );
   const chaveDaMissa = useMemo(() => {
     const porId = new Map(missas.map((m) => [m.id, m.chave]));
     return (id: string) => porId.get(id) ?? null;
   }, [missas]);
+  // O tempo escolhido vale para as músicas do tempo (Santo André no Advento traz as do Advento).
+  const contextoSemAno = useMemo(
+    () => (missaSelecionada ? contextoDaMissa(missaSelecionada, tempoSelecionado || null) : null),
+    [missaSelecionada, tempoSelecionado]
+  );
+  /* O ano litúrgico aparece só quando muda alguma coisa: na missa cujas leituras mudam com o ano e na que tem
+     alguma música de alguns anos só. Vem sugerido (o da próxima vez em que a missa acontece) e vale já, enquanto a
+     faixa pede a confirmação. */
+  const sugestaoDoAno = useMemo(
+    () => (missaSelecionada ? anoSugerido(missaSelecionada, new Date()) : null),
+    [missaSelecionada]
+  );
+  const anoAparece = useMemo(
+    () =>
+      Boolean(
+        missaSelecionada &&
+          contextoSemAno &&
+          (leiturasMudamComOAno(missaSelecionada.chave) ||
+            todasMusicas.some((m) => temIndicacaoDeAlgunsAnos(m, contextoSemAno, chaveDaMissa)))
+      ),
+    [missaSelecionada, contextoSemAno, todasMusicas, chaveDaMissa]
+  );
+  const ano = anoAparece ? (anoEscolhido ?? sugestaoDoAno?.ano ?? null) : null;
+  const contexto = useMemo(() => (contextoSemAno ? { ...contextoSemAno, ano } : null), [contextoSemAno, ano]);
   const cor = missaSelecionada ? corDaMissa(missaSelecionada, tempoSelecionado || null) : null;
 
   /* músicas que servem na missa, em cada momento, da mais própria à mais geral; `todas` (o momento de outro
@@ -536,9 +596,22 @@ export default function Home() {
   const sugeridas = useMemo(() => {
     const porMomento = new Map<string, Sugerida[]>();
     const todas: Sugerida[] = [];
-    if (!contexto) return { porMomento, todas };
+    // As que ficaram de fora só pelo ano, por momento ("" = o momento de outro nome), com o encaixe de outro ano.
+    const deOutrosAnos = new Map<string, Sugerida[]>();
+    if (!contexto) return { porMomento, todas, deOutrosAnos };
+    const semAno = contexto.ano ? { ...contexto, ano: null } : null;
     for (const m of todasMusicas) {
       const e = encaixeNaMissa(m, contexto, chaveDaMissa);
+      const emOutroAno = semAno && encaixeNaMissa(m, semAno, chaveDaMissa);
+      if (emOutroAno) {
+        const peloAno = (momento: string, encaixe: Sugerida["encaixe"]) => {
+          const lista = deOutrosAnos.get(momento);
+          if (lista) lista.push({ ...m, encaixe });
+          else deOutrosAnos.set(momento, [{ ...m, encaixe }]);
+        };
+        if (!e) peloAno("", emOutroAno.melhor);
+        for (const [momento, encaixe] of emOutroAno.porMomento) if (!e?.porMomento.has(momento)) peloAno(momento, encaixe);
+      }
       if (!e) continue;
       todas.push({ ...m, encaixe: e.melhor });
       for (const [momento, encaixe] of e.porMomento) {
@@ -551,7 +624,7 @@ export default function Home() {
       a.encaixe.nivel - b.encaixe.nivel || a.titulo.localeCompare(b.titulo, "pt-BR");
     todas.sort(ordem);
     for (const lista of porMomento.values()) lista.sort(ordem);
-    return { porMomento, todas };
+    return { porMomento, todas, deOutrosAnos };
   }, [todasMusicas, contexto, chaveDaMissa]);
 
   const musicaPorId = useMemo(() => new Map(todasMusicas.map((m) => [m.id, m])), [todasMusicas]);
@@ -610,6 +683,33 @@ export default function Home() {
       .filter((m): m is Musica => Boolean(m));
     let cantos = doMomento;
     let doTempo = 0;
+    // O ano: as escolhidas de outro ano (o salvo de outro ano) dizem de qual, com o aviso; as que ficaram de fora só
+    // pelo ano são contadas no fim ("Mais 2 cantos, dos Anos A e B"), menos as que o tempo esconderia aqui.
+    const foraPeloAno: Record<string, AnoLiturgico[]> = {};
+    const avisosDoAno: typeof avisos = [];
+    let deOutrosAnos: DadosDoMomento["deOutrosAnos"] = null;
+    if (contexto?.ano) {
+      for (const m of fora) {
+        const anos = anosEmQueServe(m, contexto, chaveDaMissa, item.momento);
+        if (anos.length === 0) continue;
+        foraPeloAno[m.id] = anos;
+        if (item.musicas.includes(m.id))
+          avisosDoAno.push({
+            itemId: item.id,
+            texto: `“${m.titulo}” é ${dosAnos(anos)}, e a montagem está no Ano ${contexto.ano}.`,
+          });
+      }
+      const escondidaPeloTempo = (m: Sugerida) =>
+        tempoForaDasSugestoes(item.momento, contexto) && (m.encaixe.nivel === 4 || m.encaixe.nivel === 5);
+      const excluidas = (sugeridas.deOutrosAnos.get(item.momento ?? "") ?? []).filter(
+        (m) => !foraPeloAno[m.id] && !item.musicas.includes(m.id) && !escondidaPeloTempo(m)
+      );
+      if (excluidas.length > 0)
+        deOutrosAnos = {
+          total: excluidas.length,
+          anos: anosEmOrdem(excluidas.flatMap((m) => anosEmQueServe(m, contexto, chaveDaMissa, item.momento))),
+        };
+    }
     if (tempoForaDasSugestoes(item.momento, contexto)) {
       // As que vêm só pelo tempo neste momento (nível 4 ou 5); uma música própria na Entrada pode ser do
       // tempo no Ofertório.
@@ -624,10 +724,13 @@ export default function Home() {
       cantos,
       fora,
       etiquetaDeFora: tempoInteiro ? "Fora das sugestões deste tempo" : "Fora das sugestões desta missa",
+      foraPeloAno,
+      ano: contexto?.ano ?? null,
+      deOutrosAnos,
       doTempo,
       mostrandoTempo: comTempo.has(item.id),
       escolhidas: item.musicas.map((id) => musicaPorId.get(id)).filter((m): m is Musica => Boolean(m)),
-      avisos: avisos.filter((a) => a.itemId === item.id),
+      avisos: [...avisos.filter((a) => a.itemId === item.id), ...avisosDoAno],
       outros: itens.filter((i) => i.id !== item.id),
       proximo: itens[posicao + 1] ?? null,
       // No repertório do tempo: as do tempo (nível 5) e, depois, as de todas as missas (nível 6), já nessa ordem.
@@ -919,6 +1022,18 @@ export default function Home() {
           missa={missaSelecionada}
           cor={cor}
           tipoMissa={tipoMissa}
+          ano={ano}
+          lembreteDoAno={
+            ano && anoEscolhido === null && sugestaoDoAno ? (
+              <FaixaDoAno
+                sugestao={sugestaoDoAno}
+                anoDoSalvo={anoDoSalvo}
+                lembrete
+                aoEscolher={setAnoEscolhido}
+                className="mt-3"
+              />
+            ) : null
+          }
           salvoId={salvo?.id ?? null}
           aoSalvar={(id, nome) => {
             // O salvo (o novo também) passa a ser o que se está editando: vem marcado para atualizar na próxima vez,
@@ -961,10 +1076,20 @@ export default function Home() {
         tipo={tipoMissa}
         tempoInteiro={tempoInteiro}
         semTempo={Boolean(contexto && !contexto.tempo)}
+        ano={anoAparece && anoEscolhido ? <SeletorDoAno ano={anoEscolhido} aoTrocar={setAnoEscolhido} /> : null}
         aoTrocarTipo={trocarTipo}
         aoTrocarMissa={() => setEscolhendoMissa(true)}
         aoComecarDeNovo={comecarDeNovo}
       />
+      {/* O ano litúrgico, sugerido, até ser confirmado (ou escolhido outro): depois, no cartão. */}
+      {ano && anoEscolhido === null && sugestaoDoAno && (
+        <FaixaDoAno
+          key={`ano-${missaId}`}
+          sugestao={sugestaoDoAno}
+          anoDoSalvo={anoDoSalvo}
+          aoEscolher={setAnoEscolhido}
+        />
+      )}
       {/* A montagem ainda vazia de uma missa com repertório salvo: começar por ele (ou fechar a faixa). */}
       {faixaDoSalvo && (
         <ComecarPeloSalvo
@@ -1010,7 +1135,7 @@ export default function Home() {
         <PassoDoMomento
           dados={dadosAtual}
           itens={itens}
-          contexto={missaSelecionada.nome}
+          contexto={ano ? `${missaSelecionada.nome} · Ano ${ano}` : missaSelecionada.nome}
           tempo={tempoDasMusicas}
           acoes={acoes}
           totalDeCantos={escolhidas.length}

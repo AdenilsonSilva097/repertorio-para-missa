@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarSearch, ChevronRight, FolderOpen, Loader2, RotateCcw } from "lucide-react";
 import { MenuDeAcoes } from "@/components/menu-acoes";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ function sobreDaMissa(missa: MissaDoCadastro, tempo: string | null): string {
  *
  * No repertório do tempo (`tempoInteiro`), o tempo no lugar da missa: sem o tipo de missa (os momentos são os de
  * um domingo) e com o que entra nas sugestões.
+ *
+ * O ano litúrgico confirmado (`ano`, o `SeletorDoAno`) fica ao lado do tipo de missa; os dois com 44 px.
  */
 export function CartaoDaCelebracao({
   missa,
@@ -38,6 +40,7 @@ export function CartaoDaCelebracao({
   tipo,
   tempoInteiro,
   semTempo,
+  ano = null,
   aoTrocarTipo,
   aoTrocarMissa,
   aoComecarDeNovo,
@@ -52,6 +55,8 @@ export function CartaoDaCelebracao({
   tempoInteiro: string | null;
   /** Sacramento sem tempo escolhido: não há músicas do tempo para sugerir. */
   semTempo: boolean;
+  /** O seletor do ano litúrgico, já confirmado (components/montagem/ano.tsx); null quando o ano não aparece. */
+  ano?: ReactNode;
   aoTrocarTipo: (tipo: TipoDeMissa) => void;
   aoTrocarMissa: () => void;
   aoComecarDeNovo: () => void;
@@ -100,21 +105,24 @@ export function CartaoDaCelebracao({
           </span>
         </p>
       )}
-      {!tempoInteiro && (
-      <div className="mt-3">
-        <Select value={tipo} onValueChange={(v) => aoTrocarTipo(v as TipoDeMissa)}>
-          <SelectTrigger aria-label="Tipo de missa" className="h-9 w-auto max-w-full gap-2 rounded-full px-3.5">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {TIPOS_DE_MISSA.map((t) => (
-              <SelectItem key={t.valor} value={t.valor}>
-                {t.rotulo}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {(!tempoInteiro || ano) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!tempoInteiro && (
+            <Select value={tipo} onValueChange={(v) => aoTrocarTipo(v as TipoDeMissa)}>
+              <SelectTrigger aria-label="Tipo de missa" className="h-11 w-auto max-w-full gap-2 rounded-full px-3.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TIPOS_DE_MISSA.map((t) => (
+                  <SelectItem key={t.valor} value={t.valor}>
+                    {t.rotulo}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {ano}
+        </div>
       )}
       {semTempo && (
         <p className="mt-2 pr-2 text-xs text-muted-foreground">
@@ -263,12 +271,20 @@ export type ResumoDoSalvo = {
   nome: string;
   missa_id: string | null;
   tempo: string | null;
+  /** O ano litúrgico do salvo (019); nulo quando o ano não apareceu na montagem. */
+  ano_liturgico: string | null;
   updated_at: string;
   cantos: number;
 };
 
 const detalheDoSalvo = (s: ResumoDoSalvo) =>
-  `${s.cantos} ${s.cantos === 1 ? "canto" : "cantos"} · ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`;
+  [
+    `${s.cantos} ${s.cantos === 1 ? "canto" : "cantos"}`,
+    s.ano_liturgico && `Ano ${s.ano_liturgico}`,
+    new Date(s.updated_at).toLocaleDateString("pt-BR"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /**
  * A montagem ainda vazia de uma missa que já tem repertório salvo: começar por ele (o do ano passado, para o

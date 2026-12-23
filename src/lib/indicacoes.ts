@@ -10,8 +10,12 @@
  * Doutores, com os momentos daquela indicação. A música continua sendo DO Comum dos Santos: só serve também aos
  * outros. Fonte sem ficha numa indicação não muda a montagem (o formulário avisa).
  *
+ * Cada indicação pode valer só em alguns anos litúrgicos (`anos`, migração 019; lib/ano-liturgico.ts): o Salmo do 2º
+ * Domingo do Advento no Ano C. Sem o campo, vale nos três (as músicas de antes da 019).
+ *
  * As colunas de antes (`momentos`, `abrangencia`, `missa_id`...) são calculadas pelo banco a partir daqui.
  */
+import { anosEmOrdem, anosRestritos, type AnoLiturgico } from "./ano-liturgico";
 import { nomeCurto } from "./catalogo";
 import { indicacaoDaFonte, TEMPO_DO_APP, textoIndicada, type Fonte } from "./fontes";
 
@@ -36,6 +40,11 @@ export type Indicacao = {
   /** Só em "Um tempo": as semanas mais indicadas (as duas ou nenhuma). */
   semana_de: number | null;
   semana_ate: number | null;
+  /**
+   * Os anos litúrgicos em que a indicação vale, quando não são os três (A, B e C); sem o campo, vale nos três. No
+   * formulário pode ficar vazio (nenhum ano marcado), e `oQueFalta` pede um.
+   */
+  anos?: AnoLiturgico[];
 };
 
 /** A indicação de uma música nova: "Missas", sem momento nem missa. */
@@ -68,15 +77,20 @@ export function lerIndicacoes(valor: unknown): Indicacao[] {
         missas: textos(r.missas),
         semana_de: inteiro(r.semana_de),
         semana_ate: inteiro(r.semana_ate),
+        anos: Array.isArray(r.anos) ? anosEmOrdem(r.anos) : undefined,
       }),
     ];
   });
 }
 
-/** Só os campos da abrangência escolhida (o banco recusa os outros), sem repetidos. */
+/**
+ * Só os campos da abrangência escolhida (o banco recusa os outros), sem repetidos. Os anos só quando não são os
+ * três: a indicação de todos os anos fica como as de antes da 019, sem o campo.
+ */
 export function paraGravar(i: Indicacao): Indicacao {
   const tempo = i.abrangencia === "tempo_liturgico";
   const comSemanas = tempo && i.semana_de != null && i.semana_ate != null;
+  const anos = anosRestritos(i.anos);
   return {
     momentos: [...new Set(i.momentos)],
     abrangencia: i.abrangencia,
@@ -84,6 +98,7 @@ export function paraGravar(i: Indicacao): Indicacao {
     missas: i.abrangencia === "data_especifica" ? [...new Set(i.missas)] : [],
     semana_de: comSemanas ? i.semana_de : null,
     semana_ate: comSemanas ? i.semana_ate : null,
+    ...(anos ? { anos } : {}),
   };
 }
 
@@ -256,8 +271,8 @@ export const indicacaoEmBranco = (ind: Indicacao) =>
   ((ind.abrangencia === "data_especifica" && ind.missas.length === 0) ||
     (ind.abrangencia === "tempo_liturgico" && !ind.tempo_liturgico));
 
-/** O que falta numa indicação, no campo dos momentos ou no de onde ela vale. */
-export type FaltaNaIndicacao = { campo: "momentos" | "onde"; texto: string };
+/** O que falta numa indicação, no campo dos momentos, no de onde ela vale ou no dos anos. */
+export type FaltaNaIndicacao = { campo: "momentos" | "onde" | "anos"; texto: string };
 
 /** O que falta numa indicação para concluir (e para salvar a música); null se está pronta. */
 export function oQueFalta(ind: Indicacao): FaltaNaIndicacao | null {
@@ -266,5 +281,6 @@ export function oQueFalta(ind: Indicacao): FaltaNaIndicacao | null {
     return { campo: "onde", texto: "Escolha ao menos uma missa." };
   if (ind.abrangencia === "tempo_liturgico" && !ind.tempo_liturgico)
     return { campo: "onde", texto: "Escolha o tempo litúrgico." };
+  if (ind.anos && ind.anos.length === 0) return { campo: "anos", texto: "Marque ao menos um ano." };
   return null;
 }

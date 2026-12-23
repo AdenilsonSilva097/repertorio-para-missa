@@ -12,13 +12,21 @@ import {
   type Ref,
 } from "react";
 import { createPortal } from "react-dom";
-import { BookMarked, ChevronRight, Plus, X } from "lucide-react";
+import { BookMarked, BookOpen, Check, ChevronRight, Plus, X } from "lucide-react";
 import { JanelaDeVariasMissas } from "@/components/seletor-de-missa";
 import { SemanasIndicadas } from "@/components/semanas-indicadas";
 import { SeletorDeMomentos } from "@/components/seletor-momentos";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  ANOS_LITURGICOS,
+  anosEmOrdem,
+  anosRestritos,
+  rotuloDosAnos,
+  soNosAnos,
+  type AnoLiturgico,
+} from "@/lib/ano-liturgico";
 import { TEMPOS_LITURGICOS } from "@/lib/constants";
 import type { Fonte } from "@/lib/fontes";
 import {
@@ -203,6 +211,7 @@ function LinhaDaIndicacao({
         : destinos[0]?.texto ?? "";
   const amplia = destinos.flatMap((d) => (d.amplia ? [d.amplia] : []));
   const nasMemorias = destinos.flatMap((d) => [d.nasMemorias, d.nasMissas].filter((t): t is string => Boolean(t)));
+  const anos = anosRestritos(ind.anos);
   const convite = (texto: string) => <span className="font-semibold text-primary">{texto}</span>;
 
   return (
@@ -247,6 +256,12 @@ function LinhaDaIndicacao({
               {texto}
             </span>
           ))}
+          {anos && anos.length > 0 && (
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-foreground">
+              <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />
+              {soNosAnos(anos)}
+            </span>
+          )}
         </span>
       )}
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -484,6 +499,11 @@ function JanelaDaIndicacao({
             {frase("onde")}
           </div>
 
+          <div className="space-y-2">
+            <AnosDaIndicacao id={`${base}-anos`} anos={ind.anos} aoMudar={(anos) => mudar({ anos })} />
+            {frase("anos")}
+          </div>
+
           {podeRemover && (
             <button
               type="button"
@@ -509,6 +529,94 @@ function JanelaDaIndicacao({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Os anos litúrgicos da indicação (lib/ano-liturgico.ts). Quase toda música vale nos três: o campo fica numa
+ * linha, "Anos · Todos: A, B e C", com "Mudar", que abre as três caixas (a opção B de
+ * docs/proposta-ano-liturgico.html: as caixas sempre à mostra chamavam um toque sem querer, que tiraria a música
+ * de um ano inteiro). Com algum ano desmarcado, as caixas já abrem à mostra.
+ */
+function AnosDaIndicacao({
+  id,
+  anos,
+  aoMudar,
+}: {
+  id: string;
+  /** Sem o campo, os três. */
+  anos: AnoLiturgico[] | undefined;
+  /** Com os três marcados, sem o campo (undefined). */
+  aoMudar: (anos: AnoLiturgico[] | undefined) => void;
+}) {
+  const marcados = anos ?? ANOS_LITURGICOS;
+  const restritos = anosRestritos(anos);
+  const [aberto, setAberto] = useState(restritos !== null);
+
+  if (!aberto)
+    return (
+      <div className="flex min-h-14 items-center gap-3 rounded-xl border bg-card py-1.5 pl-3 pr-1.5">
+        <div className="min-w-0 flex-1">
+          <p id={id} className="text-sm font-medium">
+            Anos
+          </p>
+          <p className="text-xs text-muted-foreground">Todos: A, B e C</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 px-4"
+          aria-describedby={id}
+          onClick={() => setAberto(true)}
+        >
+          Mudar
+        </Button>
+      </div>
+    );
+
+  function alternar(ano: AnoLiturgico) {
+    const lista = marcados.includes(ano) ? marcados.filter((a) => a !== ano) : anosEmOrdem([...marcados, ano]);
+    aoMudar(lista.length === ANOS_LITURGICOS.length ? undefined : lista);
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label id={id}>Anos</Label>
+      <div role="group" aria-labelledby={id} className="grid grid-cols-3 gap-2">
+        {ANOS_LITURGICOS.map((ano) => {
+          const marcado = marcados.includes(ano);
+          return (
+            <button
+              key={ano}
+              type="button"
+              role="checkbox"
+              aria-checked={marcado}
+              onClick={() => alternar(ano)}
+              className={cn(
+                "flex h-11 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
+                marcado ? "border-primary bg-secondary text-foreground" : "bg-card text-muted-foreground hover:bg-accent/50",
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "flex h-4 w-4 items-center justify-center rounded-[4px] border",
+                  marcado ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50",
+                )}
+              >
+                {marcado && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              Ano {ano}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {restritos && restritos.length > 0
+          ? `No Montar, esta indicação só vale ${restritos.length === 1 ? "no" : "nos"} ${rotuloDosAnos(restritos)}.`
+          : "Desmarque os anos em que a música não serve."}
+      </p>
+    </div>
   );
 }
 

@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** As duas partes da aba Músicas: as músicas e os momentos da paróquia. */
+/** As duas partes da aba Músicas: as músicas e os momentos criados (além dos da missa). */
 export function AbasDeMusicas({ atual }: { atual: "musicas" | "momentos" }) {
   const abas = [
     { valor: "musicas", rotulo: "Músicas", href: "/musicas" },
-    { valor: "momentos", rotulo: "Momentos da paróquia", href: "/momentos" },
+    { valor: "momentos", rotulo: "Momentos", href: "/momentos" },
   ] as const;
   return (
     <nav aria-label="Músicas e momentos" className="mb-4 flex overflow-hidden rounded-xl border bg-card">

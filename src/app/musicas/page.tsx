@@ -401,7 +401,7 @@ export default function MusicasPage() {
     <div className="mx-auto max-w-3xl px-4 pb-8 sm:py-8">
       <Cabecalho
         titulo="Músicas"
-        descricao="As músicas da paróquia: toque numa para ver a cifra e ouvir"
+        descricao="O acervo de músicas: toque numa para ver a cifra e ouvir"
         acoes={
           isEditor && (
             <Button asChild size="sm" className="h-9">
@@ -460,7 +460,7 @@ export default function MusicasPage() {
             </SelectGroup>
             {daParoquia.length > 0 && (
               <SelectGroup>
-                <SelectLabel>Da paróquia</SelectLabel>
+                <SelectLabel>Criados</SelectLabel>
                 {daParoquia.map((m) => (
                   <SelectItem key={m.id} value={valorDaParoquia(m.id)}>
                     {m.nome}

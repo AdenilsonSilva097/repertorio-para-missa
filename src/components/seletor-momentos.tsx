@@ -151,7 +151,7 @@ function JanelaDeMomentos({
   const grupos = [
     { titulo: "Da missa", opcoes: MOMENTOS_DA_MISSA.filter(acha).map((m) => ({ valor: m, nome: m })) },
     {
-      titulo: "Da paróquia",
+      titulo: "Criados",
       opcoes: daParoquia.filter((p) => acha(p.nome)).map((p) => ({ valor: valorDaParoquia(p.id), nome: p.nome })),
     },
   ].filter((g) => g.opcoes.length > 0);
@@ -294,14 +294,14 @@ function JanelaDeMomentos({
                 <span>
                   Criar o momento &ldquo;{nomeNovo}&rdquo;
                   <span className="block text-xs font-normal text-muted-foreground">
-                    Fica da paróquia: para todas as músicas e no repertório.
+                    Fica salvo: vale para todas as músicas e no repertório.
                   </span>
                 </span>
               </button>
             ) : (
               !termo && (
                 <p className="py-2 text-xs text-muted-foreground">
-                  Não achou o momento? Digite o nome na busca para criar um da paróquia.
+                  Não achou o momento? Digite o nome na busca para criar um novo.
                 </p>
               )
             )}

@@ -91,7 +91,7 @@ export function IncluirMomento({
             </SelectGroup>
             {daParoquia.length > 0 && (
               <SelectGroup>
-                <SelectLabel>Da paróquia</SelectLabel>
+                <SelectLabel>Criados</SelectLabel>
                 {daParoquia.map((m) => (
                   <SelectItem key={m.id} value={valorDaParoquia(m.id)}>
                     {m.nome}

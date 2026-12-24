@@ -21,13 +21,17 @@ import {
 } from "pdf-lib";
 import { cifraNoTom, linhasDaCifra } from "./cifra-linhas";
 import {
+  alturaDaFaixaDaAnotacao,
   alturaDaFileira,
+  COR_DA_ANOTACAO,
   desenharCifra,
+  desenharFaixaDaAnotacao,
   desenharFileira,
   diagramar,
   fontesDo,
   limpar,
   medidas,
+  quebrar,
   type Fileira,
   type Fontes,
   type Medidas,
@@ -74,6 +78,8 @@ export type CantoDoPdf = {
   titulo: string;
   autores: string | null;
   youtube: string | null;
+  /** O recado para quem toca (021): em laranja, embaixo do título ou no alto da partitura. */
+  anotacao: string | null;
   conteudo: ConteudoDoCanto;
 };
 
@@ -88,21 +94,6 @@ const BRANCO = rgb(1, 1, 1);
 
 /** A cor misturada com o branco (`t`: quanto da cor fica). */
 const clarear = (c: RGB, t: number) => rgb(c.red * t + (1 - t), c.green * t + (1 - t), c.blue * t + (1 - t));
-
-/** O texto em linhas que cabem na largura (quebra entre palavras; a palavra maior que a linha vai inteira). */
-function quebrar(texto: string, fonte: PDFFont, tamanho: number, largura: number): string[] {
-  const linhas: string[] = [];
-  let atual = "";
-  for (const palavra of texto.split(/\s+/).filter(Boolean)) {
-    const tentativa = atual ? `${atual} ${palavra}` : palavra;
-    if (atual && fonte.widthOfTextAtSize(tentativa, tamanho) > largura) {
-      linhas.push(atual);
-      atual = palavra;
-    } else atual = tentativa;
-  }
-  if (atual) linhas.push(atual);
-  return linhas.length ? linhas : [""];
-}
 
 /** Retângulo de cantos redondos com o topo em `yTopo`. */
 function retangulo(
@@ -154,14 +145,15 @@ function criarLinks(pdf: PDFDocument, links: Link[]) {
 
 const [A4_LARGURA, A4_ALTURA] = PageSizes.A4;
 
-/** Desenha uma página já embutida, escalada e centralizada para caber em A4. */
-function desenharA4(pdf: PDFDocument, pagina: PDFEmbeddedPage) {
+/** Desenha uma página já embutida, escalada e centralizada em A4, embaixo da `faixa` livre no alto (em pontos). */
+function desenharA4(pdf: PDFDocument, pagina: PDFEmbeddedPage, faixa: number) {
   const { width: w, height: h } = pagina.size();
   const nova = pdf.addPage([A4_LARGURA, A4_ALTURA]);
-  const escala = Math.min(A4_LARGURA / w, A4_ALTURA / h);
+  const altura = A4_ALTURA - faixa;
+  const escala = Math.min(A4_LARGURA / w, altura / h);
   nova.drawPage(pagina, {
     x: (A4_LARGURA - w * escala) / 2,
-    y: (A4_ALTURA - h * escala) / 2,
+    y: (altura - h * escala) / 2,
     width: w * escala,
     height: h * escala,
   });
@@ -169,9 +161,19 @@ function desenharA4(pdf: PDFDocument, pagina: PDFEmbeddedPage) {
 
 /**
  * Acrescenta as páginas de um PDF, normalizadas para A4. Tenta embutir o documento inteiro de uma vez;
- * se falhar (uma página problemática), segue página a página, copiando a que não embute.
+ * se falhar (uma página problemática), segue página a página, copiando a que não embute. Com a `anotacao`, a
+ * primeira página diminui um pouco e o recado vai na faixa do alto, sem cobrir nada do arquivo.
  */
-export async function anexarComoA4(pdf: PDFDocument, fonte: PDFDocument) {
+export async function anexarComoA4(pdf: PDFDocument, fonte: PDFDocument, anotacao: string | null = null) {
+  const f = anotacao ? await fontesDo(pdf) : null;
+  const faixa = f && anotacao ? alturaDaFaixaDaAnotacao(f, anotacao) : 0;
+  const primeira = pdf.getPageCount();
+  await anexarPaginas(pdf, fonte, faixa);
+  if (f && anotacao && pdf.getPageCount() > primeira) desenharFaixaDaAnotacao(pdf.getPage(primeira), f, anotacao);
+}
+
+/** `faixa`: o espaço livre no alto da primeira página. */
+async function anexarPaginas(pdf: PDFDocument, fonte: PDFDocument, faixa: number) {
   const paginas = fonte.getPages();
   let embutidas: PDFEmbeddedPage[] | null = null;
   try {
@@ -180,21 +182,23 @@ export async function anexarComoA4(pdf: PDFDocument, fonte: PDFDocument) {
     embutidas = null;
   }
   if (embutidas) {
-    for (const p of embutidas) desenharA4(pdf, p);
+    embutidas.forEach((p, i) => desenharA4(pdf, p, i === 0 ? faixa : 0));
     return;
   }
   for (const i of fonte.getPageIndices()) {
+    const livre = i === 0 ? faixa : 0;
     try {
       const [p] = await pdf.embedPages([paginas[i]]);
-      desenharA4(pdf, p);
+      desenharA4(pdf, p, livre);
     } catch {
       const [copia] = await pdf.copyPages(fonte, [i]);
       const { width: w, height: h } = copia.getSize();
-      if (Math.abs(w - A4_LARGURA) > 1 || Math.abs(h - A4_ALTURA) > 1) {
-        const escala = Math.min(A4_LARGURA / w, A4_ALTURA / h);
+      if (livre || Math.abs(w - A4_LARGURA) > 1 || Math.abs(h - A4_ALTURA) > 1) {
+        const altura = A4_ALTURA - livre;
+        const escala = Math.min(A4_LARGURA / w, altura / h);
         copia.setSize(A4_LARGURA, A4_ALTURA);
         copia.scaleContent(escala, escala);
-        copia.translateContent((A4_LARGURA - w * escala) / 2, (A4_ALTURA - h * escala) / 2);
+        copia.translateContent((A4_LARGURA - w * escala) / 2, (altura - h * escala) / 2);
       }
       pdf.addPage(copia);
     }
@@ -284,7 +288,7 @@ async function a4UmaPorFolha(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], 
     const antes = pdf.getPageCount();
     if (c.conteudo.tipo === "pdf") {
       if (c.conteudo.fonte) {
-        await anexarComoA4(pdf, c.conteudo.fonte);
+        await anexarComoA4(pdf, c.conteudo.fonte, c.anotacao);
         continue;
       }
     }
@@ -292,6 +296,7 @@ async function a4UmaPorFolha(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], 
     await desenharCifra(pdf, {
       titulo: c.titulo,
       autores: c.autores,
+      anotacao: c.anotacao,
       // Sem texto, a página diz por quê (o comentário vira o rótulo cinza da cifra).
       chordpro: texto?.chordpro ?? `{c: ${c.conteudo.tipo === "pdf" ? PDF_INDISPONIVEL : SEM_LETRA}}`,
       tomOriginal: texto?.tomOriginal ?? null,
@@ -333,6 +338,7 @@ type PecaA4 =
   | { tipo: "momento"; texto: string; altura: number; antes: number }
   | { tipo: "titulo"; texto: string; numero: string; altura: number }
   | { tipo: "autores"; texto: string; altura: number }
+  | { tipo: "anotacao"; texto: string; altura: number }
   | { tipo: "fileira"; fileira: Fileira; altura: number }
   | { tipo: "pdf"; indice: number; altura: number }
   | { tipo: "aviso"; texto: string; altura: number }
@@ -365,6 +371,10 @@ async function a4Folheto(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], op: 
       if (c.autores?.trim())
         quebrar(limpar(c.autores, f.italico), f.italico, t.autores, LARGURA_COLUNA).forEach((texto) =>
           cabeca.push({ tipo: "autores", texto, altura: t.autores * 1.31 }),
+        );
+      if (c.anotacao)
+        quebrar(limpar(c.anotacao, f.negrito), f.negrito, t.letra, LARGURA_COLUNA).forEach((texto) =>
+          cabeca.push({ tipo: "anotacao", texto, altura: t.letra * 1.28 }),
         );
       cabeca.push({ tipo: "fim", altura: 4 * e });
       const corpo: PecaA4[] =
@@ -492,6 +502,9 @@ async function a4Folheto(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], op: 
       case "autores":
         pg.drawText(peca.texto, { x, y: topo - t.autores, size: t.autores, font: f.italico, color: CINZA });
         break;
+      case "anotacao":
+        pg.drawText(peca.texto, { x, y: topo - t.letra, size: t.letra, font: f.negrito, color: COR_DA_ANOTACAO });
+        break;
       case "fileira":
         desenharFileira(pg, peca.fileira, topo, f, m, x, cor, cor);
         break;
@@ -512,7 +525,8 @@ async function a4Folheto(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], op: 
   }
 
   // 5. Os PDFs, no fim; depois, o rodapé e os links.
-  for (const c of cantos) if (c.conteudo.tipo === "pdf" && c.conteudo.fonte) await anexarComoA4(pdf, c.conteudo.fonte);
+  for (const c of cantos)
+    if (c.conteudo.tipo === "pdf" && c.conteudo.fonte) await anexarComoA4(pdf, c.conteudo.fonte, c.anotacao);
   rodapes(pdf, f, paginas, op.titulo || "Repertório");
   criarLinks(pdf, links);
 }
@@ -528,6 +542,7 @@ const CEL = {
   tamanhoLetra: 12.5,
   tamanhoTitulo: 13.5,
   tamanhoAutores: 9.5,
+  tamanhoAnotacao: 12,
 };
 const CEL_UTIL = CEL.largura - 2 * CEL.margem;
 
@@ -605,13 +620,17 @@ async function celular(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], op: Op
     const autores = c.autores?.trim()
       ? quebrar(limpar(c.autores, f.italico), f.italico, CEL.tamanhoAutores, larguraTexto - (comTitulo || !ouvir ? 0 : larguraOuvir + 8))
       : [];
+    const anotacao = c.anotacao
+      ? quebrar(limpar(c.anotacao, f.negrito), f.negrito, CEL.tamanhoAnotacao, larguraTexto)
+      : [];
+    const alturaAnotacao = anotacao.length ? anotacao.length * 15 + 3 : 0;
     const fileiras = fileirasDo(c, f, m, larguraTexto);
     const corpo =
       c.conteudo.tipo === "texto"
         ? fileiras.reduce((t, l) => t + alturaDaFileira(l), 0)
         : 18;
     const alturaTopo = Math.max(titulo.length * 17 + autores.length * 12.5, ouvir ? 24 : 0);
-    const altura = CEL.pad + alturaTopo + 6 + corpo + CEL.pad;
+    const altura = CEL.pad + alturaTopo + alturaAnotacao + 6 + corpo + CEL.pad;
     return {
       altura: altura + 9,
       desenhar: (pg: PDFPage, topo: number) => {
@@ -637,7 +656,17 @@ async function celular(pdf: PDFDocument, f: Fontes, cantos: CantoDoPdf[], op: Op
           pg.drawText("Ouvir", { x: xo + 23, y: yo - 15.5, size: 10, font: f.negrito, color: BRANCO });
           links.push({ pagina: pg, x: xo, y: yo - 24, w: larguraOuvir, h: 24, uri: ouvir });
         }
-        y = topo - CEL.pad - alturaTopo - 6;
+        // Embaixo do título, dos autores e do "Ouvir", na largura toda.
+        anotacao.forEach((l, j) =>
+          pg.drawText(l, {
+            x,
+            y: topo - CEL.pad - alturaTopo - 13 - j * 15,
+            size: CEL.tamanhoAnotacao,
+            font: f.negrito,
+            color: COR_DA_ANOTACAO,
+          }),
+        );
+        y = topo - CEL.pad - alturaTopo - alturaAnotacao - 6;
         if (c.conteudo.tipo === "texto") {
           for (const fileira of fileiras) {
             desenharFileira(pg, fileira, y, f, m, x, cor, cor);

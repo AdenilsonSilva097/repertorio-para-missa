@@ -125,6 +125,8 @@ export type CantoDaFolha = {
   tom: string | null;
   /** O versículo da Aclamação (020), em ChordPro, para depois do refrão (`blocoDoVersiculo`); sem ele, só o refrão. */
   versiculo?: string | null;
+  /** O recado para quem toca este canto neste repertório (021, lib/anotacao.ts). */
+  anotacao?: string | null;
 };
 
 /** Os cantos que entram no PDF: sem o Ordinário e sem a Aclamação, quando a folha os tira. */
@@ -188,7 +190,9 @@ export async function gerarPdfDaFolha(
     supabase,
     precisamDoTexto(comFormato.map((c) => ({ musica: c.musica, formato: c.sai })))
   );
-  const itens = comFormato.map((c) => itemDoPdf(c.musica, c.sai, c.tom, textos, c.momento, c.versiculo ?? null));
+  const itens = comFormato.map((c) =>
+    itemDoPdf(c.musica, c.sai, c.tom, textos, c.momento, c.versiculo ?? null, c.anotacao ?? null)
+  );
   const opcoes: OpcoesDoPdf = {
     papel: escolhas.papel,
     jeito: escolhas.jeito,

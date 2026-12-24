@@ -131,7 +131,7 @@ export const precisamDoTexto = (cantos: { musica: MusicaDoPdf; formato: Formato 
  * O item do PDF de um canto, no formato em que ele sai (`formatoQueSai`), com o que o PDF mostra dele (o
  * momento, o título, os autores, o vídeo); sem nada (`formato` null), só o título. `versiculo`: o versículo da
  * Aclamação (lib/versiculos.ts, `blocoDoVersiculo`), que vai depois do refrão, no mesmo tom da música; a rota
- * não precisa saber dele.
+ * não precisa saber dele. `anotacao`: o recado para quem toca (lib/anotacao.ts), em qualquer formato.
  */
 export function itemDoPdf(
   m: MusicaDoPdf,
@@ -139,10 +139,11 @@ export function itemDoPdf(
   tom: string | null,
   textos: Map<string, string>,
   momento: string,
-  versiculo: string | null = null
+  versiculo: string | null = null,
+  anotacao: string | null = null
 ): ItemPdf {
   const autores = textoDosAutores(m) || null;
-  const dados = { momento, titulo: m.titulo, autores, youtube: m.youtube_url };
+  const dados = { momento, titulo: m.titulo, autores, youtube: m.youtube_url, anotacao };
   const texto = textos.get(m.id);
   const chordpro = texto && comVersiculo(texto, versiculo);
   if (chordpro && usaTexto(m, formato))

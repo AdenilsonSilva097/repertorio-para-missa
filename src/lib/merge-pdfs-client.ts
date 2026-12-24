@@ -14,6 +14,8 @@ export type DadosDoItem = {
   titulo?: string;
   autores?: string | null;
   youtube?: string | null;
+  /** O recado para quem toca (021), em laranja embaixo do título. */
+  anotacao?: string | null;
   /** O que o PDF do Storage é: "Partitura na página 5" ou "Cifra na página 5". */
   formato?: "cifra" | "partitura";
 };

@@ -101,6 +101,8 @@ type MontagemGuardada = {
   formato: Formato;
   tipoPorMusica: Record<string, Formato>;
   tomPorMusica: Record<string, string>;
+  /** As anotações dos cantos (021), por `chaveDaAnotacao`. */
+  anotacoes?: Record<string, string>;
   /** Onde a lista dos momentos estava. */
   rolagem: number;
   /** Onde o passo do momento (o `aberto`) estava, no celular; o passo mesmo vem da história (`NO_PASSO`). */
@@ -208,6 +210,8 @@ export default function Home() {
   const [tipoExportacao, setTipoExportacao] = useState<Formato>("cifra");
   const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, Formato>>({});
   const [tomPorMusica, setTomPorMusica] = useState<Record<string, string>>({});
+  // O recado para quem toca cada canto (021), pelo momento e a música (`chaveDaAnotacao`).
+  const [anotacoes, setAnotacoes] = useState<Record<string, string>>({});
   // As observações já lidas nesta montagem (a confirmação ao escolher aparece uma vez por música).
   const [lidas, setLidas] = useState<Set<string>>(new Set());
   // O salvo de onde a montagem veio e os desmarcados fora das sugestões (continuam à mostra).
@@ -278,6 +282,7 @@ export default function Home() {
     setTipoExportacao(m.formato);
     setTipoPorMusica(m.tipoPorMusica);
     setTomPorMusica(m.tomPorMusica);
+    setAnotacoes(m.anotacoes);
     setLidas(new Set());
     setDesmarcadas({});
     setFaixaFechada(false);
@@ -390,6 +395,7 @@ export default function Home() {
         setTipoExportacao(guardada.formato ?? "cifra");
         setTipoPorMusica(guardada.tipoPorMusica ?? {});
         setTomPorMusica(guardada.tomPorMusica ?? {});
+        setAnotacoes(guardada.anotacoes ?? {});
         setLidas(new Set(guardada.lidas ?? []));
         // Só o id e o nome: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
         setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
@@ -442,6 +448,7 @@ export default function Home() {
       formato: tipoExportacao,
       tipoPorMusica,
       tomPorMusica,
+      anotacoes,
       rolagem: rolagem.current,
       rolagemDoPasso: rolagemDoPasso.current,
       lidas: [...lidas],
@@ -463,6 +470,7 @@ export default function Home() {
     tipoExportacao,
     tipoPorMusica,
     tomPorMusica,
+    anotacoes,
     lidas,
     salvo,
     desmarcadas,
@@ -518,6 +526,7 @@ export default function Home() {
     if (Boolean(tempoDoId(id)) !== Boolean(tempoDoId(missaId))) setTipoExportacao(tempoDoId(id) ? "letra" : "cifra");
     setTipoPorMusica({});
     setTomPorMusica({});
+    setAnotacoes({});
     setItemAberto(undefined);
     setComTempo(new Set());
     // Outra missa, outra leitura: a observação ("até o dia 16") pode valer aqui e não lá.
@@ -563,6 +572,7 @@ export default function Home() {
     setTipoExportacao("cifra");
     setTipoPorMusica({});
     setTomPorMusica({});
+    setAnotacoes({});
     setLidas(new Set());
     setSalvo(null);
     setDesmarcadas({});
@@ -979,7 +989,9 @@ export default function Home() {
     if (passo || !aberto) return;
     const el = document.getElementById(`momento-${aberto}`);
     const r = el?.getBoundingClientRect();
-    if (el && r && (r.top < 72 || r.bottom > window.innerHeight - 160)) el.scrollIntoView({ block: "center" });
+    // Embaixo do cabeçalho (e da faixa da versão nova, quando ela está à mostra).
+    const topo = 72 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--altura-aviso")) || 0);
+    if (el && r && (r.top < topo || r.bottom > window.innerHeight - 160)) el.scrollIntoView({ block: "center" });
   }, [passo, aberto]);
 
   /* No computador, a coluna da direita começa no alto do momento novo. */
@@ -1104,6 +1116,8 @@ export default function Home() {
               return proximo;
             })
           }
+          anotacoes={anotacoes}
+          aoAnotar={(chave, texto) => setAnotacoes((prev) => ({ ...prev, [chave]: texto }))}
           aoVoltar={voltarDaRevisao}
           aoConcluir={concluir}
           versiculo={versiculo}
@@ -1259,7 +1273,7 @@ export default function Home() {
           </aside>
           <section
             ref={colunaDoMomento}
-            className="sticky top-20 max-h-[calc(100dvh-11rem)] overflow-y-auto rounded-2xl border bg-card p-5"
+            className="sticky top-[calc(5rem+var(--altura-aviso))] max-h-[calc(100dvh-11rem-var(--altura-aviso))] overflow-y-auto rounded-2xl border bg-card p-5"
           >
             {dadosAtual ? (
               <>
@@ -1301,7 +1315,7 @@ export default function Home() {
               {itens.map((item, idx) => {
                 const dados = dadosDe(item, idx);
                 return (
-                  <li key={item.id} id={`momento-${item.id}`} className="scroll-mt-20">
+                  <li key={item.id} id={`momento-${item.id}`} className="scroll-mt-[calc(5rem+var(--altura-aviso))]">
                     <CabecalhoDoMomento dados={dados} aoClicar={() => abrirPasso(item.id)} />
                     <AvisosDoMomento dados={dados} acoes={acoes} className="mx-3 mb-3" />
                   </li>

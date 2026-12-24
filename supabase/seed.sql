@@ -1301,3 +1301,14 @@ INSERT INTO repertorio_musicas (repertorio_id, musica_id, posicao, momento, tipo
 -- O versículo do Casamento — Ana e Pedro (020): o da Lia, com os acordes da 21.
 UPDATE repertorios SET versiculo_id = 'f0000000-0000-4000-8000-000000000005'
  WHERE id = 'c0000000-0000-4000-8000-000000000006';
+
+-- As anotações dos cantos (021), no "Advento II — Matriz": a mesma música com uma em cada momento (entrada e final),
+-- na partitura em PDF, a de 120 caracteres e um canto sem ela.
+UPDATE repertorio_musicas SET anotacao = v.anotacao
+  FROM (VALUES
+    (1, 'Capotraste na 3ª casa'),
+    (3, 'Só o órgão na introdução'),
+    (6, 'Começar só com voz e violão; o teclado entra no refrão, e o último refrão se repete duas vezes, bem devagar, até o fim.'),
+    (10, 'Só as estrofes 1 e 3')
+  ) AS v(posicao, anotacao)
+ WHERE repertorio_id = 'c0000000-0000-4000-8000-000000000012' AND repertorio_musicas.posicao = v.posicao;

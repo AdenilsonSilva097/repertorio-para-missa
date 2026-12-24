@@ -22,6 +22,8 @@ export type CantoDoRoteiro = {
   pdfDe: "cifra" | "partitura" | null;
   /** Na Aclamação, o versículo do salvo (020), que a cifra e a letra mostram depois do refrão. */
   versiculo?: string | null;
+  /** O recado para quem toca (021), em cima da cifra. */
+  anotacao?: string | null;
 };
 
 export type RoteiroDaCifra = { repertorio: string; nome: string; cantos: CantoDoRoteiro[] };

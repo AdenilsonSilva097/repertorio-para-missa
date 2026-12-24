@@ -78,7 +78,7 @@ export default function RepertoriosSalvosPage() {
     const { data, error } = await supabase
       .from("repertorios")
       .select(
-        "id, nome, missa_id, tipo_exportacao, tipo_missa, tempo, ano_liturgico, versiculo_id, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao)"
+        "id, nome, missa_id, tipo_exportacao, tipo_missa, tempo, ano_liturgico, versiculo_id, created_at, updated_at, missas(id, nome, tempo, tempos, chave), repertorio_musicas(musica_id, momento, tipo_exportacao, tom, posicao, anotacao)"
       )
       .order("updated_at", { ascending: false });
 

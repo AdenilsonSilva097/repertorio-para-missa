@@ -7,11 +7,13 @@ import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { Aviso, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
+import { AnotacaoDoCanto } from "@/components/anotacao-do-canto";
 import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AnoLiturgico } from "@/lib/ano-liturgico";
+import { anotacaoLimpa, chaveDaAnotacao } from "@/lib/anotacao";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
 import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
@@ -77,7 +79,7 @@ export function esquecerAVoltaDoRevisar() {
  * embaixo, os cantos na ordem dos momentos, cada um com o que sai (`EtiquetaDoFormato`; o momento escrito só no
  * primeiro canto dele). O canto que não sai no formato de todos porque a música não o tem diz por quê ("Não tem
  * partitura"). Tocar num canto abre a folha dele (`FolhaDoCanto`: o formato, só os que a música tem, o tom da
- * cifra digitada e o "Ver"); nenhum botão na linha (decisão do usuário, 2026-12-04, a P2 de
+ * cifra digitada, a anotação para quem toca, 021, e o "Ver"); nenhum botão na linha (decisão do usuário, 2026-12-04, a P2 de
  * docs/proposta-revisar-previa.html). Depois, onde salvar (um novo, atualizar o salvo que se está editando ou só
  * gerar o PDF), que a barra de baixo repete numa linha. "Gerar PDF" abre a folha das escolhas do PDF
  * (components/gerar-pdf.tsx), que salva pela RPC `salvar_repertorio` (atômica) e gera o PDF em `/api/merge-pdfs`.
@@ -120,6 +122,8 @@ export function Revisar({
   tomPorMusica,
   aoMudarTom,
   aoVoltarAoTomOriginal,
+  anotacoes,
+  aoAnotar,
   aoVoltar,
   aoConcluir,
   versiculo,
@@ -146,6 +150,9 @@ export function Revisar({
   tomPorMusica: Record<string, string>;
   aoMudarTom: (m: Musica, delta: number) => void;
   aoVoltarAoTomOriginal: (id: string) => void;
+  /** O recado para quem toca cada canto (021), por `chaveDaAnotacao`: vai no salvo e no PDF, não no WhatsApp. */
+  anotacoes: Record<string, string>;
+  aoAnotar: (chave: string, texto: string) => void;
   aoVoltar: () => void;
   /** Da conclusão ("Concluir"): descarta a montagem e volta a "Qual é a missa?". */
   aoConcluir: () => void;
@@ -250,6 +257,7 @@ export function Revisar({
   const tipoPadrao = (m: Musica): Formato => formatoQueSai(m, formato) ?? formato;
   const tipoEfetivo = (m: Musica): Formato => tipoPorMusica[m.id] ?? tipoPadrao(m);
   const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
+  const anotacaoDe = (item: ItemDoRepertorio, m: Musica) => anotacaoLimpa(anotacoes[chaveDaAnotacao(item.id, m.id)]);
   const semNada = (m: Musica) => FORMATOS.every((f) => !temFormato(m, f));
   /* o que sai do canto: null = só o título */
   const queSai = (m: Musica): Formato | null => (semNada(m) ? null : tipoEfetivo(m));
@@ -262,6 +270,7 @@ export function Revisar({
     formato: tipoEfetivo(m),
     tom: tomPorMusica[m.id] ?? null,
     versiculo: versiculo.blocoDo(m, item.momento),
+    anotacao: anotacaoDe(item, m),
   }));
 
   /* O que falta no versículo do canto da Aclamação (só quando sai a letra ou a cifra digitada, que o levam). */
@@ -363,6 +372,8 @@ export function Revisar({
         tipo: tipoEfetivo(m),
         tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
         momento: item.rotulo,
+        // Sempre vai (nula apaga): o canto sem a chave, do app antigo, mantém a que tinha.
+        anotacao: anotacaoDe(item, m),
       })),
       p_tipo_missa: tempo ? null : tipoMissa,
       p_tempo: tempo,
@@ -504,6 +515,7 @@ export function Revisar({
                       ? `Não tem ${rotuloDoFormato(formato).toLowerCase()}`
                       : null;
                   const doVersiculo = faltaNoVersiculo(item, m, sai);
+                  const anotacao = anotacaoDe(item, m);
                   return (
                     <li
                       key={`${item.id}-${m.id}`}
@@ -532,6 +544,7 @@ export function Revisar({
                               {texto}
                             </span>
                           ))}
+                          {anotacao && <AnotacaoDoCanto texto={anotacao} className="mt-1" />}
                         </span>
                         <EtiquetaDoFormato
                           formato={sai}
@@ -548,7 +561,7 @@ export function Revisar({
           </div>
           {escolhidas.length > 0 && (
             <p className="mt-2 px-1 text-xs text-muted-foreground">
-              Toque num canto para ver como ele sai ou mudar só ele.
+              Toque num canto para mudar como ele sai ou escrever uma anotação para quem toca.
             </p>
           )}
         </Grupo>
@@ -644,6 +657,8 @@ export function Revisar({
           aoMudarFormato={(f) => aoMudarTipoDaMusica(aberto.musica.id, f)}
           aoMudarTom={(d) => aoMudarTom(aberto.musica, d)}
           aoVoltarAoTomOriginal={() => aoVoltarAoTomOriginal(aberto.musica.id)}
+          anotacao={anotacoes[chaveDaAnotacao(aberto.item.id, aberto.musica.id)] ?? ""}
+          aoAnotar={(texto) => aoAnotar(chaveDaAnotacao(aberto.item.id, aberto.musica.id), texto)}
           aoIr={irPara}
           aoFechar={() => setCantoAberto(null)}
         />

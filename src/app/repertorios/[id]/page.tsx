@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowUpRight, ChevronRight, FileDown, Loader2, Pencil, Repeat, Share2, Trash2 } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
+import { AnotacaoDoCanto } from "@/components/anotacao-do-canto";
 import { Aviso, deixarRecado, type Mensagem } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { useConfirmar } from "@/components/confirmacao";
@@ -432,6 +433,7 @@ function cantoDoRoteiro(linha: MusicaDoSalvo, musica: MusicaDoPdf, doSalvo: Vers
     titulo: musica.titulo,
     abre: s.digitada ? "cifra" : s.letra ? "letra" : s.pdf ? "pdf" : "nada",
     tom: s.digitada ? s.tom : null,
+    anotacao: linha.anotacao,
     pdf: s.pdf,
     pdfDe: s.pdf ? (s.formato === "partitura" ? "partitura" : "cifra") : null,
   };
@@ -470,6 +472,7 @@ function LinhaDoSalvo({
             Salvo em {rotuloDoFormato(salvo).toLowerCase()}, que esta música não tem
           </span>
         )}
+        {linha.anotacao && <AnotacaoDoCanto texto={linha.anotacao} className="mt-1" />}
       </span>
       <EtiquetaDoFormato formato={digitada || letra || pdf ? formato : null} tom={digitada ? tom : null} aviso={trocou} />
       {digitada || letra ? (

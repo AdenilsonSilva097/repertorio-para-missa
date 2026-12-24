@@ -20,6 +20,8 @@ export type CifraParaPdf = {
   numero?: number | null;
   /** "Letra: A · Melodia: B" (opcional). */
   autores?: string | null;
+  /** O recado para quem toca (021), em laranja embaixo do título (opcional). */
+  anotacao?: string | null;
   chordpro: string;
   tomOriginal?: string | null;
   /** Tom em que a cifra deve sair; vazio = o original. */
@@ -46,6 +48,15 @@ const LARGURA_COLUNA = (LARGURA_UTIL - INTERVALO_COLUNAS) / 2;
 const PRETO = rgb(0, 0, 0);
 const CINZA = rgb(0.38, 0.38, 0.38);
 const CINZA_CLARO = rgb(0.7, 0.7, 0.7);
+
+/**
+ * O laranja da anotação (#B93C00). Mais escuro que o laranja vivo (#EA580C, 3,6:1, não se lê bem): 5,7:1 no papel
+ * branco e no mínimo 4,8:1 nos cartões do celular, com qualquer cor litúrgica (o WCAG AA pede 4,5:1). Vai sempre em
+ * negrito e embaixo do título: sem a cor (impressão em preto e branco, daltonismo), continua a se destacar.
+ */
+export const COR_DA_ANOTACAO = rgb(0xb9 / 255, 0x3c / 255, 0);
+/** A anotação na página A4: o tamanho e a altura da linha. */
+const ANOTACAO = { tamanho: 11, linha: 14 };
 
 export type Fontes = {
   normal: PDFFont;
@@ -86,6 +97,21 @@ export function limpar(texto: string, fonte: PDFFont): string {
     saida += [...semAcento].every((x) => conjunto.has(x.codePointAt(0)!)) ? semAcento : "?";
   }
   return saida;
+}
+
+/** O texto em linhas que cabem na largura (quebra entre palavras; a palavra maior que a linha vai inteira). */
+export function quebrar(texto: string, fonte: PDFFont, tamanho: number, largura: number): string[] {
+  const linhas: string[] = [];
+  let atual = "";
+  for (const palavra of texto.split(/\s+/).filter(Boolean)) {
+    const tentativa = atual ? `${atual} ${palavra}` : palavra;
+    if (atual && fonte.widthOfTextAtSize(tentativa, tamanho) > largura) {
+      linhas.push(atual);
+      atual = palavra;
+    } else atual = tentativa;
+  }
+  if (atual) linhas.push(atual);
+  return linhas.length ? linhas : [""];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -251,6 +277,31 @@ function tituloQueCabe(
   return { texto: `${texto.trimEnd()}…${sufixo}`, tamanho: 11 };
 }
 
+/** A anotação na largura da página A4, a partir de `topo`; devolve a base da última linha (sem página: só mede). */
+function desenharAnotacao(pagina: PDFPage | null, f: Fontes, anotacao: string, topo: number): number {
+  let y = topo;
+  for (const linha of quebrar(limpar(anotacao, f.negrito), f.negrito, ANOTACAO.tamanho, LARGURA_UTIL)) {
+    y -= ANOTACAO.linha;
+    pagina?.drawText(linha, {
+      x: MARGEM_X,
+      y,
+      size: ANOTACAO.tamanho,
+      font: f.negrito,
+      color: COR_DA_ANOTACAO,
+    });
+  }
+  return y;
+}
+
+/**
+ * A anotação no alto da página de uma partitura (ou cifra) em PDF: a faixa que ela ocupa, para a página do arquivo
+ * ficar embaixo dela (`anexarComoA4`), e o desenho.
+ */
+export const alturaDaFaixaDaAnotacao = (f: Fontes, anotacao: string) =>
+  ALTURA - desenharAnotacao(null, f, anotacao, ALTURA - 14) + 8;
+export const desenharFaixaDaAnotacao = (pagina: PDFPage, f: Fontes, anotacao: string) =>
+  void desenharAnotacao(pagina, f, anotacao, ALTURA - 14);
+
 /** Desenha o cabeçalho e devolve o y onde o corpo começa (sem página: só mede). */
 function cabecalho(
   pagina: PDFPage | null,
@@ -261,6 +312,7 @@ function cabecalho(
     tom: string | null;
     continuacao: boolean;
     momento?: string | null;
+    anotacao?: string | null;
   },
 ): number {
   let y = ALTURA - MARGEM_TOPO;
@@ -310,6 +362,10 @@ function cabecalho(
       color: CINZA,
       maxWidth: LARGURA_UTIL,
     });
+  }
+  if (dados.anotacao && !dados.continuacao) {
+    y -= 3;
+    y = desenharAnotacao(pagina, f, dados.anotacao, y);
   }
   y -= 8;
   pagina?.drawLine({
@@ -398,6 +454,7 @@ export async function desenharCifra(pdf: PDFDocument, cifra: CifraParaPdf): Prom
     tom: letra ? null : tom,
     continuacao: false,
     momento: cifra.momento,
+    anotacao: cifra.anotacao,
   };
 
   // Altura útil da primeira página (abaixo do cabeçalho).

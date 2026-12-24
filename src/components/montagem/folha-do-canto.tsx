@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Eye, FileMusic, FileText, Minus, Music2, Plus, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { LIMITE_DA_ANOTACAO } from "@/lib/anotacao";
 import { FORMATOS, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
 import { cn } from "@/lib/utils";
 import type { Musica } from "./tipos";
@@ -37,6 +39,9 @@ const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")}
  * Na Aclamação, a música cujo versículo vem da missa (migração 020) mostra o versículo, com "Pôr os acordes" (ou
  * "Mudar os acordes") ou, sem ele, "Escrever o versículo" / "Escolher o versículo". A folha fecha antes de abrir o
  * editor dos acordes ou a folha do versículo, que vêm por cima da tela (`versiculo`).
+ *
+ * "Anotação" (021): o recado para quem toca ("Capotraste na 3ª casa"), só neste repertório; também na música que sai
+ * só com o título. Não muda os acordes.
  */
 export function FolhaDoCanto({
   momento,
@@ -49,6 +54,8 @@ export function FolhaDoCanto({
   aoMudarFormato,
   aoMudarTom,
   aoVoltarAoTomOriginal,
+  anotacao,
+  aoAnotar,
   aoIr,
   aoFechar,
 }: {
@@ -67,6 +74,9 @@ export function FolhaDoCanto({
   aoMudarFormato: (f: Formato) => void;
   aoMudarTom: (delta: number) => void;
   aoVoltarAoTomOriginal: () => void;
+  /** O recado para quem toca este canto, neste repertório (021); "" sem ele. */
+  anotacao: string;
+  aoAnotar: (texto: string) => void;
   /** Abrir uma página do app (a letra, a cifra, a música). */
   aoIr: (href: string) => void;
   aoFechar: () => void;
@@ -123,7 +133,7 @@ export function FolhaDoCanto({
     }
     if (e.key !== "Tab") return;
     // O Tab não sai da folha.
-    const focaveis = [...(janela.current?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]") ?? [])];
+    const focaveis = [...(janela.current?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea") ?? [])];
     if (focaveis.length === 0) return;
     const atual = focaveis.indexOf(document.activeElement as HTMLElement);
     if (e.shiftKey ? atual <= 0 : atual === focaveis.length - 1) {
@@ -150,6 +160,34 @@ export function FolhaDoCanto({
   const cifraDoVersiculo = v ? v.cifraDe(m.id) : null;
   // Os acordes postos antes de o texto do versículo ser corrigido: não saem, até alguém mudá-los.
   const acordesAntigos = v ? v.acordesAntigos(m.id) : false;
+
+  const campoDaAnotacao = (
+    <div className="mt-5">
+      <label
+        htmlFor={`${base}-anotacao`}
+        className="mb-2 block px-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+      >
+        Anotação para quem toca
+      </label>
+      <Textarea
+        id={`${base}-anotacao`}
+        rows={2}
+        value={anotacao}
+        maxLength={LIMITE_DA_ANOTACAO}
+        placeholder="Ex.: Capotraste na 3ª casa"
+        aria-describedby={`${base}-anotacao-dica`}
+        className="min-h-[4.25rem] resize-none text-base"
+        // Uma linha só, que quebra onde couber: o Enter não entra.
+        onChange={(e) => aoAnotar(e.target.value.replace(/\s*\n\s*/g, " "))}
+      />
+      <p id={`${base}-anotacao-dica`} className="mt-1 flex justify-between gap-3 px-0.5 text-xs text-muted-foreground">
+        <span>Só neste repertório. Sai no PDF.</span>
+        <span className="tabular-nums">
+          {anotacao.length}/{LIMITE_DA_ANOTACAO}
+        </span>
+      </p>
+    </div>
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
@@ -191,6 +229,7 @@ export function FolhaDoCanto({
                   Esta música não tem letra, cifra nem partitura. Para sair com a letra, cadastre a letra na música.
                 </p>
               </div>
+              {campoDaAnotacao}
               <Button
                 type="button"
                 variant="outline"
@@ -354,6 +393,8 @@ export function FolhaDoCanto({
                   )}
                 </section>
               )}
+
+              {campoDaAnotacao}
 
               {pdf ? (
                 <Button asChild variant="outline" className="mt-4 h-12 w-full">

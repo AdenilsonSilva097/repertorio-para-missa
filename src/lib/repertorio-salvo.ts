@@ -4,6 +4,7 @@
  * O salvo é de uma missa (`missa_id`) ou, desde a 016, de um tempo inteiro (`tempo`).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { chaveDaAnotacao } from "./anotacao";
 import type { CantoDaFolha } from "./folha-pdf";
 import { COLUNAS_DA_MUSICA_DO_PDF, formatoDe, type Formato, type MusicaDoPdf } from "./itens-pdf";
 import { momentoComONome, rotuloDoMomento, type MomentoDaParoquia } from "./momentos";
@@ -26,6 +27,8 @@ export type MusicaDoSalvo = {
   posicao: number | null;
   tipo_exportacao: string;
   tom: string | null;
+  /** O recado para quem toca este canto (021). */
+  anotacao: string | null;
 };
 
 export type RepertorioSalvo = {
@@ -49,7 +52,7 @@ export type RepertorioSalvo = {
 };
 
 export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom)";
+  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom, anotacao)";
 
 /** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
 export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>
@@ -70,6 +73,8 @@ export type MontagemDoSalvo = {
   formato: Formato;
   tipoPorMusica: Record<string, Formato>;
   tomPorMusica: Record<string, string>;
+  /** As anotações, pelo momento e a música (`chaveDaAnotacao`). */
+  anotacoes: Record<string, string>;
 };
 
 /** Os momentos que o salvo guarda pelo nome: o da missa, o da paróquia que ainda tem o nome ou um de outro nome. */
@@ -86,7 +91,8 @@ function momentoDoNome(nome: string, daParoquia: MomentoDaParoquia[]) {
  *   vazios no lugar deles (`lugarNaMissa`);
  * - os cantos do app antigo, sem momento, vão para o 1º momento deles na montagem; sem nenhum, para "Outros
  *   cantos", no fim;
- * - o formato de cada canto (só quando difere do formato do repertório) e o tom (só quando não é o original).
+ * - o formato de cada canto (só quando difere do formato do repertório) e o tom (só quando não é o original);
+ * - a anotação de cada canto (021), no momento dele.
  *
  * O tipo é o salvo; em outra missa, o da missa nova (`tipoSugerido`), menos o "livre", que fica. O repertório do
  * tempo não tem tipo: o dominical. As músicas que já não existem ficam de fora (`musicaDe` devolve undefined).
@@ -107,8 +113,10 @@ export function montagemDoSalvo(
   const linhas = emOrdem(salvo.repertorio_musicas).filter((l) => musicaDe(l.musica_id));
 
   const itens: ItemDoRepertorio[] = [];
-  const por = (item: ItemDoRepertorio, musicaId: string) => {
-    if (!item.musicas.includes(musicaId)) item.musicas.push(musicaId);
+  const anotacoes: Record<string, string> = {};
+  const por = (item: ItemDoRepertorio, l: MusicaDoSalvo) => {
+    if (!item.musicas.includes(l.musica_id)) item.musicas.push(l.musica_id);
+    if (l.anotacao) anotacoes[chaveDaAnotacao(item.id, l.musica_id)] ??= l.anotacao;
   };
   for (const l of linhas) {
     if (l.momento === null) continue;
@@ -118,7 +126,7 @@ export function montagemDoSalvo(
       item = novoItem(momento, rotulo);
       itens.push(item);
     }
-    por(item, l.musica_id);
+    por(item, l);
   }
 
   for (const m of momentosDoTipo(tipo, missa)) {
@@ -131,10 +139,10 @@ export function montagemDoSalvo(
     if (l.momento !== null) continue;
     const dela = musicaDe(l.musica_id)?.momentos ?? [];
     const item = itens.find((i) => i.momento !== null && dela.includes(i.momento));
-    if (item) por(item, l.musica_id);
+    if (item) por(item, l);
     else {
       outros ??= novoItem(null, "Outros cantos");
-      por(outros, l.musica_id);
+      por(outros, l);
     }
   }
   if (outros) itens.push(outros);
@@ -147,7 +155,7 @@ export function montagemDoSalvo(
     if (f !== formato) tipoPorMusica[l.musica_id] = f;
     if (l.tom && l.tom !== musicaDe(l.musica_id)?.tom_original) tomPorMusica[l.musica_id] = l.tom;
   }
-  return { tipo, itens, formato, tipoPorMusica, tomPorMusica };
+  return { tipo, itens, formato, tipoPorMusica, tomPorMusica, anotacoes };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -192,7 +200,7 @@ export function pegarAbertura(): PedidoDeAbertura | null {
  * música cujo versículo vem da missa leva o versículo do salvo (`doSalvo`, `versiculoDoSalvo`), com os acordes dela.
  */
 export function cantosDasLinhas(
-  salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[],
+  salvas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom" | "anotacao">[],
   musicaDe: (id: string) => MusicaDoPdf | undefined,
   doSalvo: VersiculoDoSalvo = null,
 ): CantoDaFolha[] {
@@ -205,6 +213,7 @@ export function cantosDasLinhas(
             musica,
             formato: formatoDe(l.tipo_exportacao),
             tom: l.tom,
+            anotacao: l.anotacao,
             versiculo: blocoDoCanto(musica, l.momento, doSalvo),
           },
         ]
@@ -219,7 +228,7 @@ export function cantosDasLinhas(
 export async function cantosDoSalvo(
   supabase: SupabaseClient,
   rep: Pick<RepertorioSalvo, "missa_id" | "ano_liturgico" | "versiculo_id"> & {
-    repertorio_musicas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom">[];
+    repertorio_musicas: Pick<MusicaDoSalvo, "musica_id" | "momento" | "posicao" | "tipo_exportacao" | "tom" | "anotacao">[];
   },
 ): Promise<CantoDaFolha[]> {
   const salvas = rep.repertorio_musicas;

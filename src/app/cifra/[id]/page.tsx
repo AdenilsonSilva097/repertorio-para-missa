@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Printer, Share2, Sun } from "lucide-react";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
+import { AnotacaoDoCanto } from "@/components/anotacao-do-canto";
 import { Aviso } from "@/components/aviso";
 import { Cabecalho } from "@/components/cabecalho";
 import { Cifra } from "@/components/cifra";
@@ -292,6 +293,8 @@ function Conteudo() {
   // O roteiro do salvo (o "Anterior" e o "Próximo"): lido uma vez, ao abrir o canto.
   const [roteiro] = useState(() => (typeof window === "undefined" ? null : lerRoteiro()));
   const noRoteiro = cantoDoEndereco(roteiro, id, busca.get("canto"));
+  // O recado para quem toca este canto naquele repertório (021).
+  const anotacao = noRoteiro?.canto.anotacao ?? null;
 
   useEffect(() => {
     const supabase = createSupabaseBrowser();
@@ -349,7 +352,7 @@ function Conteudo() {
   const capo = tomAtual ? sugerirCapo(tomAtual) : null;
 
   /* "Compartilhar": o PDF do que está na tela, feito só no toque (a pdf-lib carrega aí, não antes) */
-  const pdf = useCompartilharPdf(`${id}|${modo}|${tomAtual ?? ""}|${versiculoPedido ?? ""}`, musica?.titulo ?? "", async () => {
+  const pdf = useCompartilharPdf(`${id}|${modo}|${tomAtual ?? ""}|${versiculoPedido ?? ""}|${anotacao ?? ""}`, musica?.titulo ?? "", async () => {
     if (!musica) throw new Error("Sem a música.");
     const { pdfDaCifra } = await import("@/lib/pdf-da-cifra");
     const letra = modo === "letra";
@@ -361,6 +364,7 @@ function Conteudo() {
         tomOriginal: musica.tom_original,
         tom: letra ? null : tomAtual,
         modo,
+        anotacao,
       }),
       arquivo: nomeDoPdf(`${musica.titulo} - ${letra ? "letra" : (tomAtual ?? "cifra")}`),
     };
@@ -459,6 +463,8 @@ function Conteudo() {
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold">{musica.titulo}</h1>
           {autores && <p className="text-sm text-black">{autores}</p>}
+          {/* O laranja do PDF (COR_DA_ANOTACAO, lib/cifra-pdf.ts) */}
+          {anotacao && <p className="mt-1 text-sm font-bold text-[#b93c00]">{anotacao}</p>}
         </div>
         {modo === "cifra" && tomAtual && <p className="shrink-0 text-sm font-bold">Tom: {tomAtual}</p>}
       </div>
@@ -469,6 +475,7 @@ function Conteudo() {
           {noRoteiro.canto.momento} · {noRoteiro.n + 1} de {noRoteiro.total}
         </p>
       )}
+      {anotacao && <AnotacaoDoCanto texto={anotacao} className="mb-3 text-sm print:hidden" />}
 
       {semTexto ? (
         <>

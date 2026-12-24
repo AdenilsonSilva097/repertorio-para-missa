@@ -10,6 +10,7 @@ import {
   type CorDoPdf,
   type OpcoesDoPdf,
 } from "@/lib/folheto-pdf";
+import { LIMITE_DA_ANOTACAO } from "@/lib/anotacao";
 import { BANCO_LOCAL } from "@/lib/banco-local";
 import { TAMANHO_DA_LETRA, tamanhoDaLetraValido } from "@/lib/folha-pdf";
 
@@ -19,6 +20,7 @@ type Dados = {
   titulo: string;
   autores: string | null;
   youtube: string | null;
+  anotacao: string | null;
   formato: "cifra" | "partitura";
 };
 
@@ -70,6 +72,7 @@ function lerDados(item: Record<string, unknown>, titulo: string | null, autores:
     titulo: titulo ?? texto(item.titulo, 300) ?? "",
     autores: autores ?? texto(item.autores, 500),
     youtube: youtube(item.youtube),
+    anotacao: texto(item.anotacao, LIMITE_DA_ANOTACAO),
     formato: item.formato === "cifra" ? "cifra" : "partitura",
   };
 }
@@ -280,8 +283,8 @@ export async function POST(request: NextRequest) {
           const cantos: CantoDoPdf[] = [];
           for (let i = 0; i < total; i++) {
             const item = validos[i];
-            const { momento, titulo, autores, youtube: video, formato } = item.dados;
-            const base = { momento, titulo, autores, youtube: video };
+            const { momento, titulo, autores, youtube: video, anotacao, formato } = item.dados;
+            const base = { momento, titulo, autores, youtube: video, anotacao };
             if ("cifra" in item) {
               const c = item.cifra;
               cantos.push({

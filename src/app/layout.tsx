@@ -4,6 +4,7 @@ import "./globals.css";
 import { Navegacao } from "@/components/navegacao";
 import { AuthProvider } from "@/components/auth-provider";
 import { ConfirmacaoProvider } from "@/components/confirmacao";
+import { EnderecoAntigo } from "@/components/endereco-antigo";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 import NextTopLoader from "nextjs-toploader";
 import { ThemeProvider } from "next-themes";
@@ -68,7 +69,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <NextTopLoader color="#C78824" showSpinner={false} height={2} />
-          {/* Antes de tudo: o aviso de versão nova é uma faixa presa no alto, acima do cabeçalho. */}
+          {/* Antes de tudo: o aviso (a mudança de endereço ou a versão nova) é uma faixa presa no alto, acima do
+              cabeçalho. */}
+          <EnderecoAntigo />
           <ServiceWorkerRegistrar />
           <AuthProvider>
             <ConfirmacaoProvider>

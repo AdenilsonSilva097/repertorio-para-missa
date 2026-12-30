@@ -216,6 +216,13 @@ export function diagramar(
       // Só se quebra a linha entre palavras (nunca no meio de uma, onde o acorde entra numa sílaba).
       a.quebraAntes = i > 0 && (/\s$/.test(atomos[i - 1].texto) || /^\s/.test(a.texto));
     });
+    // A palavra com acorde no meio são vários átomos, que descem juntos: a conta é a da palavra inteira (só com o
+    // primeiro pedaço, o resto dela passava da coluna).
+    const larguraDaPalavra = (i: number) => {
+      let w = atomos[i].largura;
+      for (let j = i + 1; j < atomos.length && !atomos[j].quebraAntes; j++) w += atomos[j].largura;
+      return w;
+    };
 
     let atual: Pedaco[] = [];
     let x = 0;
@@ -232,8 +239,8 @@ export function diagramar(
       atual = [];
       x = 0;
     };
-    for (const a of atomos) {
-      if (atual.length && x + a.largura > largura && a.quebraAntes) fechar();
+    for (const [i, a] of atomos.entries()) {
+      if (atual.length && a.quebraAntes && x + larguraDaPalavra(i) > largura) fechar();
       // No começo da fileira, sem o espaço da esquerda.
       const texto = atual.length ? a.texto : a.texto.replace(/^\s+/, "");
       const w =

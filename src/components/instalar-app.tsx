@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CircleCheck, Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { noEnderecoAntigo } from "@/lib/endereco";
 import { cn } from "@/lib/utils";
 import {
   assinarInstalacao,
@@ -25,7 +26,8 @@ const icone = "mx-0.5 inline h-4 w-4 -translate-y-px align-middle";
  * passo a passo.
  *
  * No Montar é uma faixa de uma linha: some quando o app está instalado, e o X ("Agora não") esconde por
- * 7 dias. Na Conta (`naConta`) fica sempre, sem o X, e diz quando o app já está instalado.
+ * 7 dias. Na Conta (`naConta`) fica sempre, sem o X, e diz quando o app já está instalado. No endereço antigo
+ * (lib/endereco.ts) não aparece: o app se instala pelo novo.
  */
 export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
   const id = useId();
@@ -53,7 +55,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
   const [fechado, setFechado] = useState(false);
   const [comoFazer, setComoFazer] = useState(false);
 
-  if (!plataforma) return null;
+  if (!plataforma || noEnderecoAntigo()) return null;
   if (naConta && instalado)
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">

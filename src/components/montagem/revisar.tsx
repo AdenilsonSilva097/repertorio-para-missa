@@ -10,6 +10,7 @@ import { useConfirmar } from "@/components/confirmacao";
 import { AnotacaoDoCanto } from "@/components/anotacao-do-canto";
 import { EtiquetaDoFormato } from "@/components/etiqueta-do-formato";
 import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
+import { QuemVe } from "@/components/quem-ve";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AnoLiturgico } from "@/lib/ano-liturgico";
@@ -19,16 +20,18 @@ import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
 import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
 import type { CorLiturgica } from "@/lib/liturgia";
 import type { MissaDoCadastro } from "@/lib/missas";
+import { quemVe } from "@/lib/pessoas";
 import { tempoDoId } from "@/lib/repertorio-do-tempo";
 import { chaveDoCanto, rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 import { ehAclamacao } from "@/lib/versiculos";
-import { Conclusao } from "./conclusao";
+import { Conclusao, type SalvoNaConclusao } from "./conclusao";
 import { FolhaDoCanto } from "./folha-do-canto";
 import type { Musica } from "./tipos";
 import type { VersiculoDaMontagem } from "./versiculo";
 
-type Salvo = { id: string; nome: string; updated_at: string };
+/** `para_todos` e `pessoas` (com quantas foi compartilhado): quem vê o que vai ser atualizado (023). */
+type Salvo = { id: string; nome: string; updated_at: string; para_todos: boolean; pessoas: number };
 
 /** Onde o repertório vai: um salvo (o id), um novo ou nenhum (só o PDF). */
 const NOVO = "novo";
@@ -41,7 +44,7 @@ const ICONE: Record<Formato, typeof Music2> = { letra: FileText, cifra: Music2, 
  * volta ao Revisar pela entrada da história, page.tsx). Na sessão, com o prefixo que o "Sair" apaga.
  */
 const CHAVE_DA_VOLTA = "repertorio-revisar";
-type Volta = { destino: string; nomeNovo: string; rolagem: number };
+type Volta = { destino: string; nomeNovo: string; paraTodos?: boolean; rolagem: number };
 
 function lerVolta(): Volta | null {
   try {
@@ -56,7 +59,7 @@ function lerVolta(): Volta | null {
 export const NA_CONCLUSAO = "conclusaoDoPdf";
 
 /** O PDF gerado e onde ficou salvo: a tela de conclusão. */
-type Concluido = { missaId: string; gerado: PdfGerado; salvo: { id: string; nome: string } | null };
+type Concluido = { missaId: string; gerado: PdfGerado; salvo: SalvoNaConclusao | null };
 
 /**
  * A última conclusão, fora do componente: o "Ver o repertório salvo" sai da home, e o "voltar" de lá a encontra
@@ -91,7 +94,8 @@ export function esquecerAVoltaDoRevisar() {
  * `chaveDoCanto`) e ficam na montagem: voltar e mudar um canto não os perde. A montagem aberta de um salvo
  * (`salvoId`: "Começar por ele", "Editar" ou o já salvo nesta montagem) vem marcada para atualizá-lo, e só ele
  * pode ser atualizado; sem ele, um novo (decisão do usuário, 2026-12-04: ninguém sobrescreve sem querer outro
- * repertório da missa).
+ * repertório da missa). O salvo de outra pessoa (023) serve de base e não se atualiza: só há o novo. No novo, quem
+ * monta diz quem vê: só ele (o padrão; depois dá para compartilhar) ou todos.
  *
  * "Compartilhar", no cabeçalho, manda para quem canta o texto com os cantos e os links do YouTube
  * (lib/compartilhar.ts), sem precisar salvar; os cantos sem PDF nem cifra vão também.
@@ -173,6 +177,7 @@ export function Revisar({
   const [nomeNovo, setNomeNovo] = useState(
     volta?.nomeNovo ?? `${missa.nome} — ${new Date().toLocaleDateString("pt-BR")}`
   );
+  const [paraTodos, setParaTodos] = useState(volta?.paraTodos ?? false);
   const [folhaAberta, setFolhaAberta] = useState(false);
   // O canto com a folha aberta (a posição dele na lista).
   const [cantoAberto, setCantoAberto] = useState<number | null>(null);
@@ -185,24 +190,36 @@ export function Revisar({
       : null
   );
   // O salvo pelo `salvar` de agora (null em "Só gerar o PDF"), para a conclusão.
-  const ultimoSalvo = useRef<{ id: string; nome: string } | null>(null);
+  const ultimoSalvo = useRef<SalvoNaConclusao | null>(null);
   // Onde o Revisar estava quando a conclusão abriu (o "voltar" dela volta para lá).
   const rolagemDoRevisar = useRef(0);
 
   /* Só se atualiza o salvo que se está editando: o aberto no Montar, se for desta missa (ou deste tempo), vem
      marcado. Os outros salvos da missa não aparecem (decisão do usuário, 2026-12-04: atualizar um deles por engano
      o sobrescreveria com outra montagem). Sem salvo aberto, só o novo e o PDF; no "Usar em outra missa", o de
-     origem é de outra missa e também não aparece. */
+     origem é de outra missa e também não aparece; nem o de outra pessoa, que o banco não deixa mudar. */
   useEffect(() => {
     if (!salvoId) return;
-    const consulta = supabase.from("repertorios").select("id, nome, updated_at").eq("id", salvoId);
+    const consulta = supabase
+      .from("repertorios")
+      .select("id, nome, updated_at, meu, para_todos, repertorio_pessoas(count)")
+      .eq("id", salvoId);
     (tempo ? consulta.eq("tempo", tempo) : consulta.eq("missa_id", missa.id)).then(({ data, error }) => {
       if (error) {
         setMensagem({ tipo: "erro", texto: `Erro ao ver o repertório salvo: ${error.message}` });
         setSalvos([]);
         return;
       }
-      const lista = (data ?? []) as Salvo[];
+      type Linha = Omit<Salvo, "pessoas"> & { meu: boolean; repertorio_pessoas: { count: number }[] };
+      const lista: Salvo[] = ((data ?? []) as unknown as Linha[])
+        .filter((s) => s.meu)
+        .map((s) => ({
+          id: s.id,
+          nome: s.nome,
+          updated_at: s.updated_at,
+          para_todos: s.para_todos,
+          pessoas: s.repertorio_pessoas[0]?.count ?? 0,
+        }));
       setSalvos(lista);
       const [aberto] = lista;
       if (!volta) {
@@ -344,7 +361,7 @@ export function Revisar({
   /* a folha do canto abre a letra, a cifra ou a música: guarda o "Salvar como" e a rolagem para a volta */
   function irPara(href: string) {
     try {
-      sessionStorage.setItem(CHAVE_DA_VOLTA, JSON.stringify({ destino, nomeNovo, rolagem: window.scrollY }));
+      sessionStorage.setItem(CHAVE_DA_VOLTA, JSON.stringify({ destino, nomeNovo, paraTodos, rolagem: window.scrollY }));
     } catch {
       // sem a sessão, volta ao topo
     }
@@ -387,17 +404,19 @@ export function Revisar({
       p_ano_liturgico: ano ?? "",
       // O versículo escolhido para esta celebração (nas missas em que ele muda); "" apaga (o da missa vem dela).
       p_versiculo_id: versiculo.paraSalvar,
+      // Quem vê: só no novo. Na atualização (nulo) fica como está; muda pela página do repertório.
+      p_para_todos: salvo ? null : paraTodos,
     });
     if (error) throw new Error(`Erro ao salvar o repertório: ${error.message}`);
     // O novo passa a ser o que se está editando: gerar de novo o atualiza, em vez de criar outro.
     if (!salvo && typeof data === "string") {
-      setSalvos([{ id: data, nome, updated_at: new Date().toISOString() }]);
+      setSalvos([{ id: data, nome, updated_at: new Date().toISOString(), para_todos: paraTodos, pessoas: 0 }]);
       setDestino(data);
     }
     const id = salvo?.id ?? (typeof data === "string" ? data : null);
     if (id) {
       aoSalvar(id, nome);
-      ultimoSalvo.current = { id, nome };
+      ultimoSalvo.current = { id, nome, paraTodos: salvo?.para_todos ?? paraTodos };
     }
     return `PDF gerado e repertório "${nome}" salvo.`;
   }
@@ -588,13 +607,17 @@ export function Revisar({
                 detalhe={salvos.length > 0 ? "Com outro nome" : "Fica em Salvos, para gerar de novo depois"}
               >
                 {destino === NOVO && (
-                  <Input
-                    aria-label="Nome do repertório"
-                    className="mt-2"
-                    value={nomeNovo}
-                    maxLength={120}
-                    onChange={(e) => setNomeNovo(e.target.value)}
-                  />
+                  <>
+                    <Input
+                      aria-label="Nome do repertório"
+                      className="h-11 text-base sm:text-sm"
+                      value={nomeNovo}
+                      maxLength={120}
+                      onChange={(e) => setNomeNovo(e.target.value)}
+                    />
+                    <p className="mb-1.5 mt-3 text-sm font-medium">Quem vê</p>
+                    <QuemVe paraTodos={paraTodos} aoMudar={setParaTodos} />
+                  </>
                 )}
               </Opcao>
               {salvos.map((s) => (
@@ -606,6 +629,7 @@ export function Revisar({
                   detalhe={[
                     s.id === salvoId && "Aberto no Montar",
                     `Salvo em ${new Date(s.updated_at).toLocaleDateString("pt-BR")}`,
+                    quemVe(s.para_todos, s.pessoas),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -698,13 +722,13 @@ function Opcao({
   children?: ReactNode;
 }) {
   return (
-    <div className="px-4 py-3">
+    <div>
       <button
         type="button"
         role="radio"
         aria-checked={marcada}
         onClick={aoMarcar}
-        className="flex w-full items-start gap-3 text-left"
+        className="flex w-full items-start gap-3 px-4 py-3 text-left"
       >
         <span
           aria-hidden
@@ -718,7 +742,7 @@ function Opcao({
           <span className="block text-xs text-muted-foreground">{detalhe}</span>
         </span>
       </button>
-      {children && <div className="pl-8">{children}</div>}
+      {children && <div className="pb-3 pl-12 pr-4">{children}</div>}
     </div>
   );
 }

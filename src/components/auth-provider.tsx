@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { desligarAvisos } from "@/lib/avisos";
 import { createSupabaseBrowser } from "@/lib/supabase-browser";
 import { esquecerASessao } from "@/lib/sessao";
 import type { User } from "@supabase/supabase-js";
@@ -20,6 +21,8 @@ type AuthContextType = {
   loading: boolean;
   isAdmin: boolean;
   isEditor: boolean;
+  /** Busca o perfil de novo (o nome mudou na Conta). */
+  recarregarPerfil: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -29,6 +32,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isAdmin: false,
   isEditor: false,
+  recarregarPerfil: async () => {},
   signOut: async () => {},
 });
 
@@ -82,17 +86,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function signOut() {
     // A montagem, os filtros da lista...: quem entrar depois nesta aba não vê o que ficou de quem saiu.
     esquecerASessao();
+    // As notificações deste aparelho também saem, ainda com o login (o banco só atende quem entrou). Sem internet, não
+    // segura a saída.
+    await Promise.race([desligarAvisos(supabase).catch(() => {}), new Promise((pronto) => setTimeout(pronto, 3000))]);
     await supabase.auth.signOut();
     setUser(null);
     setPerfil(null);
     router.push("/login");
   }
 
+  async function recarregarPerfil() {
+    if (user) await fetchPerfil(user.id);
+  }
+
   const isAdmin = perfil?.role === "admin";
   const isEditor = perfil?.role === "editor" || isAdmin;
 
   return (
-    <AuthContext.Provider value={{ user, perfil, loading, isAdmin, isEditor, signOut }}>
+    <AuthContext.Provider value={{ user, perfil, loading, isAdmin, isEditor, recarregarPerfil, signOut }}>
       {children}
     </AuthContext.Provider>
   );

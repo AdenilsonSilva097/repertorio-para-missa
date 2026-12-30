@@ -44,6 +44,8 @@ export function ServiceWorkerRegistrar() {
       if (!novo) return;
       const conferir = () => {
         if (novo.state === "installed" && sw.controller) setEsperando(novo);
+        // Assumiu sem o "Atualizar": ativar as notificações (lib/avisos.ts) a chamou, com a tela já na versão nova.
+        if (novo.state === "activated" && !pediuAtualizar.current) setEsperando((atual) => (atual === novo ? null : atual));
       };
       conferir();
       novo.addEventListener("statechange", conferir);
@@ -52,7 +54,7 @@ export function ServiceWorkerRegistrar() {
     sw.register("/sw.js")
       .then((r) => {
         registro = r;
-        if (r.waiting && sw.controller) setEsperando(r.waiting);
+        vigiar(r.waiting);
         vigiar(r.installing);
         r.addEventListener("updatefound", () => vigiar(r.installing));
       })

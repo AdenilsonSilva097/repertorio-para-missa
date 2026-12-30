@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -17,6 +16,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronDown, ChevronUp, CircleCheck, ClipboardPaste, Info, Pencil } from "lucide-react";
 import { Cifra } from "@/components/cifra";
 import { useConfirmar } from "@/components/confirmacao";
+import { useAreaVisivel } from "@/components/use-area-visivel";
 import { TELA, useMidia } from "@/components/use-midia";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -490,31 +490,6 @@ function refraoEm(linhas: string[], i: number): { inicio: number; fim: number } 
     }
   }
   return null;
-}
-
-/**
- * A parte da tela que se vê: com o teclado aberto, a de cima dele. A tela cheia segue essa altura, e assim a
- * barra de ferramentas fica logo em cima do teclado (no iPhone o teclado não encolhe a página, só o que se vê).
- */
-function assinarArea(aviso: () => void) {
-  const vv = window.visualViewport;
-  if (!vv) return () => {};
-  vv.addEventListener("resize", aviso);
-  vv.addEventListener("scroll", aviso);
-  return () => {
-    vv.removeEventListener("resize", aviso);
-    vv.removeEventListener("scroll", aviso);
-  };
-}
-const lerArea = () => {
-  const vv = window.visualViewport;
-  return vv ? `${Math.round(vv.offsetTop)} ${Math.round(vv.height)}` : "";
-};
-function useAreaVisivel(): { topo: number; altura: number } | null {
-  const area = useSyncExternalStore(assinarArea, lerArea, () => "");
-  if (!area) return null;
-  const [topo, altura] = area.split(" ").map(Number);
-  return { topo, altura };
 }
 
 /**

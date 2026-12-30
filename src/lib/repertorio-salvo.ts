@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CantoDaFolha } from "./folha-pdf";
 import { COLUNAS_DA_MUSICA_DO_PDF, formatoDe, type Formato, type MusicaDoPdf } from "./itens-pdf";
 import { momentoComONome, rotuloDoMomento, type MomentoDaParoquia } from "./momentos";
+import { COLUNAS_DO_RECEBIDO, type Recebido } from "./pessoas";
 import { idDoTempo } from "./repertorio-do-tempo";
 import {
   chaveDoCanto,
@@ -31,7 +32,24 @@ export type MusicaDoSalvo = {
   anotacao: string | null;
 };
 
-export type RepertorioSalvo = {
+/** De quem é e quem vê (023). */
+export type DonoDoSalvo = {
+  /** Quem está com o app aberto é o dono: só ele edita, exclui e compartilha. */
+  meu: boolean;
+  /** Nulo quando a conta de quem montou foi apagada (o repertório de todos fica, sem dono). */
+  nome_do_dono: string | null;
+  /** Qualquer pessoa que entrar no app vê; falso = só o dono e com quem ele compartilhou. */
+  para_todos: boolean;
+  /** Para o dono, todos com quem compartilhou; para os outros, só a própria linha (ou nenhuma). */
+  repertorio_pessoas: Recebido[];
+};
+export const COLUNAS_DO_DONO = `meu, nome_do_dono, para_todos, ${COLUNAS_DO_RECEBIDO}`;
+
+/** O que quem está com o app aberto recebeu deste repertório; nulo no dele e no que está só em "Todos". */
+export const recebidoDe = (rep: Pick<DonoDoSalvo, "meu" | "repertorio_pessoas">): Recebido | null =>
+  rep.meu ? null : (rep.repertorio_pessoas[0] ?? null);
+
+export type RepertorioSalvo = DonoDoSalvo & {
   id: string;
   nome: string;
   /** A missa; nula no repertório do tempo. */
@@ -51,8 +69,7 @@ export type RepertorioSalvo = {
   repertorio_musicas: MusicaDoSalvo[];
 };
 
-export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom, anotacao)";
+export const COLUNAS_DO_SALVO = `id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, ${COLUNAS_DO_DONO}, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom, anotacao)`;
 
 /** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
 export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>

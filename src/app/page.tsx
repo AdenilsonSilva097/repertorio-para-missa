@@ -77,8 +77,11 @@ import { ehAclamacao } from "@/lib/versiculos";
 
 type Missa = MissaDoCadastro;
 
-/** O repertório salvo de onde a montagem veio ("Editar", "Usar em outra missa", "Começar por ele"). */
-type SalvoAberto = { id: string; nome: string };
+/**
+ * O repertório salvo de onde a montagem veio ("Editar", "Usar como base", "Usar em outra missa", "Começar por ele").
+ * `de`: quem o montou, quando foi outra pessoa (023): serve de base, e o Revisar não oferece atualizá-lo.
+ */
+type SalvoAberto = { id: string; nome: string; de?: string | null };
 
 /** Marca, no `history.state`, a entrada que o passo "Revisar e gerar" pôs na história. */
 const NA_REVISAO = "revisarRepertorio";
@@ -155,7 +158,8 @@ function guardarMontagem(m: MontagemGuardada) {
 }
 
 /** Os repertórios salvos, em resumo: para a faixa "Começar por ele" e as etiquetas "Salvo". */
-const COLUNAS_DO_RESUMO = "id, nome, missa_id, tempo, ano_liturgico, updated_at, repertorio_musicas(count)";
+const COLUNAS_DO_RESUMO =
+  "id, nome, missa_id, tempo, ano_liturgico, updated_at, meu, nome_do_dono, repertorio_musicas(count)";
 
 /** A missa do id da montagem: a do banco ou, no repertório do tempo, o tempo (`missaDoTempo`). */
 function missaDoId(id: string, missas: Missa[]): Missa | null {
@@ -163,12 +167,13 @@ function missaDoId(id: string, missas: Missa[]): Missa | null {
   return tempo ? missaDoTempo(tempo) : (missas.find((m) => m.id === id) ?? null);
 }
 
-/** Os vazios não contam: não há por onde começar. */
+/** Os de quem monta primeiro (a ordem do banco, por data, fica em cada grupo). Os vazios não contam: não há por onde começar. */
 function resumosDosSalvos(data: unknown): ResumoDoSalvo[] {
   type Linha = Omit<ResumoDoSalvo, "cantos"> & { repertorio_musicas: { count: number }[] };
   return ((data ?? []) as Linha[])
     .map(({ repertorio_musicas, ...s }) => ({ ...s, cantos: repertorio_musicas[0]?.count ?? 0 }))
-    .filter((s) => s.cantos > 0);
+    .filter((s) => s.cantos > 0)
+    .sort((a, b) => Number(b.meu) - Number(a.meu));
 }
 
 function esquecerMontagem() {
@@ -298,13 +303,13 @@ export default function Home() {
     setLidas(new Set());
     setDesmarcadas({});
     setFaixaFechada(false);
-    setSalvo({ id: rep.id, nome: rep.nome });
+    setSalvo({ id: rep.id, nome: rep.nome, de: rep.meu ? null : rep.nome_do_dono });
     rolagem.current = 0;
     rolagemARestaurar.current = 0;
     window.scrollTo(0, 0);
   }
 
-  /* "Editar" e "Usar em outra missa" (a página do repertório). O mesmo salvo já aberto fica como está,
+  /* "Editar", "Usar como base" e "Usar em outra missa" (a página do repertório). O mesmo salvo já aberto fica como está,
      com o que já mudou; a montagem com cantos de outro pede confirmação antes de sair. */
   async function abrirSalvo(
     pedido: PedidoDeAbertura,
@@ -318,7 +323,7 @@ export default function Home() {
         tipo: "erro",
         texto: error
           ? `Erro ao abrir o repertório: ${error.message}`
-          : "Repertório não encontrado: pode ter sido excluído.",
+          : "Este repertório não está mais disponível.",
       });
       return;
     }
@@ -409,8 +414,10 @@ export default function Home() {
         setTomPorCanto(guardada.tomPorCanto ?? porCanto(guardada.tomPorMusica, guardada.itens));
         setAnotacoes(guardada.anotacoes ?? {});
         setLidas(new Set(guardada.lidas ?? []));
-        // Só o id e o nome: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
-        setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
+        // Só estes campos: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
+        setSalvo(
+          guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome, de: guardada.salvo.de } : null
+        );
         setDesmarcadas(guardada.desmarcadas ?? {});
         setFaixaFechada(guardada.faixaFechada ?? false);
         setAnoEscolhido(ehAnoLiturgico(guardada.ano) ? guardada.ano : null);
@@ -697,7 +704,7 @@ export default function Home() {
     if (error || !data) {
       setRecado({
         tipo: "erro",
-        texto: error ? `Erro ao abrir o repertório: ${error.message}` : "Repertório não encontrado: pode ter sido excluído.",
+        texto: error ? `Erro ao abrir o repertório: ${error.message}` : "Este repertório não está mais disponível.",
       });
       return;
     }
@@ -1143,7 +1150,7 @@ export default function Home() {
       <CartaoDaCelebracao
         missa={missaSelecionada}
         tempo={tempoDasMusicas}
-        salvo={salvo?.nome ?? null}
+        salvo={salvo}
         tipo={tipoMissa}
         tempoInteiro={tempoInteiro}
         semTempo={Boolean(contexto && !contexto.tempo)}

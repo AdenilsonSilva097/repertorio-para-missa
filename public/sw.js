@@ -29,6 +29,65 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// ------------------------------------------------------------------------------------------------
+// As notificações (023): o que o servidor manda (src/lib/avisos-servidor.ts) vira um aviso no aparelho
+// ------------------------------------------------------------------------------------------------
+
+const telasDoApp = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+
+self.addEventListener("push", (event) => {
+  let aviso = {};
+  try {
+    aviso = event.data ? event.data.json() : {};
+  } catch {
+    // Veio sem texto (ou estragado): o navegador exige um aviso de qualquer jeito, e fica o geral.
+  }
+  const mostrar = self.registration.showNotification(aviso.titulo || "Repertório para Missa", {
+    body: aviso.texto || "Há uma novidade nos seus repertórios salvos.",
+    icon: "/icons/icon-192.png",
+    // O desenho pequeno da barra do Android: ele só usa a transparência.
+    badge: "/icons/aviso-96.png",
+    lang: "pt-BR",
+    data: { url: aviso.url || "/repertorios" },
+    // Dois avisos do mesmo repertório: fica o último, e ele toca de novo.
+    ...(aviso.tag ? { tag: aviso.tag, renotify: true } : {}),
+  });
+  // O app aberto atualiza o sinal da aba Salvos.
+  const contar = telasDoApp().then((telas) => telas.forEach((tela) => tela.postMessage({ tipo: "AVISO" })));
+  event.waitUntil(Promise.all([mostrar, contar]));
+});
+
+/* A tela aberta troca de página sozinha (components/novidades.tsx), sem recarregar nem perder o que está sendo feito.
+   Se ela não responde (uma versão antiga do app), o endereço abre do jeito comum. */
+function pedirParaAbrir(tela, url) {
+  return new Promise((pronto) => {
+    const canal = new MessageChannel();
+    const desistir = setTimeout(() => pronto(false), 2500);
+    canal.port1.onmessage = () => {
+      clearTimeout(desistir);
+      pronto(true);
+    };
+    tela.postMessage({ tipo: "ABRIR", url }, [canal.port2]);
+  });
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "/repertorios", self.location.origin);
+  if (destino.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const telas = await telasDoApp();
+      const tela = telas.find((t) => t.visibilityState === "visible") || telas[0];
+      if (tela) {
+        const naFrente = await tela.focus().catch(() => null);
+        if (naFrente && (await pedirParaAbrir(naFrente, destino.pathname))) return;
+      }
+      await self.clients.openWindow(destino.href);
+    })()
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 

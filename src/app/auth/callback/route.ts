@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { COOKIE_DO_DESTINO, destinoValido } from "@/lib/destino";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -39,7 +40,10 @@ export async function GET(request: Request) {
 
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(baseUrl);
+      // O endereço que a pessoa abriu antes de entrar (o link de um repertório), ou a tela inicial.
+      const destino = destinoValido(cookieStore.get(COOKIE_DO_DESTINO)?.value) ?? "/";
+      cookieStore.delete(COOKIE_DO_DESTINO);
+      return NextResponse.redirect(`${baseUrl}${destino}`);
     }
   }
 

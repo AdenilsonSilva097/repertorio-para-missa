@@ -5,6 +5,7 @@ import { Navegacao } from "@/components/navegacao";
 import { AuthProvider } from "@/components/auth-provider";
 import { ConfirmacaoProvider } from "@/components/confirmacao";
 import { EnderecoAntigo } from "@/components/endereco-antigo";
+import { NovidadesProvider } from "@/components/novidades";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 import NextTopLoader from "nextjs-toploader";
 import { ThemeProvider } from "next-themes";
@@ -75,9 +76,11 @@ export default function RootLayout({
           <ServiceWorkerRegistrar />
           <AuthProvider>
             <ConfirmacaoProvider>
-              <Navegacao />
-              {/* O espaço das abas de baixo (celular): o conteúdo não fica atrás delas. */}
-              <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
+              <NovidadesProvider>
+                <Navegacao />
+                {/* O espaço das abas de baixo (celular): o conteúdo não fica atrás delas. */}
+                <main className="flex-1 pb-[var(--altura-abas)]">{children}</main>
+              </NovidadesProvider>
             </ConfirmacaoProvider>
           </AuthProvider>
         </ThemeProvider>

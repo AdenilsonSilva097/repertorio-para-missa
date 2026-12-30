@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- Banco local de testes (só `supabase start` / `supabase db reset`; nunca rodar em produção).
 --
--- Roda depois das migrações 001–020 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
+-- Roda depois das migrações 001–023 (as 312 missas já vêm da 009; as do Natal e das vigílias, da 018). Os PDFs citados aqui são
 -- criados no Storage local por `node supabase/teste/enviar-pdfs.mjs` (menos o que "sumiu", de
 -- propósito). Senha de todos os usuários: teste123. A tela de login, com o banco local, mostra
 -- botões para entrar como Admin, Editor, Leitor e Inativo (lib/banco-local.ts).
@@ -41,6 +41,11 @@
 --    os repertórios do tempo (016): o do Advento, em letra (com o Ordinário, partituras, um só com
 --    YouTube e um só com a letra), e o da Quaresma, em partitura.
 --    o Casamento com a Aclamação e o versículo desta celebração (020).
+--    de quem é cada um e quem o vê (023): para todos e só do dono, com e sem gente; recebidos por abrir ("Novo", com e
+--    sem recado), alterados depois de vistos ("Alterado") e já vistos; o de uma conta desativada, o de quem está sem
+--    nome e o de quem tem o nome longo. Cada botão do login (Admin, Editor, Leitor) vê os seus, os recebidos e os de
+--    todos; no 3º Domingo do Advento há dois, de pessoas diferentes. Nenhum aparelho com as notificações ativadas: o
+--    endereço de um aparelho é de um navegador de verdade.
 --  · histórico das músicas (012): cadastro, edições de pessoas diferentes (uma hoje inativa), edição
 --    sem login ("Sistema"), músicas de antes do histórico e uma música excluída.
 -- ============================================================================================
@@ -1312,3 +1317,37 @@ UPDATE repertorio_musicas SET anotacao = v.anotacao
     (10, 'Só as estrofes 1 e 3')
   ) AS v(posicao, anotacao)
  WHERE repertorio_id = 'c0000000-0000-4000-8000-000000000012' AND repertorio_musicas.posicao = v.posicao;
+
+-- De quem é cada um e quem o vê (023). Sem login na sessão, o dono viria nulo.
+UPDATE repertorios SET dono = ('d0000000-0000-4000-8000-00000000000' || v.dono)::uuid, para_todos = v.para_todos
+  FROM (VALUES
+    ( 1, 1, true),   -- Ana Admin
+    ( 2, 2, true),   -- Edu Editor
+    ( 3, 3, true),   -- Lia Leitora
+    ( 4, 2, false),
+    ( 5, 1, false),
+    ( 6, 3, false),
+    ( 7, 2, false),
+    ( 8, 1, true),
+    ( 9, 1, true),
+    (10, 5, true),   -- Edite, hoje desativada
+    (11, 7, true),   -- Maria Aparecida (nome longo)
+    (12, 1, false),
+    (13, 2, false),
+    (14, 6, true)    -- a conta sem nome
+  ) AS v(repertorio, dono, para_todos)
+ WHERE repertorios.id = ('c0000000-0000-4000-8000-0000000000' || lpad(v.repertorio::text, 2, '0'))::uuid;
+
+-- Com quem foi compartilhado: `visto` nulo = ainda não abriu ("Novo"); visto antes do último aviso = "Alterado".
+INSERT INTO repertorio_pessoas (repertorio_id, pessoa_id, criado_em, avisado_em, visto_em, recado)
+SELECT ('c0000000-0000-4000-8000-0000000000' || lpad(v.repertorio::text, 2, '0'))::uuid,
+       ('d0000000-0000-4000-8000-00000000000' || v.pessoa)::uuid,
+       now() - v.compartilhado, now() - v.avisado, now() - v.visto, v.recado
+  FROM (VALUES
+    ( 4, 3, interval '3 days',  interval '3 days',  NULL::interval,      'É para a missa de quinta. O ensaio é às 19h.'),
+    ( 4, 1, interval '3 days',  interval '3 days',  interval '2 days',   'É para a missa de quinta. O ensaio é às 19h.'),
+    ( 5, 2, interval '5 hours', interval '5 hours', NULL,                NULL),
+    (12, 2, interval '20 days', interval '1 day',   interval '19 days',  'Troquei o canto final'),
+    (12, 3, interval '20 days', interval '20 days', interval '20 days' - interval '1 hour', NULL),
+    (13, 1, interval '1 day',   interval '1 day',   NULL,                'Veja se falta alguma coisa para o coral, por favor. Ainda dá tempo de mudar os cantos da comunhão antes do sábado.')
+  ) AS v(repertorio, pessoa, compartilhado, avisado, visto, recado);

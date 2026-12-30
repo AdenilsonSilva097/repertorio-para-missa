@@ -72,7 +72,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
       aria-labelledby={id}
       className={cn(
         "rounded-xl border",
-        naConta ? "bg-card p-3" : "mb-4 border-dourado/40 bg-dourado-suave/60 py-2 pl-3 pr-1.5"
+        naConta ? "bg-card p-3" : "mb-4 border-dourado/40 bg-dourado-suave/60 py-1.5 pl-3 pr-1"
       )}
     >
       <div className="flex items-center gap-3">
@@ -90,13 +90,13 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
           )}
         </div>
         {podeInstalar ? (
-          <Button type="button" size="sm" onClick={() => void instalar()}>
+          <Button type="button" className="h-11 px-4" onClick={() => void instalar()}>
             Instalar
           </Button>
         ) : (
           <Button
             type="button"
-            size="sm"
+            className="h-11 px-4"
             variant={comoFazer ? "outline" : "default"}
             aria-expanded={comoFazer}
             onClick={() => setComoFazer((v) => !v)}
@@ -107,7 +107,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
         {!naConta && (
           <button
             type="button"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+            className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
             aria-label="Agora não"
             title="Agora não (volta em 7 dias)"
             onClick={() => {

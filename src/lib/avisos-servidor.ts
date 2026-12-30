@@ -16,6 +16,9 @@ export function chavesDosAvisos(): Chaves | null {
   const privada = process.env.VAPID_PRIVATE_KEY?.trim();
   if (!privada) return null;
   try {
+    // 32 bytes em base64url são 43 letras. Com aspas, sem um pedaço ou com o nome da variável junto, a conta daria outra
+    // chave, sem erro nenhum: os aparelhos se ligariam a ela, e nada chegaria.
+    if (!/^[\w-]{43}$/.test(privada)) throw new Error("formato");
     const bytes = Buffer.from(privada, "base64url");
     const par = createECDH("prime256v1");
     par.setPrivateKey(bytes);

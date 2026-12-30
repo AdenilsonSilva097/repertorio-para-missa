@@ -7,8 +7,8 @@
  * tem, e mostra o SQL que grava no banco o resumo do segredo que sai dela. A chave não aparece na tela.
  *
  * 1. Rode o SQL no banco (depois da migração 023).
- * 2. Copie a linha VAPID_PRIVATE_KEY=... do arquivo para as variáveis de ambiente do servidor (na Vercel, Settings,
- *    Environment Variables, só em Production) e publique de novo.
+ * 2. No servidor, crie a variável VAPID_PRIVATE_KEY com o valor do arquivo, só o que vem depois do "=" (na Vercel, em
+ *    Environment Variables, do tipo Secret e só em Production), e publique de novo.
  *
  * Trocar a chave desliga as notificações de quem já ativou, até a pessoa abrir o app de novo.
  */

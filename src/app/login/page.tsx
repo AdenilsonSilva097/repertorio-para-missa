@@ -23,7 +23,8 @@ function EntrarNoBancoLocal() {
       setEntrando(null);
       return;
     }
-    window.location.assign("/");
+    // O middleware manda para a tela inicial ou para o endereço aberto antes de entrar.
+    window.location.assign("/login");
   }
 
   return (

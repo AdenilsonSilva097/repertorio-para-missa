@@ -63,6 +63,7 @@ import {
 import {
   aplicarTipo,
   avisosDoRepertorio,
+  chaveDoCanto,
   continuarNumeracao,
   mover,
   tipoSugerido,
@@ -76,8 +77,11 @@ import { ehAclamacao } from "@/lib/versiculos";
 
 type Missa = MissaDoCadastro;
 
-/** O repertório salvo de onde a montagem veio ("Editar", "Usar em outra missa", "Começar por ele"). */
-type SalvoAberto = { id: string; nome: string };
+/**
+ * O repertório salvo de onde a montagem veio ("Editar", "Usar como base", "Usar em outra missa", "Começar por ele").
+ * `de`: quem o montou, quando foi outra pessoa (023): serve de base, e o Revisar não oferece atualizá-lo.
+ */
+type SalvoAberto = { id: string; nome: string; de?: string | null };
 
 /** Marca, no `history.state`, a entrada que o passo "Revisar e gerar" pôs na história. */
 const NA_REVISAO = "revisarRepertorio";
@@ -99,10 +103,13 @@ type MontagemGuardada = {
   aberto: string | null;
   comTempo: string[];
   formato: Formato;
-  tipoPorMusica: Record<string, Formato>;
-  tomPorMusica: Record<string, string>;
-  /** As anotações dos cantos (021), por `chaveDaAnotacao`. */
+  /** O formato, o tom e a anotação (021) de cada canto, por `chaveDoCanto`. */
+  formatoPorCanto?: Record<string, Formato>;
+  tomPorCanto?: Record<string, string>;
   anotacoes?: Record<string, string>;
+  /** Até a 0.8.0, o formato e o tom eram da música (`porCanto`). */
+  tipoPorMusica?: Record<string, Formato>;
+  tomPorMusica?: Record<string, string>;
   /** Onde a lista dos momentos estava. */
   rolagem: number;
   /** Onde o passo do momento (o `aberto`) estava, no celular; o passo mesmo vem da história (`NO_PASSO`). */
@@ -134,6 +141,14 @@ function lerMontagem(): MontagemGuardada | null {
   }
 }
 
+/** A montagem guardada antes de atualizar o app (até a 0.8.0): o que era da música vale em cada momento dela. */
+const porCanto = <T,>(daMusica: Record<string, T> | undefined, itens: ItemDoRepertorio[]): Record<string, T> =>
+  Object.fromEntries(
+    itens.flatMap((i) =>
+      i.musicas.flatMap((id) => (daMusica?.[id] ? [[chaveDoCanto(i.id, id), daMusica[id]] as const] : []))
+    )
+  );
+
 function guardarMontagem(m: MontagemGuardada) {
   try {
     sessionStorage.setItem(CHAVE_DA_MONTAGEM, JSON.stringify(m));
@@ -143,7 +158,8 @@ function guardarMontagem(m: MontagemGuardada) {
 }
 
 /** Os repertórios salvos, em resumo: para a faixa "Começar por ele" e as etiquetas "Salvo". */
-const COLUNAS_DO_RESUMO = "id, nome, missa_id, tempo, ano_liturgico, updated_at, repertorio_musicas(count)";
+const COLUNAS_DO_RESUMO =
+  "id, nome, missa_id, tempo, ano_liturgico, updated_at, meu, nome_do_dono, repertorio_musicas(count)";
 
 /** A missa do id da montagem: a do banco ou, no repertório do tempo, o tempo (`missaDoTempo`). */
 function missaDoId(id: string, missas: Missa[]): Missa | null {
@@ -151,12 +167,13 @@ function missaDoId(id: string, missas: Missa[]): Missa | null {
   return tempo ? missaDoTempo(tempo) : (missas.find((m) => m.id === id) ?? null);
 }
 
-/** Os vazios não contam: não há por onde começar. */
+/** Os de quem monta primeiro (a ordem do banco, por data, fica em cada grupo). Os vazios não contam: não há por onde começar. */
 function resumosDosSalvos(data: unknown): ResumoDoSalvo[] {
   type Linha = Omit<ResumoDoSalvo, "cantos"> & { repertorio_musicas: { count: number }[] };
   return ((data ?? []) as Linha[])
     .map(({ repertorio_musicas, ...s }) => ({ ...s, cantos: repertorio_musicas[0]?.count ?? 0 }))
-    .filter((s) => s.cantos > 0);
+    .filter((s) => s.cantos > 0)
+    .sort((a, b) => Number(b.meu) - Number(a.meu));
 }
 
 function esquecerMontagem() {
@@ -206,11 +223,11 @@ export default function Home() {
   const emPasso = useRef(false);
   // Momentos em que quem monta pediu para ver também as músicas do tempo (solenidade, festa ou memória).
   const [comTempo, setComTempo] = useState<Set<string>>(new Set());
-  // Formato do PDF, o de cada música (só quando difere) e o tom da cifra digitada (só quando muda).
+  // Formato do PDF e, por canto (`chaveDoCanto`: a mesma música pode estar em dois momentos), o formato (só quando
+  // difere), o tom da cifra digitada (só quando muda) e o recado para quem toca (021).
   const [tipoExportacao, setTipoExportacao] = useState<Formato>("cifra");
-  const [tipoPorMusica, setTipoPorMusica] = useState<Record<string, Formato>>({});
-  const [tomPorMusica, setTomPorMusica] = useState<Record<string, string>>({});
-  // O recado para quem toca cada canto (021), pelo momento e a música (`chaveDaAnotacao`).
+  const [formatoPorCanto, setFormatoPorCanto] = useState<Record<string, Formato>>({});
+  const [tomPorCanto, setTomPorCanto] = useState<Record<string, string>>({});
   const [anotacoes, setAnotacoes] = useState<Record<string, string>>({});
   // As observações já lidas nesta montagem (a confirmação ao escolher aparece uma vez por música).
   const [lidas, setLidas] = useState<Set<string>>(new Set());
@@ -280,19 +297,19 @@ export default function Home() {
     setItemAberto(null);
     setComTempo(new Set());
     setTipoExportacao(m.formato);
-    setTipoPorMusica(m.tipoPorMusica);
-    setTomPorMusica(m.tomPorMusica);
+    setFormatoPorCanto(m.formatoPorCanto);
+    setTomPorCanto(m.tomPorCanto);
     setAnotacoes(m.anotacoes);
     setLidas(new Set());
     setDesmarcadas({});
     setFaixaFechada(false);
-    setSalvo({ id: rep.id, nome: rep.nome });
+    setSalvo({ id: rep.id, nome: rep.nome, de: rep.meu ? null : rep.nome_do_dono });
     rolagem.current = 0;
     rolagemARestaurar.current = 0;
     window.scrollTo(0, 0);
   }
 
-  /* "Editar" e "Usar em outra missa" (a página do repertório). O mesmo salvo já aberto fica como está,
+  /* "Editar", "Usar como base" e "Usar em outra missa" (a página do repertório). O mesmo salvo já aberto fica como está,
      com o que já mudou; a montagem com cantos de outro pede confirmação antes de sair. */
   async function abrirSalvo(
     pedido: PedidoDeAbertura,
@@ -306,7 +323,7 @@ export default function Home() {
         tipo: "erro",
         texto: error
           ? `Erro ao abrir o repertório: ${error.message}`
-          : "Repertório não encontrado: pode ter sido excluído.",
+          : "Este repertório não está mais disponível.",
       });
       return;
     }
@@ -393,12 +410,14 @@ export default function Home() {
         setItemAberto(guardada.aberto === "auto" ? undefined : guardada.aberto);
         setComTempo(new Set(guardada.comTempo ?? []));
         setTipoExportacao(guardada.formato ?? "cifra");
-        setTipoPorMusica(guardada.tipoPorMusica ?? {});
-        setTomPorMusica(guardada.tomPorMusica ?? {});
+        setFormatoPorCanto(guardada.formatoPorCanto ?? porCanto(guardada.tipoPorMusica, guardada.itens));
+        setTomPorCanto(guardada.tomPorCanto ?? porCanto(guardada.tomPorMusica, guardada.itens));
         setAnotacoes(guardada.anotacoes ?? {});
         setLidas(new Set(guardada.lidas ?? []));
-        // Só o id e o nome: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
-        setSalvo(guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome } : null);
+        // Só estes campos: a guardada antes pode ter mais (o aviso do Salmo, que saiu).
+        setSalvo(
+          guardada.salvo ? { id: guardada.salvo.id, nome: guardada.salvo.nome, de: guardada.salvo.de } : null
+        );
         setDesmarcadas(guardada.desmarcadas ?? {});
         setFaixaFechada(guardada.faixaFechada ?? false);
         setAnoEscolhido(ehAnoLiturgico(guardada.ano) ? guardada.ano : null);
@@ -446,8 +465,8 @@ export default function Home() {
       aberto: itemAberto === undefined ? "auto" : itemAberto,
       comTempo: [...comTempo],
       formato: tipoExportacao,
-      tipoPorMusica,
-      tomPorMusica,
+      formatoPorCanto,
+      tomPorCanto,
       anotacoes,
       rolagem: rolagem.current,
       rolagemDoPasso: rolagemDoPasso.current,
@@ -468,8 +487,8 @@ export default function Home() {
     itemAberto,
     comTempo,
     tipoExportacao,
-    tipoPorMusica,
-    tomPorMusica,
+    formatoPorCanto,
+    tomPorCanto,
     anotacoes,
     lidas,
     salvo,
@@ -524,8 +543,8 @@ export default function Home() {
     // Do tempo para uma missa (ou o contrário), o formato padrão de cada um: as letras no repertório do tempo (o
     // folheto), a cifra no da missa.
     if (Boolean(tempoDoId(id)) !== Boolean(tempoDoId(missaId))) setTipoExportacao(tempoDoId(id) ? "letra" : "cifra");
-    setTipoPorMusica({});
-    setTomPorMusica({});
+    setFormatoPorCanto({});
+    setTomPorCanto({});
     setAnotacoes({});
     setItemAberto(undefined);
     setComTempo(new Set());
@@ -570,8 +589,8 @@ export default function Home() {
     setItemAberto(undefined);
     setComTempo(new Set());
     setTipoExportacao("cifra");
-    setTipoPorMusica({});
-    setTomPorMusica({});
+    setFormatoPorCanto({});
+    setTomPorCanto({});
     setAnotacoes({});
     setLidas(new Set());
     setSalvo(null);
@@ -685,7 +704,7 @@ export default function Home() {
     if (error || !data) {
       setRecado({
         tipo: "erro",
-        texto: error ? `Erro ao abrir o repertório: ${error.message}` : "Repertório não encontrado: pode ter sido excluído.",
+        texto: error ? `Erro ao abrir o repertório: ${error.message}` : "Este repertório não está mais disponível.",
       });
       return;
     }
@@ -798,7 +817,7 @@ export default function Home() {
     };
   }
 
-  const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
+  const tomDe = (itemId: string, m: Musica) => tomPorCanto[chaveDoCanto(itemId, m.id)] ?? m.tom_original;
 
   /* marca ou desmarca a música no momento, sem perguntar. O momento fica aberto (sem avanço automático): dá para
      escolher mais de um canto, e um toque errado não leva a outro momento. Para seguir, o "Próximo" no pé. */
@@ -1016,14 +1035,18 @@ export default function Home() {
   useSemAbas(etapa === "revisar" || mostrandoPasso);
 
   /* ---------- tom ---------- */
-  function mudarTom(m: Musica, delta: number) {
-    const atual = tomDe(m);
+  function mudarTom(canto: string, m: Musica, delta: number) {
+    const atual = tomPorCanto[canto] ?? m.tom_original;
     if (!atual) return;
     const novo = transporTom(atual, delta);
-    setTomPorMusica((prev) => {
+    if (novo === m.tom_original) voltarAoTomOriginal(canto);
+    else setTomPorCanto((prev) => ({ ...prev, [canto]: novo }));
+  }
+
+  function voltarAoTomOriginal(canto: string) {
+    setTomPorCanto((prev) => {
       const proximo = { ...prev };
-      if (novo === m.tom_original) delete proximo[m.id];
-      else proximo[m.id] = novo;
+      delete proximo[canto];
       return proximo;
     });
   }
@@ -1103,21 +1126,15 @@ export default function Home() {
           aoMudarFormato={(f) => {
             // O formato do PDF vale para todos: desfaz o que foi escolhido canto a canto.
             setTipoExportacao(f);
-            setTipoPorMusica({});
+            setFormatoPorCanto({});
           }}
-          tipoPorMusica={tipoPorMusica}
-          aoMudarTipoDaMusica={(id, f) => setTipoPorMusica((prev) => ({ ...prev, [id]: f }))}
-          tomPorMusica={tomPorMusica}
+          formatoPorCanto={formatoPorCanto}
+          aoMudarFormatoDoCanto={(canto, f) => setFormatoPorCanto((prev) => ({ ...prev, [canto]: f }))}
+          tomPorCanto={tomPorCanto}
           aoMudarTom={mudarTom}
-          aoVoltarAoTomOriginal={(id) =>
-            setTomPorMusica((prev) => {
-              const proximo = { ...prev };
-              delete proximo[id];
-              return proximo;
-            })
-          }
+          aoVoltarAoTomOriginal={voltarAoTomOriginal}
           anotacoes={anotacoes}
-          aoAnotar={(chave, texto) => setAnotacoes((prev) => ({ ...prev, [chave]: texto }))}
+          aoAnotar={(canto, texto) => setAnotacoes((prev) => ({ ...prev, [canto]: texto }))}
           aoVoltar={voltarDaRevisao}
           aoConcluir={concluir}
           versiculo={versiculo}
@@ -1133,7 +1150,7 @@ export default function Home() {
       <CartaoDaCelebracao
         missa={missaSelecionada}
         tempo={tempoDasMusicas}
-        salvo={salvo?.nome ?? null}
+        salvo={salvo}
         tipo={tipoMissa}
         tempoInteiro={tempoInteiro}
         semTempo={Boolean(contexto && !contexto.tempo)}

@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CircleCheck, Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { noEnderecoAntigo } from "@/lib/endereco";
 import { cn } from "@/lib/utils";
 import {
   assinarInstalacao,
@@ -25,7 +26,8 @@ const icone = "mx-0.5 inline h-4 w-4 -translate-y-px align-middle";
  * passo a passo.
  *
  * No Montar é uma faixa de uma linha: some quando o app está instalado, e o X ("Agora não") esconde por
- * 7 dias. Na Conta (`naConta`) fica sempre, sem o X, e diz quando o app já está instalado.
+ * 7 dias. Na Conta (`naConta`) fica sempre, sem o X, e diz quando o app já está instalado. No endereço antigo
+ * (lib/endereco.ts) não aparece: o app se instala pelo novo.
  */
 export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
   const id = useId();
@@ -53,7 +55,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
   const [fechado, setFechado] = useState(false);
   const [comoFazer, setComoFazer] = useState(false);
 
-  if (!plataforma) return null;
+  if (!plataforma || noEnderecoAntigo()) return null;
   if (naConta && instalado)
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -70,7 +72,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
       aria-labelledby={id}
       className={cn(
         "rounded-xl border",
-        naConta ? "bg-card p-3" : "mb-4 border-dourado/40 bg-dourado-suave/60 py-2 pl-3 pr-1.5"
+        naConta ? "bg-card p-3" : "mb-4 border-dourado/40 bg-dourado-suave/60 py-1.5 pl-3 pr-1"
       )}
     >
       <div className="flex items-center gap-3">
@@ -88,13 +90,13 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
           )}
         </div>
         {podeInstalar ? (
-          <Button type="button" size="sm" onClick={() => void instalar()}>
+          <Button type="button" className="h-11 px-4" onClick={() => void instalar()}>
             Instalar
           </Button>
         ) : (
           <Button
             type="button"
-            size="sm"
+            className="h-11 px-4"
             variant={comoFazer ? "outline" : "default"}
             aria-expanded={comoFazer}
             onClick={() => setComoFazer((v) => !v)}
@@ -105,7 +107,7 @@ export function InstalarApp({ naConta = false }: { naConta?: boolean }) {
         {!naConta && (
           <button
             type="button"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+            className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
             aria-label="Agora não"
             title="Agora não (volta em 7 dias)"
             onClick={() => {

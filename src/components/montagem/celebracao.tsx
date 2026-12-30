@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { grauEComunsDa } from "@/lib/catalogo";
 import { corDoTempo, rotuloNoSeletor, type MissaDoCadastro } from "@/lib/missas";
 import { idDoTempo, nomeDoTempoInteiro, TEMPOS_DO_REPERTORIO } from "@/lib/repertorio-do-tempo";
+import { deQuem } from "@/lib/pessoas";
 import type { ProximaMissa } from "@/lib/proximas-missas";
 import { TIPOS_DE_MISSA, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
@@ -48,8 +49,8 @@ export function CartaoDaCelebracao({
   missa: MissaDoCadastro;
   /** O tempo das músicas (o escolhido ou o principal da missa). */
   tempo: string | null;
-  /** O nome do repertório salvo de onde a montagem veio. */
-  salvo: string | null;
+  /** O repertório salvo de onde a montagem veio; `de`: quem o montou, quando foi outra pessoa. */
+  salvo: { nome: string; de?: string | null } | null;
   tipo: TipoDeMissa;
   /** O repertório de um tempo inteiro: o tempo ("Advento"); null no de uma missa. */
   tempoInteiro: string | null;
@@ -101,7 +102,8 @@ export function CartaoDaCelebracao({
         <p className="mt-1.5 flex items-center gap-1.5 pr-2 text-xs text-muted-foreground">
           <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 truncate">
-            Do salvo <strong className="font-semibold text-foreground">{salvo}</strong>
+            Do salvo <strong className="font-semibold text-foreground">{salvo.nome}</strong>
+            {salvo.de && `, de ${salvo.de}`}
           </span>
         </p>
       )}
@@ -275,10 +277,14 @@ export type ResumoDoSalvo = {
   ano_liturgico: string | null;
   updated_at: string;
   cantos: number;
+  /** É de quem está com o app aberto (023); os outros, com o nome de quem montou. */
+  meu: boolean;
+  nome_do_dono: string | null;
 };
 
 const detalheDoSalvo = (s: ResumoDoSalvo) =>
   [
+    deQuem(s.nome_do_dono, s.meu),
     `${s.cantos} ${s.cantos === 1 ? "canto" : "cantos"}`,
     s.ano_liturgico && `Ano ${s.ano_liturgico}`,
     new Date(s.updated_at).toLocaleDateString("pt-BR"),
@@ -288,7 +294,8 @@ const detalheDoSalvo = (s: ResumoDoSalvo) =>
 
 /**
  * A montagem ainda vazia de uma missa que já tem repertório salvo: começar por ele (o do ano passado, para o
- * deste ano). Com dois ou mais, "Escolher um" abre a lista, do mais recente ao mais antigo. Some quando se
+ * deste ano). Com dois ou mais, "Escolher um" abre a lista: os de quem monta primeiro, depois os dos outros (que
+ * compartilharam ou deixaram para todos), cada grupo do mais recente ao mais antigo. Some quando se
  * escolhe o primeiro canto; "Agora não" a fecha nesta missa. Os dois botões têm 44 px e dividem a largura (um X
  * seria pequeno para o dedo, e um botão sem borda pareceria texto).
  */
@@ -299,7 +306,7 @@ export function ComecarPeloSalvo({
   aoComecar,
   aoFechar,
 }: {
-  /** Os salvos da missa (ou do tempo), do mais recente ao mais antigo (ao menos um). */
+  /** Os salvos da missa (ou do tempo), na ordem em que aparecem (ao menos um). */
   salvos: ResumoDoSalvo[];
   /** O repertório do tempo: "para este tempo". */
   doTempo?: boolean;
@@ -310,7 +317,7 @@ export function ComecarPeloSalvo({
   aoFechar: () => void;
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
-  const [maisRecente] = salvos;
+  const [primeiro] = salvos;
   const um = salvos.length === 1;
   return (
     <section
@@ -325,7 +332,7 @@ export function ComecarPeloSalvo({
         </p>
         {um && (
           <p className="text-xs text-muted-foreground">
-            {maisRecente.nome} · {detalheDoSalvo(maisRecente)}
+            {primeiro.nome} · {detalheDoSalvo(primeiro)}
           </p>
         )}
         {escolhendo ? (
@@ -358,7 +365,7 @@ export function ComecarPeloSalvo({
               type="button"
               className="h-11 px-3"
               disabled={abrindo !== null}
-              onClick={() => (um ? aoComecar(maisRecente.id) : setEscolhendo(true))}
+              onClick={() => (um ? aoComecar(primeiro.id) : setEscolhendo(true))}
             >
               {abrindo && <Loader2 className="animate-spin" />}
               {um ? "Começar por ele" : "Escolher um"}

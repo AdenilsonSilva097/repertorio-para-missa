@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { CircleUser, FolderOpen, ListMusic, Music, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Logo } from "@/components/logo";
+import { useNovidades } from "@/components/novidades";
 import { cn } from "@/lib/utils";
 
 type Aba = {
@@ -87,21 +88,40 @@ function useAbasForaDoTeclado() {
   }, []);
 }
 
+/** Quantos repertórios faltam abrir, na aba Salvos (o leitor de tela ouve o nome da aba com o número). */
+function Numero({ total, className }: { total: number; className?: string }) {
+  if (total === 0) return null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-dourado-texto px-1 text-[11px] font-bold leading-none tabular-nums text-background",
+        className
+      )}
+    >
+      {total > 9 ? "9+" : total}
+    </span>
+  );
+}
+
 /**
  * A navegação do app: no celular, as abas fixas embaixo (Montar, Salvos, Músicas, Conta); no computador,
  * a barra do alto com o nome do app, as mesmas abas e o avatar (que leva a Conta). Sem menus suspensos.
  * As abas são as mesmas para todos os papéis (o que muda é o que cada tela mostra): nada pula enquanto o
- * perfil carrega.
+ * perfil carrega. A dos Salvos tem o número dos repertórios que compartilharam com a pessoa e ela ainda não abriu.
  */
 export function Navegacao() {
   const caminho = usePathname();
   const { perfil, loading } = useAuth();
+  const { porVer } = useNovidades();
   useSemAbas(semAbasNoCaminho(caminho));
   useAbasForaDoTeclado();
 
   if (caminho === "/login") return null;
 
   const inicial = (perfil?.nome?.[0] ?? perfil?.email?.[0] ?? "").toUpperCase();
+  const novosNa = (a: Aba) => (a.href === "/repertorios" ? porVer : 0);
+  const nomeDa = (a: Aba) => (novosNa(a) > 0 ? `${a.rotulo}, ${porVer} ${porVer === 1 ? "novo" : "novos"}` : undefined);
 
   return (
     <>
@@ -123,6 +143,7 @@ export function Navegacao() {
                     key={a.href}
                     href={a.href}
                     aria-current={ativa ? "page" : undefined}
+                    aria-label={nomeDa(a)}
                     className={cn(
                       "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                       ativa
@@ -132,6 +153,7 @@ export function Navegacao() {
                   >
                     <Icone className="h-4 w-4" />
                     {a.rotulo}
+                    <Numero total={novosNa(a)} />
                   </Link>
                 );
               })}
@@ -167,6 +189,7 @@ export function Navegacao() {
                 key={a.href}
                 href={a.href}
                 aria-current={ativa ? "page" : undefined}
+                aria-label={nomeDa(a)}
                 className={cn(
                   "flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                   ativa ? "text-foreground" : "text-muted-foreground"
@@ -174,11 +197,12 @@ export function Navegacao() {
               >
                 <span
                   className={cn(
-                    "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
+                    "relative flex h-7 w-14 items-center justify-center rounded-full transition-colors",
                     ativa && "bg-secondary text-primary"
                   )}
                 >
                   <Icone className="h-5 w-5" />
+                  <Numero total={novosNa(a)} className="absolute left-[calc(50%+4px)] top-[-3px]" />
                 </span>
                 {a.rotulo}
               </Link>

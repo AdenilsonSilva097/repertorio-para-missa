@@ -4,12 +4,13 @@
  * O salvo é de uma missa (`missa_id`) ou, desde a 016, de um tempo inteiro (`tempo`).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { chaveDaAnotacao } from "./anotacao";
 import type { CantoDaFolha } from "./folha-pdf";
 import { COLUNAS_DA_MUSICA_DO_PDF, formatoDe, type Formato, type MusicaDoPdf } from "./itens-pdf";
 import { momentoComONome, rotuloDoMomento, type MomentoDaParoquia } from "./momentos";
+import { COLUNAS_DO_RECEBIDO, type Recebido } from "./pessoas";
 import { idDoTempo } from "./repertorio-do-tempo";
 import {
+  chaveDoCanto,
   lugarNaMissa,
   momentosDoTipo,
   novoItem,
@@ -31,7 +32,24 @@ export type MusicaDoSalvo = {
   anotacao: string | null;
 };
 
-export type RepertorioSalvo = {
+/** De quem é e quem vê (023). */
+export type DonoDoSalvo = {
+  /** Quem está com o app aberto é o dono: só ele edita, exclui e compartilha. */
+  meu: boolean;
+  /** Nulo quando a conta de quem montou foi apagada (o repertório de todos fica, sem dono). */
+  nome_do_dono: string | null;
+  /** Qualquer pessoa que entrar no app vê; falso = só o dono e com quem ele compartilhou. */
+  para_todos: boolean;
+  /** Para o dono, todos com quem compartilhou; para os outros, só a própria linha (ou nenhuma). */
+  repertorio_pessoas: Recebido[];
+};
+export const COLUNAS_DO_DONO = `meu, nome_do_dono, para_todos, ${COLUNAS_DO_RECEBIDO}`;
+
+/** O que quem está com o app aberto recebeu deste repertório; nulo no dele e no que está só em "Todos". */
+export const recebidoDe = (rep: Pick<DonoDoSalvo, "meu" | "repertorio_pessoas">): Recebido | null =>
+  rep.meu ? null : (rep.repertorio_pessoas[0] ?? null);
+
+export type RepertorioSalvo = DonoDoSalvo & {
   id: string;
   nome: string;
   /** A missa; nula no repertório do tempo. */
@@ -51,8 +69,7 @@ export type RepertorioSalvo = {
   repertorio_musicas: MusicaDoSalvo[];
 };
 
-export const COLUNAS_DO_SALVO =
-  "id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom, anotacao)";
+export const COLUNAS_DO_SALVO = `id, nome, missa_id, tempo, tipo_exportacao, tipo_missa, ano_liturgico, versiculo_id, updated_at, ${COLUNAS_DO_DONO}, repertorio_musicas(musica_id, momento, posicao, tipo_exportacao, tom, anotacao)`;
 
 /** O id do salvo na montagem: o da missa ou, no repertório do tempo, "tempo:Advento" (`idDoTempo`). */
 export const idNaMontagem = (rep: { missa_id: string | null; tempo: string | null }) =>
@@ -66,14 +83,13 @@ export function emOrdem<T extends Pick<MusicaDoSalvo, "posicao">>(linhas: T[]): 
     .map(({ linha }) => linha);
 }
 
-/** O que a montagem guarda de cada música. */
+/** O salvo como montagem. O formato, o tom e a anotação são de cada canto (`chaveDoCanto`). */
 export type MontagemDoSalvo = {
   tipo: TipoDeMissa;
   itens: ItemDoRepertorio[];
   formato: Formato;
-  tipoPorMusica: Record<string, Formato>;
-  tomPorMusica: Record<string, string>;
-  /** As anotações, pelo momento e a música (`chaveDaAnotacao`). */
+  formatoPorCanto: Record<string, Formato>;
+  tomPorCanto: Record<string, string>;
   anotacoes: Record<string, string>;
 };
 
@@ -91,8 +107,8 @@ function momentoDoNome(nome: string, daParoquia: MomentoDaParoquia[]) {
  *   vazios no lugar deles (`lugarNaMissa`);
  * - os cantos do app antigo, sem momento, vão para o 1º momento deles na montagem; sem nenhum, para "Outros
  *   cantos", no fim;
- * - o formato de cada canto (só quando difere do formato do repertório) e o tom (só quando não é o original);
- * - a anotação de cada canto (021), no momento dele.
+ * - o formato de cada canto (só quando difere do formato do repertório), o tom (só quando não é o original) e a
+ *   anotação (021), no momento dele: a mesma música na entrada e no final pode ter um tom em cada.
  *
  * O tipo é o salvo; em outra missa, o da missa nova (`tipoSugerido`), menos o "livre", que fica. O repertório do
  * tempo não tem tipo: o dominical. As músicas que já não existem ficam de fora (`musicaDe` devolve undefined).
@@ -112,11 +128,18 @@ export function montagemDoSalvo(
         : tipoSugerido(missa);
   const linhas = emOrdem(salvo.repertorio_musicas).filter((l) => musicaDe(l.musica_id));
 
+  const formato = formatoDe(salvo.tipo_exportacao);
   const itens: ItemDoRepertorio[] = [];
+  const formatoPorCanto: Record<string, Formato> = {};
+  const tomPorCanto: Record<string, string> = {};
   const anotacoes: Record<string, string> = {};
   const por = (item: ItemDoRepertorio, l: MusicaDoSalvo) => {
     if (!item.musicas.includes(l.musica_id)) item.musicas.push(l.musica_id);
-    if (l.anotacao) anotacoes[chaveDaAnotacao(item.id, l.musica_id)] ??= l.anotacao;
+    const canto = chaveDoCanto(item.id, l.musica_id);
+    const dele = formatoDe(l.tipo_exportacao);
+    if (dele !== formato) formatoPorCanto[canto] ??= dele;
+    if (l.tom && l.tom !== musicaDe(l.musica_id)?.tom_original) tomPorCanto[canto] ??= l.tom;
+    if (l.anotacao) anotacoes[canto] ??= l.anotacao;
   };
   for (const l of linhas) {
     if (l.momento === null) continue;
@@ -147,15 +170,7 @@ export function montagemDoSalvo(
   }
   if (outros) itens.push(outros);
 
-  const formato = formatoDe(salvo.tipo_exportacao);
-  const tipoPorMusica: Record<string, Formato> = {};
-  const tomPorMusica: Record<string, string> = {};
-  for (const l of linhas) {
-    const f = formatoDe(l.tipo_exportacao);
-    if (f !== formato) tipoPorMusica[l.musica_id] = f;
-    if (l.tom && l.tom !== musicaDe(l.musica_id)?.tom_original) tomPorMusica[l.musica_id] = l.tom;
-  }
-  return { tipo, itens, formato, tipoPorMusica, tomPorMusica, anotacoes };
+  return { tipo, itens, formato, formatoPorCanto, tomPorCanto, anotacoes };
 }
 
 // ------------------------------------------------------------------------------------------------

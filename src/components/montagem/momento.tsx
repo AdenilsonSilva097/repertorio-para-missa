@@ -74,7 +74,8 @@ export type AcoesDoMomento = {
   alternarTempo: (itemId: string) => void;
   mover: (itemId: string, para: number) => void;
   remover: (itemId: string) => void;
-  tomDe: (m: Musica) => string | null;
+  /** O tom do canto (o escolhido no momento ou o original da música). */
+  tomDe: (itemId: string, m: Musica) => string | null;
 };
 
 /**
@@ -204,7 +205,7 @@ export function CantosDoMomento({
       key={m.id}
       musica={m}
       escolhida={item.musicas.includes(m.id)}
-      tom={acoes.tomDe(m)}
+      tom={acoes.tomDe(item.id, m)}
       aoAlternar={() => acoes.alternarCanto(item.id, m.id)}
       aoVerObservacao={() => acoes.verObservacao(item.id, m)}
       {...doVersiculo(m)}
@@ -262,7 +263,7 @@ export function CantosDoMomento({
           key={m.id}
           musica={m}
           escolhida={item.musicas.includes(m.id)}
-          tom={acoes.tomDe(m)}
+          tom={acoes.tomDe(item.id, m)}
           fora={
             dados.foraPeloAno[m.id]
               ? `Fora das sugestões: é ${dosAnos(dados.foraPeloAno[m.id])}`

@@ -13,14 +13,14 @@ import { FolhaDoPdf, type PdfGerado } from "@/components/gerar-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AnoLiturgico } from "@/lib/ano-liturgico";
-import { anotacaoLimpa, chaveDaAnotacao } from "@/lib/anotacao";
+import { anotacaoLimpa } from "@/lib/anotacao";
 import { avisoDoCompartilhar, compartilharTexto, textoParaCompartilhar } from "@/lib/compartilhar";
 import { corDoPdf, type CantoDaFolha } from "@/lib/folha-pdf";
 import { FORMATOS, formatoQueSai, rotuloDoFormato, temFormato, usaCifraDigitada, type Formato } from "@/lib/itens-pdf";
 import type { CorLiturgica } from "@/lib/liturgia";
 import type { MissaDoCadastro } from "@/lib/missas";
 import { tempoDoId } from "@/lib/repertorio-do-tempo";
-import { rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
+import { chaveDoCanto, rotuloDoTipo, type ItemDoRepertorio, type TipoDeMissa } from "@/lib/tipos-de-missa";
 import { cn } from "@/lib/utils";
 import { ehAclamacao } from "@/lib/versiculos";
 import { Conclusao } from "./conclusao";
@@ -87,7 +87,8 @@ export function esquecerAVoltaDoRevisar() {
  * O repertório de um tempo inteiro (`missa` é o tempo, lib/repertorio-do-tempo.ts) salva o tempo, sem a missa
  * nem o tipo de missa, e só oferece os salvos do mesmo tempo.
  *
- * O formato e o tom ficam na montagem (voltar e mudar um canto não os perde). A montagem aberta de um salvo
+ * O formato, o tom e a anotação são de cada canto (a mesma música na entrada e no final pode sair em dois tons,
+ * `chaveDoCanto`) e ficam na montagem: voltar e mudar um canto não os perde. A montagem aberta de um salvo
  * (`salvoId`: "Começar por ele", "Editar" ou o já salvo nesta montagem) vem marcada para atualizá-lo, e só ele
  * pode ser atualizado; sem ele, um novo (decisão do usuário, 2026-12-04: ninguém sobrescreve sem querer outro
  * repertório da missa).
@@ -117,9 +118,9 @@ export function Revisar({
   escolhidas,
   formato,
   aoMudarFormato,
-  tipoPorMusica,
-  aoMudarTipoDaMusica,
-  tomPorMusica,
+  formatoPorCanto,
+  aoMudarFormatoDoCanto,
+  tomPorCanto,
   aoMudarTom,
   aoVoltarAoTomOriginal,
   anotacoes,
@@ -145,14 +146,15 @@ export function Revisar({
   escolhidas: { item: ItemDoRepertorio; musica: Musica }[];
   formato: Formato;
   aoMudarFormato: (f: Formato) => void;
-  tipoPorMusica: Record<string, Formato>;
-  aoMudarTipoDaMusica: (id: string, f: Formato) => void;
-  tomPorMusica: Record<string, string>;
-  aoMudarTom: (m: Musica, delta: number) => void;
-  aoVoltarAoTomOriginal: (id: string) => void;
-  /** O recado para quem toca cada canto (021), por `chaveDaAnotacao`: vai no salvo e no PDF, não no WhatsApp. */
+  /** De cada canto (`chaveDoCanto`): o formato, só quando difere, e o tom, só quando não é o original. */
+  formatoPorCanto: Record<string, Formato>;
+  aoMudarFormatoDoCanto: (canto: string, f: Formato) => void;
+  tomPorCanto: Record<string, string>;
+  aoMudarTom: (canto: string, m: Musica, delta: number) => void;
+  aoVoltarAoTomOriginal: (canto: string) => void;
+  /** O recado para quem toca cada canto (021): vai no salvo e no PDF, não no WhatsApp. */
   anotacoes: Record<string, string>;
-  aoAnotar: (chave: string, texto: string) => void;
+  aoAnotar: (canto: string, texto: string) => void;
   aoVoltar: () => void;
   /** Da conclusão ("Concluir"): descarta a montagem e volta a "Qual é a missa?". */
   aoConcluir: () => void;
@@ -252,23 +254,27 @@ export function Revisar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* formato de uma música: o escolhido nela; senão o do repertório, se ela tiver, ou o próximo que ela tem (a
+  /* formato de um canto: o escolhido nele; senão o do repertório, se a música tiver, ou o próximo que ela tem (a
      ordem do Cantate: `formatoQueSai`) */
   const tipoPadrao = (m: Musica): Formato => formatoQueSai(m, formato) ?? formato;
-  const tipoEfetivo = (m: Musica): Formato => tipoPorMusica[m.id] ?? tipoPadrao(m);
-  const tomDe = (m: Musica) => tomPorMusica[m.id] ?? m.tom_original;
-  const anotacaoDe = (item: ItemDoRepertorio, m: Musica) => anotacaoLimpa(anotacoes[chaveDaAnotacao(item.id, m.id)]);
+  const tipoEfetivo = (item: ItemDoRepertorio, m: Musica): Formato =>
+    formatoPorCanto[chaveDoCanto(item.id, m.id)] ?? tipoPadrao(m);
+  /* o tom escolhido no canto (null = o original) e o tom em que ele sai */
+  const tomEscolhido = (item: ItemDoRepertorio, m: Musica) => tomPorCanto[chaveDoCanto(item.id, m.id)] ?? null;
+  const tomDe = (item: ItemDoRepertorio, m: Musica) => tomEscolhido(item, m) ?? m.tom_original;
+  const anotacaoDe = (item: ItemDoRepertorio, m: Musica) => anotacaoLimpa(anotacoes[chaveDoCanto(item.id, m.id)]);
   const semNada = (m: Musica) => FORMATOS.every((f) => !temFormato(m, f));
   /* o que sai do canto: null = só o título */
-  const queSai = (m: Musica): Formato | null => (semNada(m) ? null : tipoEfetivo(m));
+  const queSai = (item: ItemDoRepertorio, m: Musica): Formato | null => (semNada(m) ? null : tipoEfetivo(item, m));
   const aberto = cantoAberto === null ? null : (escolhidas[cantoAberto] ?? null);
+  const chaveDoAberto = aberto ? chaveDoCanto(aberto.item.id, aberto.musica.id) : "";
 
   /* os cantos para a folha do PDF, na ordem dos momentos: cada um no formato e no tom escolhidos */
   const cantosDaFolha: CantoDaFolha[] = escolhidas.map(({ item, musica: m }) => ({
     momento: item.rotulo,
     musica: m,
-    formato: tipoEfetivo(m),
-    tom: tomPorMusica[m.id] ?? null,
+    formato: tipoEfetivo(item, m),
+    tom: tomEscolhido(item, m),
     versiculo: versiculo.blocoDo(m, item.momento),
     anotacao: anotacaoDe(item, m),
   }));
@@ -355,8 +361,8 @@ export function Revisar({
     setFolhaAberta(true);
   }
 
-  /* Na folha, antes do PDF: salva (menos em "Só gerar o PDF"). Na ordem dos momentos: cada música com o momento,
-     o formato efetivo e o tom escolhido. O erro para a folha. */
+  /* Na folha, antes do PDF: salva (menos em "Só gerar o PDF"). Na ordem dos momentos: cada canto com o momento, o
+     formato efetivo e o tom escolhido nele. O erro para a folha. */
   async function salvar(): Promise<string | null> {
     ultimoSalvo.current = null;
     if (destino === SO_PDF) return null;
@@ -369,8 +375,8 @@ export function Revisar({
       p_tipo_exportacao: formato,
       p_musicas: escolhidas.map(({ item, musica: m }) => ({
         id: m.id,
-        tipo: tipoEfetivo(m),
-        tom: usaCifraDigitada(m, tipoEfetivo(m)) ? (tomPorMusica[m.id] ?? null) : null,
+        tipo: tipoEfetivo(item, m),
+        tom: usaCifraDigitada(m, tipoEfetivo(item, m)) ? tomEscolhido(item, m) : null,
         momento: item.rotulo,
         // Sempre vai (nula apaga): o canto sem a chave, do app antigo, mantém a que tinha.
         anotacao: anotacaoDe(item, m),
@@ -507,7 +513,7 @@ export function Revisar({
                 {escolhidas.map(({ item, musica: m }, i) => {
                   // O momento só no primeiro canto dele; nos outros, a linha fina começa depois da coluna.
                   const inicio = i === 0 || escolhidas[i - 1].item.rotulo !== item.rotulo;
-                  const sai = queSai(m);
+                  const sai = queSai(item, m);
                   // Não sai no formato de todos porque a música não o tem (e ninguém escolheu outro nela).
                   const motivo = !sai
                     ? "Não tem letra, cifra nem partitura"
@@ -518,7 +524,7 @@ export function Revisar({
                   const anotacao = anotacaoDe(item, m);
                   return (
                     <li
-                      key={`${item.id}-${m.id}`}
+                      key={chaveDoCanto(item.id, m.id)}
                       className={cn(
                         i > 0 &&
                           (inicio
@@ -548,7 +554,7 @@ export function Revisar({
                         </span>
                         <EtiquetaDoFormato
                           formato={sai}
-                          tom={usaCifraDigitada(m, sai) ? tomDe(m) : null}
+                          tom={usaCifraDigitada(m, sai) ? tomDe(item, m) : null}
                           aviso={Boolean(motivo)}
                         />
                         <ChevronRight aria-hidden className="h-4 w-4 text-muted-foreground" />
@@ -649,16 +655,16 @@ export function Revisar({
         <FolhaDoCanto
           momento={aberto.item.rotulo}
           musica={aberto.musica}
-          formato={queSai(aberto.musica)}
+          formato={queSai(aberto.item, aberto.musica)}
           padrao={formatoQueSai(aberto.musica, formato)}
-          tom={tomDe(aberto.musica)}
-          tomMudado={Boolean(tomPorMusica[aberto.musica.id])}
+          tom={tomDe(aberto.item, aberto.musica)}
+          tomMudado={tomEscolhido(aberto.item, aberto.musica) !== null}
           versiculo={ehAclamacao(aberto.item.momento) ? versiculo : null}
-          aoMudarFormato={(f) => aoMudarTipoDaMusica(aberto.musica.id, f)}
-          aoMudarTom={(d) => aoMudarTom(aberto.musica, d)}
-          aoVoltarAoTomOriginal={() => aoVoltarAoTomOriginal(aberto.musica.id)}
-          anotacao={anotacoes[chaveDaAnotacao(aberto.item.id, aberto.musica.id)] ?? ""}
-          aoAnotar={(texto) => aoAnotar(chaveDaAnotacao(aberto.item.id, aberto.musica.id), texto)}
+          aoMudarFormato={(f) => aoMudarFormatoDoCanto(chaveDoAberto, f)}
+          aoMudarTom={(d) => aoMudarTom(chaveDoAberto, aberto.musica, d)}
+          aoVoltarAoTomOriginal={() => aoVoltarAoTomOriginal(chaveDoAberto)}
+          anotacao={anotacoes[chaveDoAberto] ?? ""}
+          aoAnotar={(texto) => aoAnotar(chaveDoAberto, texto)}
           aoIr={irPara}
           aoFechar={() => setCantoAberto(null)}
         />

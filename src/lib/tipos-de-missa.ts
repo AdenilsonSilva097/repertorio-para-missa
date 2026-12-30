@@ -123,6 +123,12 @@ export type ItemDoRepertorio = {
   musicas: string[];
 };
 
+/**
+ * O canto na montagem: o momento (o id do item) e a música. A mesma música na entrada e no final são dois cantos,
+ * cada um com o seu formato, o seu tom e a sua anotação.
+ */
+export const chaveDoCanto = (itemId: string, musicaId: string) => `${itemId}|${musicaId}`;
+
 let sequencial = 0;
 export function novoItem(momento: string | null, rotulo: string): ItemDoRepertorio {
   sequencial += 1;
